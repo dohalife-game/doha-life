@@ -23,7 +23,7 @@ The computer at home can then be off. Three free accounts are used:
 - **Turso** keeps the player accounts (free hosting erases its own disk on every restart).
 - **Render** runs the game. `render.yaml` has the settings; it asks for `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
 
-The city map is downloaded from the public GitHub copy through jsDelivr, with the game server as fallback. This saves Render's monthly traffic.
+The city map is downloaded from the public GitHub copy through jsDelivr, with a second jsDelivr address and the game server as fallbacks. `js/boot.js` does the same for the 3D engine. This saves Render's monthly traffic.
 Copy the accounts from this computer once, before players use the new address: `python server/move_accounts.py`.
 
 Limits of the free plan: the game sleeps after 15 minutes without players and needs about a minute to wake up, and stops for the rest of the month if the traffic allowance is used up. After a sudden crash up to about 30 seconds of progress can be lost; normal restarts save everyone first.
@@ -36,7 +36,7 @@ In the game press `O`, then Copy link. The link opens your session; friends crea
 
 ## Update the game later
 
-Change the files, then push again (Render updates by itself) or restart the server. Player data is kept.
+Change the files, then push to GitHub and choose Manual Deploy > Deploy latest commit in Render (it does not update by itself). Players are reconnected within seconds and keep their progress. Player data is kept.
 After changing the server run `python server/test_server.py` and `python server/test_cloud.py`.
 
 ## The map

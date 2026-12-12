@@ -43,7 +43,7 @@ class Client:
     all = []
     def __init__(self, port, token):
         self.s = socket.create_connection(('127.0.0.1', port), 10); self.s.settimeout(10); self.got = b''; self.bytes = 0; Client.all.append(self)
-        self.s.sendall(('GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n\r\n' % base64.b64encode(secrets.token_bytes(16)).decode()).encode())
+        self.s.sendall(('GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\n\r\n' % base64.b64encode(secrets.token_bytes(16)).decode()).encode())
         while b'\r\n\r\n' not in self.got: self.got += self.s.recv(4096)
         self.got = self.got.split(b'\r\n\r\n', 1)[1]
         self.send(t='auth', token=token)
