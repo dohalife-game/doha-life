@@ -163,6 +163,20 @@ async def pull(uid=None, name=None):
         put_rows('friends', 'a, b, st', res[2][0])
         put_rows('partners', 'biz, owner, uid', res[3][0])
 
+async def cloud_register(row):
+    """Store a new account once, also when the connection breaks before the answer arrives. Returns its id."""
+    for last in (False, True):
+        try:
+            return (await cloud.arun([('INSERT INTO users (name, pw, salt, created, state) VALUES (?,?,?,?,?)', row)], 1))[0][1]
+        except CloudError:
+            if last:
+                raise
+        except SqlError:  # name taken: by someone else, or by our own first try (the random salt tells)
+            mine = (await cloud.arun([('SELECT id FROM users WHERE name=? AND salt=?', (row[0], row[2]))]))[0][0]
+            if not mine:
+                raise
+            return mine[0][0]
+
 async def find_session(tok):
     uid = uid_for_token(tok)
     if uid or not cloud or not isinstance(tok, str) or len(tok) > 100:
@@ -1310,7 +1324,7 @@ async def api(method, path, headers, body, writer, ip):
             row = (name, h, salt, int(now()), json.dumps(new_state()))
             try:
                 if cloud:
-                    nid = (await cloud.arun([('INSERT INTO users (name, pw, salt, created, state) VALUES (?,?,?,?,?)', row)], 1))[0][1]
+                    nid = await cloud_register(row)
                     put_rows('users', TABLES[0][1], [(nid,) + row])
                 else:
                     db.q('INSERT INTO users (name, pw, salt, created, state) VALUES (?,?,?,?,?)', *row)

@@ -11,6 +11,8 @@ TOKEN = secrets.token_hex(8)
 class FakeTurso(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     down = False
+    timeout = None
+    lose = None
     db = None
     lock = threading.Lock()
     def log_message(self, *a): pass
@@ -28,6 +30,7 @@ class FakeTurso(http.server.BaseHTTPRequestHandler):
                         rows = c.fetchall()
                     out.append({'type': 'ok', 'response': {'type': 'execute', 'result': {'rows': [[enc(v) for v in row] for row in rows], 'last_insert_rowid': str(c.lastrowid or 0)}}})
                 except sqlite3.Error as e: out.append({'type': 'error', 'error': {'message': str(e)}})
+        if FakeTurso.lose and FakeTurso.lose in json.dumps(body): FakeTurso.lose = None; self.close_connection = True; return
         data = json.dumps({'results': out}).encode()
         self.send_response(code); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
 
@@ -175,6 +178,19 @@ class Hosting(unittest.TestCase):
         k = 'eyJ' + 'a1' * 10 + '.eyJ' + 'b_' * 30 + '.' + 'c-9' * 25
         for text in (k, k + k, k + k + k, '\x16' + k, '\x1b[200~' + k + '\x1b[201~', '  "' + k + '"\r\n'): self.assertEqual(find_key(text), k)
         for text in ('', None, '\x16', 'hello', 'libsql://doha.turso.io', k.rsplit('.', 1)[0]): self.assertIsNone(find_key(text))
+
+    def test_database_that_closes_quiet_connections(self):
+        FakeTurso.timeout = 4  # like the real one
+        try:
+            _, port = self.start(); pw = secrets.token_hex(8); self.assertEqual(self.api(port, 'register', 'idle_0', pw)[0], 200)
+            time.sleep(6); self.assertEqual(self.api(port, 'register', 'idle_1', pw)[0], 200)
+        finally: FakeTurso.timeout = None
+
+    def test_answer_lost_while_registering(self):
+        _, port = self.start(); pw = secrets.token_hex(8); FakeTurso.lose = 'INSERT INTO users'
+        self.assertEqual(self.api(port, 'register', 'lost_1', pw)[0], 200); self.assertIsNone(FakeTurso.lose)  # stored once, answer never came
+        self.assertEqual(FakeTurso.db.execute("SELECT COUNT(*) FROM users WHERE name='lost_1'").fetchone()[0], 1)
+        self.assertEqual(self.api(port, 'login', 'lost_1', pw)[0], 200); self.assertEqual(self.api(port, 'register', 'lost_1', pw)[0], 409)
 
     def test_map_address(self):
         _, port = self.start(MAP_BASE='https://example.test/m/')

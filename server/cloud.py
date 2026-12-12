@@ -55,7 +55,7 @@ class Cloud:
         if not u.hostname:
             raise ValueError('the database address is not valid')
         self.host, self.port, self.token, self.log = u.hostname, u.port, token.strip(), log
-        self.conn = None
+        self.conn, self.used = None, 0
         self.lock = threading.Lock()
         self.pool = ThreadPoolExecutor(1)
         self.queue = OrderedDict()  # key -> (sql, args); a newer write with the same key replaces the older one
@@ -71,6 +71,9 @@ class Cloud:
         with self.lock:
             for i in range(tries):
                 try:
+                    if self.conn and time.monotonic() - self.used > 3:  # the database closes quiet connections
+                        self.conn.close()
+                        self.conn = None
                     if not self.conn:
                         self.conn = (http.client.HTTPSConnection if self.tls else http.client.HTTPConnection)(self.host, self.port, timeout=10)
                     self.conn.request('POST', '/v2/pipeline', body, {'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/json'})
@@ -79,6 +82,7 @@ class Cloud:
                     if r.status != 200:
                         raise CloudError('status %d' % r.status)
                     res = json.loads(data)['results']
+                    self.used = time.monotonic()
                     break
                 except (OSError, http.client.HTTPException, ValueError, KeyError, CloudError) as e:
                     try:
