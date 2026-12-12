@@ -1,0 +1,11 @@
+*
+!index.html
+!css
+!js
+!data
+!assets
+!server
+server/share.py
+server/test_server.py
+**/__pycache__
+!Dockerfile

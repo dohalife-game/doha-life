@@ -1,0 +1,328 @@
+// Doha Life — bootstrap and main loop
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { World } from './world.js';
+import { SkySystem } from './sky.js';
+import { Input } from './input.js';
+import { Player } from './player.js';
+import { CameraRig } from './camera.js';
+import { VehicleManager } from './vehicles.js';
+import { Traffic } from './traffic.js';
+import { NPCManager } from './npcs.js';
+import { Economy, defaultState, mergeState } from './economy.js';
+import { Quests } from './quests.js';
+import { Net } from './net.js';
+import { openStudio } from './studio.js';
+import { applyQuality } from './quality.js';
+import { Deeds } from './deeds.js';
+import { Missions } from './missions.js';
+import { Prayer } from './prayer.js';
+import { Interiors } from './interiors.js';
+import { UI } from './ui.js';
+import { Interact } from './interact.js';
+import { Audio } from './audio.js';
+import { setAnisotropy } from './textures.js';
+import { SKIN } from './character.js';
+import { fmtQAR } from './util.js';
+import { Touch, isPhone, useDeviceGfx, saveDeviceGfx } from './touch.js';
+
+const G = window.G = { clock: { total: 0 }, timeScale: 1, mode: 'outside', env: { night: 0, day: 1, wind: 0.5, rain: 0, sand: 0, wet: 0 }, focus: new THREE.Vector3(), running: false, state: defaultState() };
+const $ = id => document.getElementById(id);
+G.phone = isPhone(); useDeviceGfx(G, G.state);
+
+function setLoad(p, text) { $('loadbar').style.width = Math.round(p * 100) + '%'; $('loadtext').textContent = text; }
+
+async function boot() {
+  const renderer = new THREE.WebGLRenderer({ antialias: !G.phone, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  $('game').appendChild(renderer.domElement);
+  setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 16000);
+  camera.position.set(400, 60, -3000);
+  Object.assign(G, { renderer, scene, camera });
+  // post processing
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.25, 0.5, 1.2);
+  const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 }); ao.blendIntensity = 0.85; ao.enabled = false;
+  composer.addPass(ao); composer.addPass(bloom); composer.addPass(new OutputPass()); const smaa = new SMAAPass(innerWidth, innerHeight); smaa.enabled = false; composer.addPass(smaa); Object.assign(G, { ao, smaa });
+  G.composer = composer; G.bloom = bloom;
+  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); G.ui?.onResize(); });
+
+  G.input = new Input(renderer.domElement); G.input.enabled = false;
+  G.audio = new Audio(G);
+  G.ui = new UI(G);
+  G.sky = new SkySystem(G);
+  G.world = new World(G);
+  scene.add(G.world.group);
+  try { await G.world.build(setLoad); } catch (e) { console.error(e); setLoad(1, 'Error building world: ' + e.message); throw e; }
+  G.catalog = await (await fetch('data/catalog.json')).json();
+  applyCatalog();
+  G.vehicles = new VehicleManager(G);
+  G.cam = new CameraRig(G);
+  G.eco = new Economy(G);
+  G.prayer = new Prayer(G);
+  G.interiors = new Interiors(G);
+  G.traffic = new Traffic(G);
+  G.npcs = new NPCManager(G);
+  G.deeds = new Deeds(G); G.deeds.buildLitter();
+  G.missions = new Missions(G);
+  G.quests = new Quests(G); await G.quests.load();
+  G.net = new Net(G);
+  G.interact = new Interact(G); G.touch = new Touch(G);
+  homePos(G.state); G.player = new Player(G); G.player.teleport(G.state.pos.x, 0.1, G.state.pos.z, G.state.pos.yaw); applyQuality(G);
+  G.player.char.root.visible = false;
+  setLoad(0.96, 'Warming up shaders');
+  // warm up: render a frame from the start position
+  G.focus.copy(G.player.pos);
+  G.env = G.sky.update(0.016, G.state.time);
+  renderer.compile(scene, camera);
+  setLoad(1, 'Ready');
+  $('loading').classList.add('hidden');
+  showTitle();
+  requestAnimationFrame(loop);
+}
+
+// saves from the older invented map start at the Corniche next to Souq Waqif
+function homePos(S) {
+  if (S.mapv === 2 && S.pos && G.world.isLand(S.pos.x, S.pos.z)) return; const W = G.world, s = W.at('spawn'), p = W.freeSpot(s.x, s.z), r = W.lanePoint(p.x, p.z); S.mapv = 2; S.hidden = S.hidden || []; S.pos = { x: p.x, z: p.z, yaw: Math.PI }; S.carPos = r ? { x: r.x, z: r.z, h: r.h } : { x: p.x + 5, z: p.z, h: 0 };
+}
+// go somewhere far away: fade, stream the streets in, then appear on the pavement
+G.travel = (x, z, text = '🚕 You have arrived. Shukran!') => {
+  const f = $('fader'); f.style.opacity = 1; G.fading = true; G.input.enabled = false;
+  setTimeout(async () => { const W = G.world; G.focus.set(x, 0, z); G.loadingArea = true; try { await W.prepare(x, z, 1); } finally { G.loadingArea = false; } const s = G.deeds.sidewalkSpot({ x, z }, 0, 14) || W.freeSpot(x, z), t = { x: s.x, z: s.z }; W.col.resolve(t, 0.5, 0.1, 1.8); G.traffic.clear(); G.player.teleport(t.x, W.heightAt(t.x, t.z), t.z, s.nx !== undefined ? Math.atan2(-s.nx, -s.nz) : 0); f.style.opacity = 0; G.fading = false; G.input.enabled = true; if (text) G.ui.toast(text, 4); }, 380);
+};
+
+// businesses for sale come from the shared price list, so the game and the server always agree
+function applyCatalog() {
+  for (const [id, , , , , extra] of G.catalog.pois) {
+    const p = G.world.pois.find(q => q.id === id); if (!p) continue;
+    if (extra && extra.biz) { p.business = { price: extra.biz[0], income: extra.biz[1] }; if (extra.bizType) p.bizType = extra.bizType === 'supermarket' ? 'grocery' : extra.bizType; }
+  }
+}
+
+// ---------- online: login, character creation, joining a session ----------
+const roomParam = () => new URLSearchParams(location.search).get('room');
+let authMode = 'register';
+function showAuth(mode, err = '') {
+  authMode = mode;
+  $('authBox').classList.remove('hidden'); $('titlebtns').classList.add('hidden');
+  $('tabLogin').classList.toggle('on', mode === 'login'); $('tabReg').classList.toggle('on', mode === 'register');
+  $('authGo').textContent = mode === 'login' ? 'Log in & play' : 'Create account & play';
+  $('authPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  $('authErr').textContent = err;
+}
+async function goOnline() {
+  $('authErr').textContent = ''; $('btnOnline').disabled = true; $('btnOnline').textContent = 'Connecting…';
+  try { const w = await G.net.connect(); enterOnline(w); }
+  catch (e) { if (!G.net.hasToken) showAuth('login', e.message); else { $('authErr').textContent = e.message; showAuth('login', e.message); } }
+  $('btnOnline').disabled = false; $('btnOnline').textContent = '🌐 Play Online';
+}
+function bindAuth() {
+  $('btnOnline').onclick = () => G.net.hasToken ? goOnline() : showAuth('register');
+  $('tabLogin').onclick = () => showAuth('login'); $('tabReg').onclick = () => showAuth('register');
+  $('authBack').onclick = () => { $('authBox').classList.add('hidden'); $('titlebtns').classList.remove('hidden'); };
+  $('authName').value = G.net.savedName;
+  $('authForm').onsubmit = async e => {
+    e.preventDefault(); $('authErr').textContent = ''; $('authGo').disabled = true;
+    try { await G.net.auth(authMode, $('authName').value.trim(), $('authPass').value); $('authPass').value = ''; const w = await G.net.connect(); enterOnline(w); }
+    catch (err) { $('authErr').textContent = err.message; }
+    $('authGo').disabled = false;
+  };
+  const code = roomParam(); if (code) { $('inviteNote').textContent = '📨 You were invited to session ' + code.toUpperCase().slice(0, 8) + '. Choose Play Online to join.'; }
+}
+function enterOnline(w) {
+  const st = mergeState(w.st);
+  if (st.created) { start(st, false).then(() => G.net.join(roomParam() || 'public')); return; }
+  G.state = st; homePos(st); $('title').classList.add('hidden');
+  openStudio(G, { first: true, done: () => { st.created = true; start(st, true).then(() => { G.net.sendLook(); G.net.join(roomParam() || 'public'); }); } });
+}
+G.applyQuality = changed => { applyQuality(G, changed); saveDeviceGfx(G); };
+
+function showTitle() {
+  $('title').classList.remove('hidden'); bindAuth();
+  const has = Economy.hasSave();
+  $('btnContinue').classList.toggle('hidden', !has);
+  $('btnContinue').onclick = () => start(Economy.load());
+  $('btnNew').onclick = () => { if (has && !confirm('Start a new game? Your saved progress will be replaced.')) return; Economy.wipe(); start(defaultState(), true); };
+}
+
+async function start(state, fresh = false) {
+  G.state = state || defaultState(); useDeviceGfx(G, G.state); homePos(G.state); $('loading').classList.remove('hidden'); $('title').classList.add('hidden'); setLoad(0.5, 'Loading your neighbourhood'); G.loadingArea = true; await G.world.prepare(G.state.pos.x, G.state.pos.z, 1, p => setLoad(0.3 + p * 0.7, 'Loading your neighbourhood')); G.loadingArea = false; $('loading').classList.add('hidden');
+  $('title').classList.add('hidden');
+  G.audio.init();
+  const S = G.state;
+  G.player.rebuild(S.look); G.player.char.root.visible = true;
+  G.player.teleport(S.pos.x, G.world.heightAt(S.pos.x, S.pos.z), S.pos.z, S.pos.yaw);
+  G.cam.yaw = S.pos.yaw; G.cam.pitch = 0.15;
+  const rec = S.vehicles.find(v => v.id === S.activeCar);
+  if (rec) G.vehicles.spawnOwned(rec, S.carPos.x, S.carPos.z, S.carPos.h);
+  G.applySettings();
+  G.ui.initHUD();
+  G.input.enabled = true; G.input.lock();
+  G.running = true;
+  if (fresh) {
+    setTimeout(() => {
+      G.ui.missionBanner('Ahlan wa sahlan!', 'Welcome to Doha. You have QAR 5,000 and a whole city to explore.', true);
+      setTimeout(() => G.missions.start('welcome'), 2500);
+    }, 600);
+  } else G.ui.toast('Welcome back! Ahlan wa sahlan.');
+  G.saveTimer = 0;
+}
+
+G.applySettings = () => {
+  const s = G.state.settings;
+  applyQuality(G); saveDeviceGfx(G);
+  G.npcs.setCount(s.pedestrians);
+  G.traffic.target = s.traffic;
+  G.audio.setVolume(s.sound);
+  G.timeScale = G.net?.online ? 1 : (s.timeSpeed || 1);
+  G.scene.traverse(o => { if (o.material && o.material.needsUpdate !== undefined && o.isMesh && o.receiveShadow) { } });
+};
+
+G.onEnterVehicle = (v) => {
+  if (v.recId) G.state.activeCar = v.recId;
+  G.cam.yaw = v.heading;
+  G.ui.prompt(null);
+};
+G.onExitVehicle = (v) => { G.cam.yaw = v.heading; };
+G.onWasted = () => {
+  G.ui.missionBanner('You were badly hurt', 'Paramedics took you to Doha General Hospital.', false, true);
+  if (G.missions.active) G.missions.fail('you were hurt');
+  setTimeout(() => G.ui.fade(() => {
+    const h = G.world.pois.find(p => p.type === 'hospital'); const far = Math.hypot(h.x - G.player.pos.x, h.z - G.player.pos.z) > 350;
+    const fee = G.eco.penalty(200, 'Hospital bill');
+    G.state.health = 100; G.state.stamina = 100;
+    G.player.state = 'foot'; G.player.vehicle = null;
+    if (far) G.travel(h.x, h.z, null); else G.player.teleport(h.x, G.world.heightAt(h.x, h.z), h.z, h.rot);
+    G.ui.toast(`🏥 You recovered, Alhamdulillah. Hospital bill: ${fmtQAR(fee)}.`, 5);
+  }, 1), 2500);
+};
+G.onPedestrianHit = (n, speed) => {
+  G.ui.bubble(n, 'Aaah!', 1.5);
+  const fine = 500;
+  G.eco.penalty(fine, 'Traffic fine');
+  G.ui.toast(`🚓 Reckless driving! You hit a pedestrian (they will be okay). Traffic fine: ${fmtQAR(fine)}. Please drive carefully.`, 6);
+  G.audio.error();
+};
+
+// spawn the player's car on the closest road lane
+G.callCar = (id, free = false) => {
+  const S = G.state, rec = S.vehicles.find(v => v.id === id); if (!rec) return;
+  if (G.mode === 'inside') { G.ui.toast('Step outside first.'); return; }
+  if (G.player.vehicle) { G.ui.toast('You are already in a vehicle.'); return; }
+  if (!free && !G.eco.spend(20, 'Valet delivery')) return;
+  const p = G.player.pos;
+  const l = G.world.lanePoint(p.x, p.z); if (!l) { G.ui.toast('No street nearby for the valet. Walk closer to a road.'); return; }
+  const { x, z, h } = l;
+  // remove old active car instance if it's a different one
+  for (const v of [...G.vehicles.list]) if (v.recId && v.recId !== id && v.owned && v !== G.player.vehicle) G.vehicles.remove(v);
+  const v = G.vehicles.spawnOwned(rec, x, z, h);
+  S.activeCar = id;
+  G.ui.closeAll();
+  G.ui.toast(`🔑 Your ${v.model.brand} ${v.model.name} has been delivered nearby.`);
+  void v;
+};
+
+let photo = false;
+function globalKeys() {
+  const inp = G.input, ui = G.ui;
+  if (inp.pressed('Escape')) {
+    if (photo) { photo = false; document.body.classList.remove('photo'); }
+    else if (ui.modalOpen) ui.closeAll(); else ui.openPhone('status');
+    inp.consume('Escape');
+  }
+  if (ui.modalOpen === 'map' && inp.pressed('KeyM')) { ui.closeAll(); return; }
+  if (ui.modalOpen) { if (inp.pressed('Tab')) ui.closeAll(); return; }
+  const note = document.querySelector('#notes .note:not(.out):last-child');
+  if (note && inp.pressed('KeyY')) note.querySelectorAll('button')[0]?.click();
+  if (note && inp.pressed('KeyN')) note.querySelectorAll('button')[1]?.click();
+  if (inp.pressed('KeyT') || inp.pressed('Enter')) { G.net.openChat(); return; }
+  if (inp.pressed('KeyO')) ui.openPhone('online');
+  if (inp.pressed('Tab')) ui.openPhone();
+  if (inp.pressed('KeyM')) ui.openMap();
+  if (inp.pressed('KeyJ')) ui.openPhone('missions');
+  if (inp.pressed('KeyG')) ui.openPhone('deeds');
+  if (inp.pressed('KeyI')) ui.openPhone('inventory');
+  if (inp.pressed('KeyV')) ui.openPhone('vehicles');
+  if (inp.pressed('KeyP') || (photo && inp.pressed('Mouse0'))) {
+    if (!photo) { photo = true; document.body.classList.add('photo'); }
+    else { G.missions.takePhoto(); photo = false; setTimeout(() => document.body.classList.remove('photo'), 150); }
+  }
+}
+
+const clock = new THREE.Clock();
+let fpsT = 0, fpsN = 0, slow = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  G.clock.total += dt;
+  const S = G.state; G.touch?.update(); if (G.studio) { G.studio.frame(dt); G.input.endFrame(); return; }
+  if (G.running && !G.loadingArea) {
+    G.input.pollGamepad();
+    globalKeys();
+    // game time: 1 real second = 1 game minute (x timeSpeed)
+    S.time += dt * G.timeScale;
+    if (S.time >= 1440) { S.time -= 1440; S.day++; G.eco.dailyTick(); G.deeds.resetLitter(); }
+    G.focus.copy(G.player.vehicle ? G.player.vehicle.pos : G.player.pos);
+    G.env = G.sky.update(dt, S.time);
+    if (G.mode === 'inside') {
+      G.sky.sun.intensity = 0; G.sky.hemi.intensity = 0.25; G.sky.moonLight.intensity = 0;
+      G.sky.sky.visible = false; G.scene.background = new THREE.Color(0x15120e); G.scene.fog.near = 500; G.scene.fog.far = 2000;
+      G.sky.rain.visible = false; G.sky.sand.visible = false; G.sky.stars.visible = false; G.sky.moon.visible = false;
+      G.renderer.toneMappingExposure = 0.9;
+    } else { G.sky.stars.visible = true; G.sky.moon.visible = true; }
+    G.player.update(dt);
+    G.traffic.update(dt);
+    G.vehicles.update(dt);
+    G.npcs.update(dt);
+    G.deeds.update(dt);
+    G.missions.update(dt);
+    G.quests.update(dt);
+    G.net.update(dt);
+    G.prayer.update();
+    G.interact.update(dt);
+    G.world.update(dt, G.env);
+    G.cam.update(dt);
+    G.audio.update(dt);
+    G.ui.update(dt);
+    // stats
+    G.saveTimer += dt; if (G.saveTimer > 90) { G.saveTimer = 0; if (G.player.state === 'foot' || G.player.state === 'drive') G.eco.save(true); }
+  } else if (G.loadingArea) { return; } else {
+    // title screen: slow orbit over the city
+    const t = G.clock.total * 0.03;
+    if (G.creating) {
+      const p = G.player.pos; G.camera.position.set(p.x + 0.85, p.y + 1.5, p.z + 3.4); G.camera.lookAt(p.x + 0.85, p.y + 1, p.z); G.focus.copy(p);
+      G.player.char.root.position.copy(p); G.player.char.root.rotation.y = Math.sin(G.clock.total * 0.6) * 0.5; G.player.char.update(dt, { mode: 'move', speed: 0 });
+    } else {
+      const b = G.world.at('dohatower'); G.camera.position.set(b.x + 420 + Math.cos(t) * 260, 70 + Math.sin(t * 0.7) * 20, b.z + 900 + Math.sin(t) * 200);
+      G.camera.lookAt(b.x - 60, 95, b.z); G.focus.set(b.x, 0, b.z + 100);
+    }
+    if (G.sky) { G.env = G.sky.update(dt, G.creating ? 9 * 60 : 17 * 60 + 5); if (G.world.meshes) G.world.update(dt, G.env); }
+  }
+  if (G.useComposer) G.composer.render(); else G.renderer.render(G.scene, G.camera);
+  G.input.endFrame();
+  fpsN++; fpsT += dt; if (fpsT > 1) {
+    $('fps').textContent = fpsN + ' fps';
+    if (G.running && !document.hidden && document.hasFocus() && G.mode !== 'inside') { // keep slower computers smooth
+      slow = fpsN < 30 ? slow + 1 : Math.max(0, slow - 1); const st = S.settings, o = ['low', 'medium', 'high', 'ultra'], k = o.indexOf(st.quality);
+      if (slow > 9 && k > 0 && !st.gfxUser) { slow = 0; st.quality = o[k - 1]; applyQuality(G, true); G.ui.toast('⚙ Graphics set to ' + o[k - 1] + ' for smoother play. You can change this in Settings.', 6); }
+    }
+    fpsN = 0; fpsT = 0; }
+}
+
+// keep the connection alive while the tab is in the background; save when leaving
+setInterval(() => { if (document.hidden && G.running && G.net?.online) G.net.sendState(); }, 5000);
+addEventListener('pagehide', () => { if (G.running) G.eco.save(true); });
+
+boot().catch(e => { console.error(e); $('loadtext').textContent = 'Failed to start: ' + e.message; });

@@ -1,0 +1,252 @@
+// Player controller: on-foot locomotion, jumping, collisions, entering/exiting and driving vehicles
+import * as THREE from 'three';
+import { Character } from './character.js';
+import { clamp, damp, angleDamp, lerp, wrapAngle } from './util.js';
+
+const _v = new THREE.Vector3(), _seat = new THREE.Vector3(), _door = new THREE.Vector3();
+
+export class Player {
+  constructor(G) {
+    this.G = G;
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.yaw = 0; this.vy = 0; this.grounded = true; this.speedH = 0;
+    this.state = 'foot'; this.vehicle = null; this.t = 0; this.busyMode = 'idle';
+    this.char = null; this.rebuild(G.state.look);
+    this.lastStepPhase = 0; this.downT = 0; this.carry = false;
+  }
+  rebuild(look) {
+    if (this.char) { this.G.scene.remove(this.char.root); this.char.dispose(); }
+    this.char = new Character(look, { hi: true });
+    this.G.scene.add(this.char.root);
+    this.char.root.position.copy(this.pos);
+  }
+  get S() { return this.G.state; }
+  hurt(n) {
+    if (this.state === 'down') return;
+    this.S.health = Math.max(0, this.S.health - n);
+    this.G.ui.flash('rgba(160,0,0,0.35)');
+    if (this.S.health <= 0) { this.state = 'down'; this.downT = 0; if (this.vehicle) this.exitVehicle(true); this.G.onWasted(); }
+  }
+  teleport(x, y, z, yaw = this.yaw) {
+    this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.vy = 0; this.yaw = yaw;
+    this.char.root.position.copy(this.pos); this.char.root.rotation.y = yaw;
+    this.G.cam.yaw = yaw; this.G.cam.pivot.set(0, 0, 0);
+  }
+  groundAt(x, z) { return this.G.mode === 'inside' ? this.G.interiors.floorAt(x, z) : this.G.world.heightAt(x, z); }
+  colliders() { return this.G.mode === 'inside' ? this.G.interiors.col : this.G.world.col; }
+
+  canUse(v) {
+    if (v.owned) return true;
+    if (v.missionCar) return true;
+    if (v.isTaxiStand) return 'taxi';
+    return false;
+  }
+
+  tryEnter() {
+    const v = this.G.vehicles.nearest(this.pos, 3.2);
+    if (!v) return false;
+    if (v.remote) {
+      const r = v.remote; if (Date.now() - (this._rideAsk || 0) < 4000) return true;
+      this._rideAsk = Date.now(); this.G.net.send({ t: 'rideReq', to: r.id }); this.G.ui.toast(`🚗 You asked ${r.name} for a ride. Waiting for them to accept…`); return true;
+    }
+    const ok = this.canUse(v);
+    if (!ok) { this.G.ui.toast('🔒 This vehicle belongs to someone else. Taking it would be stealing — buy your own at Falcon Motors or use your garage (V).'); return true; }
+    if (ok === 'taxi') { if (!this.G.missions.startTaxiShift(v)) return true; }
+    if (v.ai) return true;
+    this.vehicle = v; this.state = 'enter'; this.t = 0;
+    this.enterFrom = this.pos.clone();
+    this.G.audio.door();
+    return true;
+  }
+  // ride as a passenger in another (real) player's car
+  startRide(driverId) {
+    const r = this.G.net.players.get(driverId);
+    if (!r || !r.vehicle || this.state !== 'foot') { this.G.ui.toast('The car has left.'); return; }
+    if (Math.hypot(r.vehicle.pos.x - this.pos.x, r.vehicle.pos.z - this.pos.z) > 12) { this.G.ui.toast('Walk closer to the car, then ask again.'); return; }
+    this.state = 'ride'; this.rideId = driverId; this.vehicle = r.vehicle; this.G.audio.door();
+    this.G.ui.toast(`🚗 Riding with ${r.name}. Press F to get out.`, 4); this.G.quests?.emit('mp:ride');
+  }
+  stopRide() {
+    const v = this.vehicle; this.state = 'foot'; this.rideId = 0; this.vehicle = null;
+    if (v) { v.doorWorld(_door); const c = Math.cos(v.heading), s = Math.sin(v.heading); const x = _door.x - (v.spec.w + 1.5) * c, z = _door.z + (v.spec.w + 1.5) * s; this.pos.set(x, this.G.world.heightAt(x, z), z); this.G.cam.yaw = v.heading; }
+    this.G.audio.door();
+  }
+  exitVehicle(instant = false) {
+    const v = this.vehicle; if (!v) return;
+    if (instant || v.type === 'moto' || v.type === 'bus') {
+      v.doorWorld(_door); this.pos.copy(_door); this.pos.y = this.G.world.heightAt(_door.x, _door.z);
+      this.state = 'foot'; this.vehicle = null; this.char.root.visible = true;
+      this.G.onExitVehicle(v);
+      return;
+    }
+    this.state = 'exit'; this.t = 0; this.G.audio.door();
+  }
+
+  update(dt) {
+    const G = this.G, inp = G.input, S = this.S;
+    const modal = G.ui.modalOpen;
+    this.t += dt;
+    const ch = this.char;
+    let anim = { speed: 0, mode: 'move', lookYaw: 0, lookPitch: 0 };
+    switch (this.state) {
+      case 'foot': anim = this.updateFoot(dt, modal); break;
+      case 'enter': {
+        const v = this.vehicle; v.doorWorld(_door); v.seatWorld(_seat);
+        const walkT = clamp(this.enterFrom.distanceTo(_door) / 3.2, 0.15, 1.2);
+        if (this.t < walkT) {
+          const k = this.t / walkT;
+          this.pos.lerpVectors(this.enterFrom, _door, k);
+          this.yaw = angleDamp(this.yaw, Math.atan2(_door.x - this.enterFrom.x, _door.z - this.enterFrom.z), 12, dt);
+          anim = { speed: 3, mode: 'move' };
+        } else if (this.t < walkT + 0.45) {
+          this.yaw = angleDamp(this.yaw, v.heading + Math.PI / 2, 12, dt);
+          if (v.doorPivot) v.doorPivot.rotation.y = damp(v.doorPivot.rotation.y, -1.15, 10, dt);
+          anim = { speed: 0, mode: 'move' };
+        } else if (this.t < walkT + 1.05) {
+          const k = (this.t - walkT - 0.45) / 0.6;
+          this.pos.lerpVectors(_door, _seat, k * k * (3 - 2 * k));
+          this.pos.y = lerp(_door.y, _seat.y - 0.5, k);
+          this.yaw = angleDamp(this.yaw, v.heading, 10, dt);
+          anim = { speed: 0, mode: k > 0.4 ? (v.type === 'moto' ? 'ride' : 'drive') : 'move' };
+        } else {
+          if (v.doorPivot) v.doorPivot.rotation.y = damp(v.doorPivot.rotation.y, 0, 12, dt);
+          if (this.t > walkT + 1.4) { if (v.doorPivot) v.doorPivot.rotation.y = 0; this.state = 'drive'; v.parked = false; this.G.onEnterVehicle(v); }
+          v.seatWorld(_seat); this.pos.set(_seat.x, _seat.y - 0.5, _seat.z); this.yaw = v.heading;
+          anim = { mode: v.type === 'moto' ? 'ride' : 'drive' };
+        }
+        break;
+      }
+      case 'drive': anim = this.updateDrive(dt, modal); break;
+      case 'exit': {
+        const v = this.vehicle; v.doorWorld(_door); v.seatWorld(_seat);
+        v.speed = damp(v.speed, 0, 3, dt); v.drive(dt, { throttle: 0, brake: 1, steer: 0 });
+        if (this.t < 0.35) { if (v.doorPivot) v.doorPivot.rotation.y = damp(v.doorPivot.rotation.y, -1.15, 10, dt); this.pos.set(_seat.x, _seat.y - 0.5, _seat.z); this.yaw = v.heading; anim = { mode: 'drive' }; }
+        else if (this.t < 0.95) {
+          const k = (this.t - 0.35) / 0.6;
+          this.pos.lerpVectors(_seat, _door, k); this.pos.y = lerp(_seat.y - 0.5, this.G.world.heightAt(_door.x, _door.z), k);
+          this.yaw = angleDamp(this.yaw, v.heading + Math.PI / 2, 8, dt); anim = { mode: k < 0.5 ? 'sit' : 'move', speed: 0 };
+        } else {
+          if (v.doorPivot) v.doorPivot.rotation.y = damp(v.doorPivot.rotation.y, 0, 12, dt);
+          if (this.t > 1.3) { if (v.doorPivot) v.doorPivot.rotation.y = 0; this.state = 'foot'; this.vehicle = null; G.onExitVehicle(v); }
+          anim = { mode: 'move', speed: 0 };
+        }
+        break;
+      }
+      case 'down': {
+        this.downT += dt; anim = { mode: 'down' }; break;
+      }
+      case 'ride': {
+        const v = this.vehicle;
+        if (!v || !v.remote || !v.group.parent) { this.stopRide(); break; }
+        const st = v.spec.seat, c = Math.cos(v.heading), sn = Math.sin(v.heading), sx = -st[0];
+        this.pos.set(v.pos.x + sx * c + st[2] * sn, v.pos.y + st[1] - 0.5, v.pos.z - sx * sn + st[2] * c); this.yaw = v.heading;
+        anim = { mode: 'drive' };
+        if (!modal && inp.pressed('KeyF') && Math.abs(v.speed) < 9) this.stopRide();
+        break;
+      }
+      case 'busy': case 'pray': case 'sit': {
+        anim = { mode: this.busyMode, speed: 0 };
+        break;
+      }
+    }
+    // stamina/health regen
+    if (!(this.state === 'foot' && this.sprinting)) S.stamina = Math.min(100, S.stamina + dt * 9);
+    if (S.health < 100 && S.health > 0) S.health = Math.min(100, S.health + dt * 0.15);
+    ch.root.position.copy(this.pos);
+    ch.root.rotation.y = this.yaw;
+    if (this.vehicle && (this.state === 'drive')) { ch.root.rotation.z = this.vehicle.roll * (this.vehicle.type === 'moto' ? 1 : 0); }
+    else ch.root.rotation.z = 0;
+    // head looks toward camera direction while idle on foot
+    if (this.state === 'foot') { const rel = wrapAngle(G.cam.yaw - this.yaw); anim.lookYaw = Math.abs(rel) < 1.9 ? clamp(rel, -1, 1) * 0.8 : 0; anim.lookPitch = G.cam.pitch * -0.4; }
+    anim.carry = this.carry;
+    this.lastAnim = anim;
+    ch.update(dt, anim);
+  }
+
+  updateFoot(dt, modal) {
+    const G = this.G, inp = G.input, S = this.S;
+    const ax = modal ? { x: 0, y: 0 } : inp.axes();
+    const cy = G.cam.yaw;
+    const fx = Math.sin(cy), fz = Math.cos(cy), rx = -Math.cos(cy), rz = Math.sin(cy);
+    let wx = fx * ax.y + rx * ax.x, wz = fz * ax.y + rz * ax.x;
+    const len = Math.hypot(wx, wz); if (len > 1) { wx /= len; wz /= len; }
+    const moving = len > 0.1;
+    this.sprinting = !modal && inp.sprint() && S.stamina > 2 && moving;
+    const slow = inp.down('AltLeft') || inp.down('ControlLeft');
+    const maxSp = (this.sprinting ? 6.9 : slow ? 1.2 : 2.5) * (this.carry ? 0.7 : 1);
+    if (this.sprinting) S.stamina = Math.max(0, S.stamina - dt * 11);
+    const ox = this.pos.x, oz = this.pos.z;
+    const lam = moving ? 9 : 12;
+    this.vel.x = damp(this.vel.x, wx * maxSp, lam, dt); this.vel.z = damp(this.vel.z, wz * maxSp, lam, dt);
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    // jumping and gravity
+    if (!modal && inp.pressed('Space') && this.grounded) { this.vy = 4.8; this.grounded = false; G.audio.step(1.3); }
+    this.vy -= 15 * dt; this.pos.y += this.vy * dt;
+    // collisions
+    const col = this.colliders();
+    col.resolve(this.pos, 0.32, this.pos.y, 1.8);
+    if (G.mode !== 'inside') {
+      if (!G.world.isLand(this.pos.x, this.pos.z)) { this.pos.x = ox; this.pos.z = oz; this.vel.x *= -0.2; this.vel.z *= -0.2; }
+      this.collideVehicles();
+      G.npcs.pushPlayer(this.pos);
+    }
+    const gnd = this.groundAt(this.pos.x, this.pos.z);
+    if (this.pos.y <= gnd + 0.02 || (this.grounded && this.pos.y - gnd < 0.5)) {
+      if (!this.grounded && this.vy < -2) G.audio.step(1.5);
+      if (this.vy <= 0) { this.pos.y = this.grounded ? damp(this.pos.y, gnd, 25, dt) : gnd; this.vy = 0; this.grounded = true; }
+    } else this.grounded = false;
+    if (this.pos.y < gnd) this.pos.y = gnd;
+    this.speedH = Math.hypot(this.vel.x, this.vel.z);
+    if (this.speedH > 0.3) this.yaw = angleDamp(this.yaw, Math.atan2(this.vel.x, this.vel.z), this.sprinting ? 7 : 10, dt);
+    // footsteps
+    const ph = this.char.phase / Math.PI;
+    if (this.grounded && this.speedH > 0.5 && Math.floor(ph) !== Math.floor(this.lastStepPhase)) G.audio.step(this.speedH / 5);
+    this.lastStepPhase = ph;
+    // interactions
+    if (!modal && inp.pressed('KeyF')) { this.tryEnter(); }
+    const turn = 0;
+    return { speed: this.speedH, mode: 'move', air: !this.grounded, accel: 0, turn };
+  }
+
+  collideVehicles() {
+    for (const v of this.G.vehicles.list) {
+      const dx = this.pos.x - v.pos.x, dz = this.pos.z - v.pos.z;
+      if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
+      // transform into car space
+      const c = Math.cos(v.heading), s = Math.sin(v.heading);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      const hw = v.spec.w / 2 + 0.3, hl = v.spec.len / 2 + 0.3;
+      if (Math.abs(lx) < hw && Math.abs(lz) < hl && this.pos.y < v.pos.y + v.spec.h) {
+        const px = hw - Math.abs(lx), pz = hl - Math.abs(lz);
+        let nlx = lx, nlz = lz;
+        if (px < pz) nlx = Math.sign(lx) * hw; else nlz = Math.sign(lz) * hl;
+        this.pos.x = v.pos.x + nlx * c + nlz * s; this.pos.z = v.pos.z - nlx * s + nlz * c;
+        if (Math.abs(v.speed) > 6) {
+          this.hurt(Math.abs(v.speed) * 1.5);
+          if (this.state !== 'down') { this.state = 'busy'; this.busyMode = 'down'; setTimeout(() => { if (this.state === 'busy') this.state = 'foot'; }, 1600); }
+          if (v.ai) v.ai.stunned = 3;
+        }
+      }
+    }
+  }
+
+  updateDrive(dt, modal) {
+    const G = this.G, inp = G.input, v = this.vehicle;
+    const ax = modal ? { x: 0, y: 0 } : inp.axes(), tr = inp.throttle();
+    let throttle = Math.max(0, ax.y) + tr.t, brake = Math.max(0, -ax.y) + tr.b;
+    const ctl = { throttle: clamp(throttle, 0, 1), brake: clamp(brake, 0, 1), steer: -ax.x, handbrake: !modal && inp.down('Space') };
+    if (G.cutscene) { ctl.throttle = 0; ctl.brake = 1; }
+    v.drive(dt, ctl);
+    if (!modal) {
+      if (inp.pressed('KeyH')) G.audio.horn(v.pos, 1);
+      if (inp.pressed('KeyQ')) v.signal = v.signal === 1 ? 0 : 1; if (inp.pressed('KeyR')) v.signal = v.signal === -1 ? 0 : -1; if (inp.pressed('KeyX')) { v.hazard = !v.hazard; }
+      if (v.signal && Math.abs(v.steer) > 0.2) v._sg = 1; else if (v._sg && Math.abs(v.steer) < 0.05) { v.signal = 0; v._sg = 0; }
+      if (inp.pressed('KeyL')) { v.lights = !v.lights; G.ui.toast(v.lights ? '💡 Headlights on' : 'Headlights off'); }
+      if (inp.pressed('KeyF') && Math.abs(v.speed) < 9) this.exitVehicle();
+    }
+    v.seatWorld(_seat);
+    this.pos.set(_seat.x, _seat.y - 0.5 + v.yv, _seat.z);
+    this.yaw = v.heading;
+    return { mode: v.type === 'moto' ? 'ride' : 'drive', steer: v.steer * 1.5 };
+  }
+}

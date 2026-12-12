@@ -1,0 +1,15 @@
+# Render Blueprint, free plan. Accounts are kept in a free Turso database, because free hosting erases its disk.
+# Render asks for the two secret values when you create the Blueprint; never write them in this file.
+services:
+  - type: web
+    name: doha-life
+    runtime: docker
+    plan: free
+    region: frankfurt
+    numInstances: 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false

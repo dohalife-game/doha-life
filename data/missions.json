@@ -1,0 +1,1835 @@
+{
+ "note": "The 100 missions. Rewards and rules here are enforced by the server. loc = [place, x, z]; end = [x, z, radius] the player must be near when completing; minSec = minimum seconds from start to completion; mp = other real players required nearby at completion; req = conditions checked against the saved account; passive = completes automatically when req is met.",
+ "cats": {
+  "jobs": "Jobs & Careers",
+  "deeds": "Islamic Good Deeds",
+  "explore": "Doha Exploration",
+  "vehicles": "Vehicles & Driving",
+  "business": "Business & Money",
+  "mp": "Multiplayer & Community",
+  "special": "Special Challenges"
+ },
+ "list": [
+  {
+   "id": 1,
+   "cat": "jobs",
+   "title": "Rawa Taxi Driver",
+   "desc": "Start a shift at the Rawa Taxi Depot and drive 3 passengers safely to their destinations.",
+   "loc": [
+    "Rawa Taxi Depot",
+    660.7,
+    763.6
+   ],
+   "money": 1500,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 90
+  },
+  {
+   "id": 2,
+   "cat": "jobs",
+   "title": "Food Delivery Rider",
+   "desc": "Collect 2 food orders from restaurants and deliver them hot to customers.",
+   "loc": [
+    "Al Bustan Restaurant",
+    -356.2,
+    838.5
+   ],
+   "money": 700,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 60
+  },
+  {
+   "id": 3,
+   "cat": "jobs",
+   "title": "Grocery Home Delivery",
+   "desc": "Load customer orders at Al Baraka Grocery and deliver them to 2 homes.",
+   "loc": [
+    "Al Baraka Grocery",
+    -642.1,
+    1215.8
+   ],
+   "money": 800,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 45
+  },
+  {
+   "id": 4,
+   "cat": "jobs",
+   "title": "Hotel Receptionist",
+   "desc": "Work the front desk at Al Bidda Grand Hotel: check in 4 guests and help with their luggage.",
+   "loc": [
+    "Al Bidda Grand Hotel",
+    -507.0,
+    -3848.1
+   ],
+   "money": 550,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 20,
+   "end": [
+    -507.0,
+    -3848.1,
+    80
+   ]
+  },
+  {
+   "id": 5,
+   "cat": "jobs",
+   "title": "Hotel Valet",
+   "desc": "Park 2 guests' luxury cars neatly in the hotel car park without a scratch.",
+   "loc": [
+    "Al Bidda Grand Hotel",
+    -507.0,
+    -3848.1
+   ],
+   "money": 650,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 30,
+   "end": [
+    -507.0,
+    -3848.1,
+    260
+   ]
+  },
+  {
+   "id": 6,
+   "cat": "jobs",
+   "title": "Parcel Delivery Driver",
+   "desc": "Take the Doha Logistics pickup, deliver 3 parcels across town and return the truck.",
+   "loc": [
+    "Doha Logistics HQ",
+    -8395.8,
+    8573.0
+   ],
+   "money": 1300,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 60,
+   "end": [
+    -8395.8,
+    8573.0,
+    260
+   ]
+  },
+  {
+   "id": 7,
+   "cat": "jobs",
+   "title": "Supermarket Assistant",
+   "desc": "Stock 5 shelves at Lusail Fresh Market before the evening rush.",
+   "loc": [
+    "Lusail Fresh Market",
+    -1088.4,
+    -11250.3
+   ],
+   "money": 450,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 20,
+   "end": [
+    -1088.4,
+    -11250.3,
+    80
+   ]
+  },
+  {
+   "id": 8,
+   "cat": "jobs",
+   "title": "Katara Tour Guide",
+   "desc": "Guide a group of 3 visitors around Katara: the Amphitheatre and the Pigeon Towers.",
+   "loc": [
+    "Katara Amphitheatre",
+    -708.6,
+    -8039.6
+   ],
+   "money": 850,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 40,
+   "end": [
+    -850.5,
+    -7930.0,
+    160
+   ]
+  },
+  {
+   "id": 9,
+   "cat": "jobs",
+   "title": "Car Rental Delivery",
+   "desc": "Deliver a rental car from the depot to a customer waiting at The Pearl.",
+   "loc": [
+    "Rawa Taxi Depot",
+    660.7,
+    763.6
+   ],
+   "money": 950,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 40,
+   "end": [
+    507.6,
+    -9261.1,
+    120
+   ]
+  },
+  {
+   "id": 10,
+   "cat": "jobs",
+   "title": "Real Estate Agent",
+   "desc": "Meet a client at Doha Homes Realty and show them the Msheireb Studio Apartment.",
+   "loc": [
+    "Doha Homes Realty",
+    -1003.9,
+    402.1
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 40,
+   "end": [
+    -814.8,
+    134.6,
+    120
+   ]
+  },
+  {
+   "id": 11,
+   "cat": "jobs",
+   "title": "Petrol Station Attendant",
+   "desc": "Refuel 4 customers' cars at a Sidra Fuel Mart.",
+   "loc": [
+    "Sidra Fuel Mart",
+    -2193.4,
+    1676.7
+   ],
+   "money": 420,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 20
+  },
+  {
+   "id": 12,
+   "cat": "jobs",
+   "title": "City Bus Driver",
+   "desc": "Drive the Al Majd city bus on its downtown route and stop at all 5 bus stops.",
+   "loc": [
+    "Rawa Taxi Depot",
+    660.7,
+    763.6
+   ],
+   "money": 1400,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 60,
+   "end": [
+    660.7,
+    763.6,
+    320
+   ]
+  },
+  {
+   "id": 13,
+   "cat": "jobs",
+   "title": "Restaurant Waiter",
+   "desc": "Serve 5 tables at Al Bustan Restaurant with a smile.",
+   "loc": [
+    "Al Bustan Restaurant",
+    -356.2,
+    838.5
+   ],
+   "money": 500,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 20,
+   "end": [
+    -356.2,
+    838.5,
+    80
+   ]
+  },
+  {
+   "id": 14,
+   "cat": "jobs",
+   "title": "Construction Worker",
+   "desc": "Carry 4 loads of blocks across the Lusail building site and lay them safely.",
+   "loc": [
+    "Lusail Fresh Market",
+    -1088.4,
+    -11250.3
+   ],
+   "money": 700,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 120,
+   "minSec": 30,
+   "end": [
+    -1088.4,
+    -11250.3,
+    260
+   ]
+  },
+  {
+   "id": 15,
+   "cat": "jobs",
+   "title": "Your Own Legal Business",
+   "desc": "Buy any business (café, grocery, restaurant, shop or office). Halal trade only.",
+   "loc": [
+    "Doha Jobs Center",
+    -946.2,
+    821.1
+   ],
+   "money": 5000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "biz": 1
+   }
+  },
+  {
+   "id": 16,
+   "cat": "deeds",
+   "title": "Sadaqah",
+   "desc": "Donate money to charity: at Al Khair Charity Center, a mosque, or to a person in need.",
+   "loc": [
+    "Al Khair Charity Center",
+    -121.9,
+    1455.0
+   ],
+   "money": 0,
+   "hasanat": 50,
+   "minSec": 5
+  },
+  {
+   "id": 17,
+   "cat": "deeds",
+   "title": "A Helping Arm",
+   "desc": "Help an elderly person cross a busy street safely.",
+   "loc": [
+    "Downtown streets",
+    -696.6,
+    199.4
+   ],
+   "money": 0,
+   "hasanat": 40,
+   "minSec": 15
+  },
+  {
+   "id": 18,
+   "cat": "deeds",
+   "title": "Feed the Hungry",
+   "desc": "Buy food at a grocery or café, then give it to a hungry worker.",
+   "loc": [
+    "Al Baraka Grocery",
+    -642.1,
+    1215.8
+   ],
+   "money": 0,
+   "hasanat": 50,
+   "minSec": 15
+  },
+  {
+   "id": 19,
+   "cat": "deeds",
+   "title": "Jump-Start a Stranger",
+   "desc": "A driver's battery died on the road. Drive over and jump-start their car.",
+   "loc": [
+    "Downtown streets",
+    -1053.3,
+    1174.0
+   ],
+   "money": 0,
+   "hasanat": 60,
+   "minSec": 15
+  },
+  {
+   "id": 20,
+   "cat": "deeds",
+   "title": "Clean Al Bidda Park",
+   "desc": "Pick up 6 pieces of litter in and around the parks.",
+   "loc": [
+    "Al Bidda Park",
+    -1862.1,
+    -1429.3
+   ],
+   "money": 0,
+   "hasanat": 50,
+   "minSec": 20
+  },
+  {
+   "id": 21,
+   "cat": "deeds",
+   "title": "Lost in the Souq",
+   "desc": "A visitor is lost at Souq Waqif. Walk them to the Fanar Spiral Mosque.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 0,
+   "hasanat": 40,
+   "minSec": 20,
+   "end": [
+    217.4,
+    -152.9,
+    80
+   ]
+  },
+  {
+   "id": 22,
+   "cat": "deeds",
+   "title": "Amanah",
+   "desc": "Find a lost wallet and return it to its owner untouched.",
+   "loc": [
+    "Doha streets",
+    -28.2,
+    16.6
+   ],
+   "money": 0,
+   "hasanat": 60,
+   "minSec": 15
+  },
+  {
+   "id": 23,
+   "cat": "deeds",
+   "title": "Support the Masjid",
+   "desc": "Enter any mosque and give to its donation box.",
+   "loc": [
+    "Imam Abdul Wahhab Mosque",
+    -2856.3,
+    -3267.6
+   ],
+   "money": 0,
+   "hasanat": 40,
+   "minSec": 5
+  },
+  {
+   "id": 24,
+   "cat": "deeds",
+   "title": "Good Neighbour",
+   "desc": "Carry a neighbour's heavy shopping bags home.",
+   "loc": [
+    "Msheireb Studio Apartment",
+    -814.8,
+    134.6
+   ],
+   "money": 0,
+   "hasanat": 40,
+   "minSec": 15
+  },
+  {
+   "id": 25,
+   "cat": "deeds",
+   "title": "Community Cleanup",
+   "desc": "Organise a full Clean Doha drive: collect 10 pieces of litter.",
+   "loc": [
+    "MIA Park",
+    855.5,
+    -803.9
+   ],
+   "money": 0,
+   "hasanat": 80,
+   "minSec": 40
+  },
+  {
+   "id": 26,
+   "cat": "deeds",
+   "title": "Water for the Thirsty",
+   "desc": "Buy 3 bottles of water and hand them to 3 people outside in the heat.",
+   "loc": [
+    "Al Baraka Grocery",
+    -642.1,
+    1215.8
+   ],
+   "money": 0,
+   "hasanat": 45,
+   "minSec": 20
+  },
+  {
+   "id": 27,
+   "cat": "deeds",
+   "title": "Flat Tyre",
+   "desc": "Help a driver with a flat tyre change their wheel.",
+   "loc": [
+    "Doha roads",
+    -1053.3,
+    1174.0
+   ],
+   "money": 0,
+   "hasanat": 50,
+   "minSec": 15
+  },
+  {
+   "id": 28,
+   "cat": "deeds",
+   "title": "Clothes for Families",
+   "desc": "Buy a bag of clothes at a tailor and donate it at Al Khair Charity Center.",
+   "loc": [
+    "Al Fakhama Tailors",
+    104.8,
+    545.6
+   ],
+   "money": 0,
+   "hasanat": 50,
+   "minSec": 20,
+   "end": [
+    -121.9,
+    1455.0,
+    80
+   ]
+  },
+  {
+   "id": 29,
+   "cat": "deeds",
+   "title": "Katara Volunteer",
+   "desc": "Volunteer at the Katara community event: set up 4 stations for visitors.",
+   "loc": [
+    "Katara Amphitheatre",
+    -708.6,
+    -8039.6
+   ],
+   "money": 0,
+   "hasanat": 60,
+   "minSec": 20,
+   "end": [
+    -708.6,
+    -8039.6,
+    160
+   ]
+  },
+  {
+   "id": 30,
+   "cat": "deeds",
+   "title": "Food Donation Campaign",
+   "desc": "Collect food donations from 3 grocery stores and bring them to Al Khair Charity Center.",
+   "loc": [
+    "Al Khair Charity Center",
+    -121.9,
+    1455.0
+   ],
+   "money": 0,
+   "hasanat": 100,
+   "minSec": 60,
+   "end": [
+    -121.9,
+    1455.0,
+    80
+   ]
+  },
+  {
+   "id": 31,
+   "cat": "explore",
+   "title": "Souq Waqif Stroll",
+   "desc": "Walk through Souq Waqif, visit the Fanar Spiral Mosque and step inside Spice Route Traders.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 300,
+   "hasanat": 0,
+   "minSec": 20,
+   "end": [
+    -116.5,
+    -37.0,
+    200
+   ]
+  },
+  {
+   "id": 32,
+   "cat": "explore",
+   "title": "The Pearl-Qatar",
+   "desc": "Cross the bridge to The Pearl and visit the Porto Arabia marina.",
+   "loc": [
+    "The Pearl, Porto Arabia",
+    1087.0,
+    -8997.0
+   ],
+   "money": 300,
+   "hasanat": 0,
+   "minSec": 20,
+   "end": [
+    939.6,
+    -9100.4,
+    120
+   ]
+  },
+  {
+   "id": 33,
+   "cat": "explore",
+   "title": "West Bay Skyline",
+   "desc": "Explore West Bay: Burj Doha and Al Bidda Grand Hotel.",
+   "loc": [
+    "Burj Doha",
+    -518.8,
+    -3305.3
+   ],
+   "money": 300,
+   "hasanat": 0,
+   "minSec": 20,
+   "end": [
+    -507.0,
+    -3848.1,
+    120
+   ]
+  },
+  {
+   "id": 34,
+   "cat": "explore",
+   "title": "Katara Cultural Village",
+   "desc": "Visit the Katara Amphitheatre and the Pigeon Towers.",
+   "loc": [
+    "Katara Amphitheatre",
+    -708.6,
+    -8039.6
+   ],
+   "money": 300,
+   "hasanat": 0,
+   "minSec": 20,
+   "end": [
+    -850.5,
+    -7930.0,
+    120
+   ]
+  },
+  {
+   "id": 35,
+   "cat": "explore",
+   "title": "Lusail City",
+   "desc": "See Lusail Stadium up close, then visit Lusail Fresh Market.",
+   "loc": [
+    "Lusail Stadium",
+    -4340.1,
+    -14757.5
+   ],
+   "money": 300,
+   "hasanat": 0,
+   "minSec": 20,
+   "end": [
+    -1088.4,
+    -11250.3,
+    120
+   ]
+  },
+  {
+   "id": 36,
+   "cat": "explore",
+   "title": "Corniche Cruise",
+   "desc": "Drive the full Corniche around the bay, from the National Museum to West Bay.",
+   "loc": [
+    "Corniche",
+    1450.4,
+    89.3
+   ],
+   "money": 500,
+   "hasanat": 0,
+   "minSec": 40,
+   "end": [
+    -685.3,
+    -3145.4,
+    200
+   ]
+  },
+  {
+   "id": 37,
+   "cat": "explore",
+   "title": "Mall Day",
+   "desc": "Visit West Bay Grand Mall.",
+   "loc": [
+    "West Bay Grand Mall",
+    -264.2,
+    -4229.5
+   ],
+   "money": 200,
+   "hasanat": 0,
+   "minSec": 10,
+   "end": [
+    -264.2,
+    -4229.5,
+    120
+   ]
+  },
+  {
+   "id": 38,
+   "cat": "explore",
+   "title": "Into the Desert",
+   "desc": "Drive out into the dunes and reach 3 desert checkpoints.",
+   "loc": [
+    "Desert Dunes",
+    -15000.0,
+    200.0
+   ],
+   "money": 600,
+   "hasanat": 0,
+   "minSec": 40
+  },
+  {
+   "id": 39,
+   "cat": "explore",
+   "title": "Old Neighbourhood",
+   "desc": "Walk the villa streets of Al Waab, visit the local masjid and greet 2 neighbours.",
+   "loc": [
+    "Al Waab",
+    -6402.6,
+    3063.7
+   ],
+   "money": 300,
+   "hasanat": 5,
+   "minSec": 20
+  },
+  {
+   "id": 40,
+   "cat": "explore",
+   "title": "Hidden Doha",
+   "desc": "Discover 3 hidden places around Doha.",
+   "loc": [
+    "Anywhere",
+    0,
+    0
+   ],
+   "money": 750,
+   "hasanat": 0,
+   "minSec": 20,
+   "req": {
+    "hidden": 3
+   }
+  },
+  {
+   "id": 41,
+   "cat": "explore",
+   "title": "Museum of Islamic Art",
+   "desc": "Walk up to the Museum of Islamic Art and admire it for a while.",
+   "loc": [
+    "Museum of Islamic Art",
+    593.9,
+    -879.8
+   ],
+   "money": 300,
+   "hasanat": 0,
+   "minSec": 15,
+   "end": [
+    593.9,
+    -879.8,
+    160
+   ]
+  },
+  {
+   "id": 42,
+   "cat": "explore",
+   "title": "Marina Walk",
+   "desc": "Walk around The Pearl's marina promenade and see the yachts.",
+   "loc": [
+    "The Pearl, Porto Arabia",
+    1087.0,
+    -8997.0
+   ],
+   "money": 300,
+   "hasanat": 0,
+   "minSec": 30,
+   "end": [
+    1531.9,
+    -9115.4,
+    140
+   ]
+  },
+  {
+   "id": 43,
+   "cat": "explore",
+   "title": "Beach Time",
+   "desc": "Relax on Katara beach and watch the sea.",
+   "loc": [
+    "Katara Beach",
+    -480.0,
+    -8025.9
+   ],
+   "money": 200,
+   "hasanat": 0,
+   "minSec": 20,
+   "end": [
+    -480.0,
+    -8025.9,
+    120
+   ]
+  },
+  {
+   "id": 44,
+   "cat": "explore",
+   "title": "Doha Through the Lens",
+   "desc": "Photograph 3 famous landmarks (press P near one).",
+   "loc": [
+    "Anywhere",
+    0,
+    0
+   ],
+   "money": 600,
+   "hasanat": 0,
+   "minSec": 20,
+   "req": {
+    "photos": 3
+   }
+  },
+  {
+   "id": 45,
+   "cat": "explore",
+   "title": "Grand Sightseeing Tour",
+   "desc": "Visit 6 places in order: Souq Waqif, the Museum of Islamic Art, the Corniche, West Bay, Katara and The Pearl.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 2000,
+   "hasanat": 0,
+   "minSec": 120,
+   "end": [
+    507.6,
+    -9261.1,
+    200
+   ]
+  },
+  {
+   "id": 46,
+   "cat": "vehicles",
+   "title": "First Car of Your Own",
+   "desc": "Buy a car at Falcon Motors.",
+   "loc": [
+    "Falcon Motors Showroom",
+    -3286.1,
+    1914.9
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "carsBought": 1
+   }
+  },
+  {
+   "id": 47,
+   "cat": "vehicles",
+   "title": "Downtown Driving Challenge",
+   "desc": "Drive through 5 gates around downtown in 5Â½ minutes with less than 20% damage.",
+   "loc": [
+    "Downtown Doha",
+    -1200.1,
+    799.8
+   ],
+   "money": 800,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 60,
+   "minSec": 60,
+   "end": [
+    -1262.0,
+    1345.2,
+    120
+   ]
+  },
+  {
+   "id": 48,
+   "cat": "vehicles",
+   "title": "Parking Challenge",
+   "desc": "Park precisely in 2 marked bays at West Bay Grand Mall.",
+   "loc": [
+    "West Bay Grand Mall",
+    -264.2,
+    -4229.5
+   ],
+   "money": 500,
+   "hasanat": 0,
+   "minSec": 15,
+   "end": [
+    -170.6,
+    -4279.2,
+    260
+   ]
+  },
+  {
+   "id": 49,
+   "cat": "vehicles",
+   "title": "West Bay to Lusail",
+   "desc": "Drive from West Bay to Lusail Stadium in under 15 minutes.",
+   "loc": [
+    "West Bay",
+    60.0,
+    -3773.3
+   ],
+   "money": 1200,
+   "hasanat": 0,
+   "minSec": 90,
+   "end": [
+    -4077.0,
+    -14503.6,
+    250
+   ]
+  },
+  {
+   "id": 50,
+   "cat": "vehicles",
+   "title": "Dune Challenge",
+   "desc": "Complete the Desert Dune Challenge: 8 checkpoints against the clock.",
+   "loc": [
+    "Desert Dunes",
+    -15000.0,
+    200.0
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "minSec": 60
+  },
+  {
+   "id": 51,
+   "cat": "vehicles",
+   "title": "Luxury SUV",
+   "desc": "Own a Dhow Motors SUV (Majlis V8 or Desert Fox).",
+   "loc": [
+    "Falcon Motors Showroom",
+    -3286.1,
+    1914.9
+   ],
+   "money": 2000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "carType": "suv"
+   }
+  },
+  {
+   "id": 52,
+   "cat": "vehicles",
+   "title": "Make It Yours",
+   "desc": "Customise a car at Falcon Motors: repaint it or upgrade its performance.",
+   "loc": [
+    "Falcon Motors Showroom",
+    -3286.1,
+    1914.9
+   ],
+   "money": 500,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "tuned": 1
+   }
+  },
+  {
+   "id": 53,
+   "cat": "vehicles",
+   "title": "Raceway Grand Prix",
+   "desc": "Finish a legal 2-lap race on the real Lusail International Circuit.",
+   "loc": [
+    "Lusail International Circuit",
+    -8119.7,
+    -22376.1
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "minSec": 60
+  },
+  {
+   "id": 54,
+   "cat": "vehicles",
+   "title": "White-Glove Delivery",
+   "desc": "Deliver a brand-new Lusail Grand Majestic from Falcon Motors to West Bay without damaging it.",
+   "loc": [
+    "Falcon Motors Showroom",
+    -3286.1,
+    1914.9
+   ],
+   "money": 2500,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 180,
+   "minSec": 40,
+   "end": [
+    271.6,
+    -4376.9,
+    150
+   ]
+  },
+  {
+   "id": 55,
+   "cat": "vehicles",
+   "title": "City Tour Chauffeur",
+   "desc": "Drive 2 tourists to Souq Waqif, the MIA and the Corniche dhows.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 1500,
+   "hasanat": 0,
+   "repeat": true,
+   "cd": 180,
+   "minSec": 50,
+   "end": [
+    -620.5,
+    -604.2,
+    200
+   ]
+  },
+  {
+   "id": 56,
+   "cat": "vehicles",
+   "title": "Driving Test",
+   "desc": "Pass your driving test: follow the route, stay under 60 km/h and stop fully at each stop marker.",
+   "loc": [
+    "Doha Jobs Center",
+    -946.2,
+    821.1
+   ],
+   "money": 600,
+   "hasanat": 0,
+   "minSec": 40,
+   "end": [
+    -698.0,
+    779.2,
+    150
+   ]
+  },
+  {
+   "id": 57,
+   "cat": "vehicles",
+   "title": "Car Collector",
+   "desc": "Own 4 vehicles.",
+   "loc": [
+    "Falcon Motors Showroom",
+    -3286.1,
+    1914.9
+   ],
+   "money": 10000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "cars": 4
+   }
+  },
+  {
+   "id": 58,
+   "cat": "vehicles",
+   "title": "Eco Driver",
+   "desc": "Drive from Souq Waqif to Katara without going over 80 km/h, in under 14 minutes.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 800,
+   "hasanat": 0,
+   "minSec": 120,
+   "end": [
+    -1122.1,
+    -7906.9,
+    200
+   ]
+  },
+  {
+   "id": 59,
+   "cat": "vehicles",
+   "title": "Katara Car Show",
+   "desc": "Display your own car at the Katara car show and impress the judges.",
+   "loc": [
+    "Katara Amphitheatre",
+    -708.6,
+    -8039.6
+   ],
+   "money": 1500,
+   "hasanat": 0,
+   "minSec": 30,
+   "end": [
+    -996.7,
+    -8078.1,
+    200
+   ]
+  },
+  {
+   "id": 60,
+   "cat": "vehicles",
+   "title": "Convoy Challenge",
+   "desc": "With another real player, drive through 4 gates together (each of you in a vehicle).",
+   "loc": [
+    "Corniche",
+    503.7,
+    -367.4
+   ],
+   "money": 2000,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 150,
+   "minSec": 40,
+   "end": [
+    -1528.5,
+    -2291.0,
+    250
+   ]
+  },
+  {
+   "id": 61,
+   "cat": "business",
+   "title": "Restaurateur",
+   "desc": "Own a restaurant.",
+   "loc": [
+    "Al Bustan Restaurant",
+    -356.2,
+    838.5
+   ],
+   "money": 3000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "bizType": "restaurant"
+   }
+  },
+  {
+   "id": 62,
+   "cat": "business",
+   "title": "Fashion House",
+   "desc": "Own a clothing store.",
+   "loc": [
+    "Al Fakhama Tailors",
+    104.8,
+    545.6
+   ],
+   "money": 3000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "bizType": "clothing"
+   }
+  },
+  {
+   "id": 63,
+   "cat": "business",
+   "title": "First Apartment",
+   "desc": "Buy an apartment.",
+   "loc": [
+    "Msheireb Studio Apartment",
+    -814.8,
+    134.6
+   ],
+   "money": 2000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "propKind": "apartment"
+   }
+  },
+  {
+   "id": 64,
+   "cat": "business",
+   "title": "Villa Life",
+   "desc": "Buy a villa.",
+   "loc": [
+    "Old Airport Villa",
+    2101.9,
+    4272.1
+   ],
+   "money": 3000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "propKind": "villa"
+   }
+  },
+  {
+   "id": 65,
+   "cat": "business",
+   "title": "Supermarket Owner",
+   "desc": "Own a grocery or supermarket.",
+   "loc": [
+    "Family Food Mart",
+    6946.3,
+    12838.1
+   ],
+   "money": 3000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "bizType": "grocery"
+   }
+  },
+  {
+   "id": 66,
+   "cat": "business",
+   "title": "Car Rental Company",
+   "desc": "Buy Doha Drive Car Rental at the Rawa Taxi Depot.",
+   "loc": [
+    "Rawa Taxi Depot",
+    660.7,
+    763.6
+   ],
+   "money": 4000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "bizType": "rental"
+   }
+  },
+  {
+   "id": 67,
+   "cat": "business",
+   "title": "Corner Office",
+   "desc": "Buy an office (Gulf Trading Offices or Doha Logistics HQ).",
+   "loc": [
+    "Gulf Trading Offices",
+    -679.4,
+    -3358.4
+   ],
+   "money": 5000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "bizType": "office"
+   }
+  },
+  {
+   "id": 68,
+   "cat": "business",
+   "title": "Hiring Day",
+   "desc": "Hire an employee for one of your businesses (fair wages, on time).",
+   "loc": [
+    "Your business",
+    0,
+    0
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "staff": 1
+   }
+  },
+  {
+   "id": 69,
+   "cat": "business",
+   "title": "Growing Pains",
+   "desc": "Expand one of your businesses to level 2.",
+   "loc": [
+    "Your business",
+    0,
+    0
+   ],
+   "money": 2000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "bizLevel": 2
+   }
+  },
+  {
+   "id": 70,
+   "cat": "business",
+   "title": "First QAR 10,000",
+   "desc": "Earn a total of QAR 10,000 honestly.",
+   "loc": [
+    "Anywhere",
+    0,
+    0
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "earned": 10000
+   }
+  },
+  {
+   "id": 71,
+   "cat": "business",
+   "title": "Savings Goal",
+   "desc": "Have QAR 50,000 in cash and bank combined.",
+   "loc": [
+    "Pearl National Bank",
+    539.9,
+    333.4
+   ],
+   "money": 2500,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "wealth": 50000
+   }
+  },
+  {
+   "id": 72,
+   "cat": "business",
+   "title": "Luxury Property",
+   "desc": "Own a property worth QAR 500,000 or more.",
+   "loc": [
+    "West Bay Sky Apartment",
+    321.0,
+    -4316.9
+   ],
+   "money": 5000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "propPrice": 500000
+   }
+  },
+  {
+   "id": 73,
+   "cat": "business",
+   "title": "Two-Car Family",
+   "desc": "Buy a second vehicle at Falcon Motors.",
+   "loc": [
+    "Falcon Motors Showroom",
+    -3286.1,
+    1914.9
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "carsBought": 2
+   }
+  },
+  {
+   "id": 74,
+   "cat": "business",
+   "title": "Honest Trade",
+   "desc": "Make QAR 500 profit trading goods between Souq Waqif and The Pearl.",
+   "loc": [
+    "Spice Route Traders",
+    -116.5,
+    -37.0
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "tradeProfit": 500
+   }
+  },
+  {
+   "id": 75,
+   "cat": "business",
+   "title": "Successful Owner",
+   "desc": "Own 3 businesses.",
+   "loc": [
+    "Anywhere",
+    0,
+    0
+   ],
+   "money": 10000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "biz": 3
+   }
+  },
+  {
+   "id": 76,
+   "cat": "mp",
+   "title": "Ahlan, Friend!",
+   "desc": "Add a friend, then play in the same session (send them your invite link).",
+   "loc": [
+    "Online",
+    0,
+    0
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 100000,
+   "minSec": 5,
+   "req": {
+    "friends": 1
+   }
+  },
+  {
+   "id": 77,
+   "cat": "mp",
+   "title": "Delivery Duo",
+   "desc": "Complete a food delivery with another player at your side.",
+   "loc": [
+    "Al Bustan Restaurant",
+    -356.2,
+    838.5
+   ],
+   "money": 1000,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 80,
+   "minSec": 40
+  },
+  {
+   "id": 78,
+   "cat": "mp",
+   "title": "West Bay Cruise",
+   "desc": "Drive together with another player through 4 points around West Bay.",
+   "loc": [
+    "West Bay",
+    -399.6,
+    -3294.8
+   ],
+   "money": 1200,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 150,
+   "minSec": 40,
+   "end": [
+    -952.2,
+    -3624.3,
+    250
+   ]
+  },
+  {
+   "id": 79,
+   "cat": "mp",
+   "title": "Group Sightseeing",
+   "desc": "Visit Souq Waqif, the MIA and the Corniche with at least one other player.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 1200,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 120,
+   "minSec": 60,
+   "end": [
+    -620.5,
+    -604.2,
+    200
+   ]
+  },
+  {
+   "id": 80,
+   "cat": "mp",
+   "title": "Charity Together",
+   "desc": "Go to Al Khair Charity Center with another player and donate.",
+   "loc": [
+    "Al Khair Charity Center",
+    -121.9,
+    1455.0
+   ],
+   "money": 0,
+   "hasanat": 100,
+   "mp": 1,
+   "mpR": 120,
+   "minSec": 10,
+   "end": [
+    -121.9,
+    1455.0,
+    100
+   ]
+  },
+  {
+   "id": 81,
+   "cat": "mp",
+   "title": "Katara Car Meet",
+   "desc": "Park your car at the Katara show area with another player's car for 20 seconds.",
+   "loc": [
+    "Katara Amphitheatre",
+    -708.6,
+    -8039.6
+   ],
+   "money": 2000,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 120,
+   "minSec": 20,
+   "end": [
+    -996.7,
+    -8078.1,
+    200
+   ]
+  },
+  {
+   "id": 82,
+   "cat": "mp",
+   "title": "Business Partners",
+   "desc": "Share a business with another player: invite a partner to your business, or join theirs.",
+   "loc": [
+    "Your business",
+    0,
+    0
+   ],
+   "money": 3000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "partnerships": 1
+   }
+  },
+  {
+   "id": 83,
+   "cat": "mp",
+   "title": "Group Driving Challenge",
+   "desc": "Drive from the Lusail road to the stadium through 4 gates while staying close to another player.",
+   "loc": [
+    "Corniche",
+    -1357.5,
+    -6249.1
+   ],
+   "money": 1500,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 150,
+   "minSec": 40,
+   "end": [
+    -4077.0,
+    -14503.6,
+    250
+   ]
+  },
+  {
+   "id": 84,
+   "cat": "mp",
+   "title": "Brotherhood",
+   "desc": "Help another player: give them water, a gift, a ride or help them up.",
+   "loc": [
+    "Online",
+    0,
+    0
+   ],
+   "money": 0,
+   "hasanat": 50,
+   "minSec": 5,
+   "req": {
+    "mpHelp": 1
+   }
+  },
+  {
+   "id": 85,
+   "cat": "mp",
+   "title": "Community Majlis",
+   "desc": "Set up a community gathering at MIA Park with at least one other player.",
+   "loc": [
+    "MIA Park",
+    855.5,
+    -803.9
+   ],
+   "money": 0,
+   "hasanat": 80,
+   "mp": 1,
+   "mpR": 80,
+   "minSec": 30,
+   "end": [
+    855.5,
+    -803.9,
+    160
+   ]
+  },
+  {
+   "id": 86,
+   "cat": "mp",
+   "title": "Souq With Friends",
+   "desc": "Spend 20 seconds at Souq Waqif together with another player.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 600,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 80,
+   "minSec": 20,
+   "end": [
+    -28.2,
+    16.6,
+    200
+   ]
+  },
+  {
+   "id": 87,
+   "cat": "mp",
+   "title": "Explorers' Club",
+   "desc": "With another player, visit the Old Souq Well, the Doha Clock Tower and the Fanar Spiral Mosque.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 1500,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 120,
+   "minSec": 40,
+   "end": [
+    217.4,
+    -152.9,
+    160
+   ]
+  },
+  {
+   "id": 88,
+   "cat": "mp",
+   "title": "Treasure Hunt",
+   "desc": "Find 4 hidden treasure chests across Doha while another player is in your session.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 2500,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 100000,
+   "minSec": 60
+  },
+  {
+   "id": 89,
+   "cat": "mp",
+   "title": "Group Business",
+   "desc": "Work a shift together with your business partner inside your shared business.",
+   "loc": [
+    "Your shared business",
+    0,
+    0
+   ],
+   "money": 4000,
+   "hasanat": 0,
+   "mp": 1,
+   "mpR": 120,
+   "minSec": 10,
+   "req": {
+    "partnerships": 1
+   }
+  },
+  {
+   "id": 90,
+   "cat": "mp",
+   "title": "Team Player",
+   "desc": "Complete any multiplayer mission together with other players.",
+   "loc": [
+    "Online",
+    0,
+    0
+   ],
+   "money": 2000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "mpDone": 1
+   }
+  },
+  {
+   "id": 91,
+   "cat": "special",
+   "title": "A Full Day's Work",
+   "desc": "Do 3 different kinds of jobs (taxi fare, delivery, work shift) within one in-game day.",
+   "loc": [
+    "Doha Jobs Center",
+    -946.2,
+    821.1
+   ],
+   "money": 3000,
+   "hasanat": 0,
+   "minSec": 90
+  },
+  {
+   "id": 92,
+   "cat": "special",
+   "title": "QAR 100,000 Earned",
+   "desc": "Earn a total of QAR 100,000.",
+   "loc": [
+    "Anywhere",
+    0,
+    0
+   ],
+   "money": 10000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "earned": 100000
+   }
+  },
+  {
+   "id": 93,
+   "cat": "special",
+   "title": "Ten Good Deeds",
+   "desc": "Complete 10 good deeds (helping, feeding, returning, donating, volunteering…).",
+   "loc": [
+    "Anywhere",
+    0,
+    0
+   ],
+   "money": 0,
+   "hasanat": 200,
+   "passive": true,
+   "req": {
+    "deeds": 10
+   }
+  },
+  {
+   "id": 94,
+   "cat": "special",
+   "title": "Every Landmark",
+   "desc": "Visit 12 major Doha landmarks.",
+   "loc": [
+    "Doha",
+    0,
+    0
+   ],
+   "money": 5000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "visited": 12
+   }
+  },
+  {
+   "id": 95,
+   "cat": "special",
+   "title": "Ramadan Generosity",
+   "desc": "Ramadan mode: share iftar with fasting workers, then donate at least QAR 1,000.",
+   "loc": [
+    "Imam Abdul Wahhab Mosque",
+    -2856.3,
+    -3267.6
+   ],
+   "money": 0,
+   "hasanat": 300,
+   "minSec": 60
+  },
+  {
+   "id": 96,
+   "cat": "special",
+   "title": "Desert Expedition",
+   "desc": "Cross the dunes by vehicle through 6 checkpoints and two Bedouin campfires.",
+   "loc": [
+    "Desert Dunes",
+    -15000.0,
+    200.0
+   ],
+   "money": 3000,
+   "hasanat": 0,
+   "minSec": 90
+  },
+  {
+   "id": 97,
+   "cat": "special",
+   "title": "Dream Home",
+   "desc": "Own a home and furnish it with both the chandelier and the Islamic art panel.",
+   "loc": [
+    "Your home",
+    0,
+    0
+   ],
+   "money": 5000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "furn": 2
+   }
+  },
+  {
+   "id": 98,
+   "cat": "special",
+   "title": "Business Empire",
+   "desc": "Own 5 businesses.",
+   "loc": [
+    "Doha",
+    0,
+    0
+   ],
+   "money": 25000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "biz": 5
+   }
+  },
+  {
+   "id": 99,
+   "cat": "special",
+   "title": "Multiplayer Veteran",
+   "desc": "Complete 5 multiplayer missions.",
+   "loc": [
+    "Online",
+    0,
+    0
+   ],
+   "money": 10000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "mpDone": 5
+   }
+  },
+  {
+   "id": 100,
+   "cat": "special",
+   "title": "Pillar of the Community",
+   "desc": "Become famous and respected: complete 50 missions, earn 1,000 Hasanat and build QAR 250,000 in wealth.",
+   "loc": [
+    "Doha",
+    0,
+    0
+   ],
+   "money": 50000,
+   "hasanat": 500,
+   "passive": true,
+   "req": {
+    "done": 50,
+    "hasanat": 1000,
+    "wealth": 250000
+   }
+  }
+ ],
+ "activities": {
+  "welcome": {
+   "money": 300,
+   "hasanat": 15,
+   "once": true
+  },
+  "firstdrive": {
+   "money": 600,
+   "once": true
+  },
+  "findwork": {
+   "money": 200,
+   "once": true
+  },
+  "home": {
+   "money": 100,
+   "once": true
+  },
+  "mosquevisit": {
+   "hasanat": 10,
+   "once": true
+  },
+  "delivery": {
+   "money": 800,
+   "cd": 25
+  },
+  "race": {
+   "money": 6000,
+   "cd": 90
+  },
+  "dunes": {
+   "money": 2500,
+   "cd": 90
+  },
+  "cleanup": {
+   "hasanat": 60,
+   "cd": 60
+  },
+  "foodbaskets": {
+   "hasanat": 60,
+   "cd": 60
+  },
+  "iftar": {
+   "hasanat": 150,
+   "cd": 120
+  }
+ }
+}

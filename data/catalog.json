@@ -1,0 +1,1146 @@
+{
+ "note": "Authoritative prices and locations. The server reads this file; the game applies the business list from it. POI ids match the procedural world (poiN in build order).",
+ "pois": [
+  [
+   "poi7",
+   "property",
+   "Al Dafna Villa",
+   -2322.1,
+   -5618.9,
+   {
+    "kind": "villa",
+    "price": 300000,
+    "rent": 1200
+   }
+  ],
+  [
+   "poi8",
+   "property",
+   "Al Waab Villa",
+   -6233.3,
+   3178.2,
+   {
+    "kind": "villa",
+    "price": 350000,
+    "rent": 1400
+   }
+  ],
+  [
+   "poi16",
+   "property",
+   "Al Rayyan Villa",
+   -7811.8,
+   -931.4,
+   {
+    "kind": "villa",
+    "price": 380000,
+    "rent": 1520
+   }
+  ],
+  [
+   "poi25",
+   "property",
+   "Old Airport Villa",
+   2101.9,
+   4272.1,
+   {
+    "kind": "villa",
+    "price": 420000,
+    "rent": 1680
+   }
+  ],
+  [
+   "poi31",
+   "property",
+   "West Bay Lagoon Villa",
+   -1369.6,
+   -8468.5,
+   {
+    "kind": "villa",
+    "price": 520000,
+    "rent": 2080
+   }
+  ],
+  [
+   "poi62",
+   "property",
+   "Pearl Marina Apartment",
+   1527.8,
+   -8978.5,
+   {
+    "kind": "apartment",
+    "price": 650000,
+    "rent": 2600
+   }
+  ],
+  [
+   "poi63",
+   "property",
+   "West Bay Sky Apartment",
+   321.0,
+   -4316.9,
+   {
+    "kind": "apartment",
+    "price": 820000,
+    "rent": 3280
+   }
+  ],
+  [
+   "poi64",
+   "property",
+   "Msheireb Studio Apartment",
+   -814.8,
+   134.6,
+   {
+    "kind": "apartment",
+    "price": 210000,
+    "rent": 840
+   }
+  ],
+  [
+   "poi14",
+   "petrol",
+   "Sidra Fuel Mart",
+   -5638.8,
+   2002.0
+  ],
+  [
+   "poi20",
+   "petrol",
+   "Sidra Fuel Mart",
+   -2193.4,
+   1676.7
+  ],
+  [
+   "poi27",
+   "petrol",
+   "Sidra Fuel Mart",
+   -2743.6,
+   -5677.4
+  ],
+  [
+   "poi36",
+   "petrol",
+   "Sidra Fuel Mart",
+   7471.8,
+   13116.8
+  ],
+  [
+   "poi38",
+   "petrol",
+   "Sidra Fuel Mart",
+   -3099.5,
+   -12094.8
+  ],
+  [
+   "poi24",
+   "mall",
+   "West Bay Grand Mall",
+   -264.2,
+   -4229.5,
+   {
+    "market": "pearl"
+   }
+  ],
+  [
+   "poi33",
+   "dealer",
+   "Falcon Motors Showroom",
+   -3286.1,
+   1914.9
+  ],
+  [
+   "poi34",
+   "taxi",
+   "Rawa Taxi Depot",
+   660.7,
+   763.6,
+   {
+    "biz": [
+     250000,
+     5500
+    ],
+    "bizName": "Doha Drive Car Rental",
+    "bizType": "rental"
+   }
+  ],
+  [
+   "poi35",
+   "hospital",
+   "Hamad General Hospital",
+   -3002.6,
+   -651.7
+  ],
+  [
+   "poi41",
+   "restaurant",
+   "Katara Seafood House",
+   -753.8,
+   -8127.8,
+   {
+    "biz": [
+     160000,
+     4200
+    ]
+   }
+  ],
+  [
+   "poi42",
+   "restaurant",
+   "Al Bustan Restaurant",
+   -356.2,
+   838.5,
+   {
+    "biz": [
+     180000,
+     4800
+    ]
+   }
+  ],
+  [
+   "poi43",
+   "cafe",
+   "Karak Corner",
+   -598.8,
+   406.2,
+   {
+    "biz": [
+     60000,
+     1600
+    ]
+   }
+  ],
+  [
+   "poi44",
+   "bank",
+   "Pearl National Bank",
+   539.9,
+   333.4
+  ],
+  [
+   "poi45",
+   "grocery",
+   "Al Baraka Grocery",
+   -642.1,
+   1215.8,
+   {
+    "biz": [
+     90000,
+     2300
+    ]
+   }
+  ],
+  [
+   "poi46",
+   "clothing",
+   "Al Fakhama Tailors",
+   104.8,
+   545.6,
+   {
+    "biz": [
+     110000,
+     2900
+    ]
+   }
+  ],
+  [
+   "poi47",
+   "jobs",
+   "Doha Jobs Center",
+   -946.2,
+   821.1
+  ],
+  [
+   "poi48",
+   "realty",
+   "Doha Homes Realty",
+   -1003.9,
+   402.1
+  ],
+  [
+   "poi49",
+   "charity",
+   "Al Khair Charity Center",
+   -121.9,
+   1455.0
+  ],
+  [
+   "poi50",
+   "hotel",
+   "Al Bidda Grand Hotel",
+   -507.0,
+   -3848.1
+  ],
+  [
+   "poi51",
+   "bank",
+   "Pearl National Bank",
+   -725.7,
+   -3715.5
+  ],
+  [
+   "poi52",
+   "restaurant",
+   "Corniche Grill",
+   -654.6,
+   -207.7,
+   {
+    "biz": [
+     210000,
+     5200
+    ]
+   }
+  ],
+  [
+   "poi53",
+   "office",
+   "Gulf Trading Offices",
+   -679.4,
+   -3358.4,
+   {
+    "biz": [
+     500000,
+     7000
+    ]
+   }
+  ],
+  [
+   "poi54",
+   "grocery",
+   "Lusail Fresh Market",
+   -1088.4,
+   -11250.3,
+   {
+    "biz": [
+     95000,
+     2400
+    ]
+   }
+  ],
+  [
+   "poi55",
+   "restaurant",
+   "Machboos House",
+   -3006.0,
+   906.7,
+   {
+    "biz": [
+     140000,
+     3600
+    ]
+   }
+  ],
+  [
+   "poi56",
+   "cafe",
+   "Dallah Coffee",
+   -1193.5,
+   -11669.6,
+   {
+    "biz": [
+     70000,
+     1800
+    ]
+   }
+  ],
+  [
+   "poi57",
+   "clothing",
+   "Abaya Elegance",
+   -1369.8,
+   1689.3,
+   {
+    "biz": [
+     95000,
+     2500
+    ]
+   }
+  ],
+  [
+   "poi58",
+   "office",
+   "Doha Logistics HQ",
+   -8395.8,
+   8573.0,
+   {
+    "biz": [
+     450000,
+     6200
+    ]
+   }
+  ],
+  [
+   "poi59",
+   "grocery",
+   "Family Food Mart",
+   6946.3,
+   12838.1,
+   {
+    "biz": [
+     130000,
+     3300
+    ],
+    "bizType": "supermarket"
+   }
+  ],
+  [
+   "poi60",
+   "cafe",
+   "Pearl Café",
+   606.0,
+   -8902.7,
+   {
+    "biz": [
+     120000,
+     3000
+    ]
+   }
+  ],
+  [
+   "poi61",
+   "trader",
+   "Pearl Gold & Goods Market",
+   1062.9,
+   -9508.1,
+   {
+    "market": "pearl"
+   }
+  ],
+  [
+   "poi65",
+   "trader",
+   "Spice Route Traders",
+   -116.5,
+   -37.0,
+   {
+    "biz": [
+     75000,
+     2000
+    ],
+    "market": "souq"
+   }
+  ],
+  [
+   "poi66",
+   "restaurant",
+   "Souq Majlis Restaurant",
+   -87.9,
+   90.3,
+   {
+    "biz": [
+     150000,
+     4000
+    ]
+   }
+  ],
+  [
+   "poi67",
+   "cafe",
+   "Souq Karak Stand",
+   -36.0,
+   80.5
+  ],
+  [
+   "poi68",
+   "clothing",
+   "Souq Thobe & Abaya",
+   28.9,
+   148.4
+  ],
+  [
+   "poi69",
+   "hotel",
+   "Souq Boutique Hotel",
+   27.4,
+   -70.1
+  ],
+  [
+   "poi70",
+   "grocery",
+   "Dates & Honey House",
+   37.1,
+   29.4
+  ],
+  [
+   "poi37",
+   "mosque",
+   "Imam Abdul Wahhab Mosque",
+   -2838.4,
+   -3210.5
+  ],
+  [
+   "poi39",
+   "mosque",
+   "Katara Mosque",
+   -869.8,
+   -7932.0
+  ],
+  [
+   "poi40",
+   "mosque",
+   "Katara Golden Mosque",
+   -690.6,
+   -8130.9
+  ],
+  [
+   "poi0",
+   "mosque",
+   "Masjid Al Ibrahim",
+   6881.2,
+   13224.2
+  ],
+  [
+   "poi1",
+   "mosque",
+   "مسجد الشيخ عبدالله بن سعود بن فهد ال ثاني - ",
+   -9368.3,
+   -13236.8
+  ],
+  [
+   "poi2",
+   "mosque",
+   "مسجد",
+   -14956.9,
+   11531.4
+  ],
+  [
+   "poi3",
+   "mosque",
+   "Al Shuyukh Mosque",
+   -509.6,
+   -201.1
+  ],
+  [
+   "poi4",
+   "mosque",
+   "م",
+   -12219.6,
+   -333.0
+  ],
+  [
+   "poi5",
+   "mosque",
+   "Costa Fanar Mosque",
+   1986.4,
+   -9620.4
+  ],
+  [
+   "poi6",
+   "mosque",
+   "Mens Prayer Room",
+   7655.7,
+   3086.9
+  ],
+  [
+   "poi9",
+   "mosque",
+   "Ahmed bin Abdullah Al-Misnad Mosque",
+   -3472.5,
+   -5681.5
+  ],
+  [
+   "poi10",
+   "mosque",
+   "Ezdan Oasis Masjid",
+   -1592.4,
+   13886.0
+  ],
+  [
+   "poi11",
+   "mosque",
+   "masjid",
+   -5406.7,
+   1767.1
+  ],
+  [
+   "poi12",
+   "mosque",
+   "Al Olbaidi Mosque",
+   -1150.9,
+   5735.2
+  ],
+  [
+   "poi13",
+   "mosque",
+   "mosque",
+   -9271.6,
+   -5691.8
+  ],
+  [
+   "poi15",
+   "mosque",
+   "Masjid Abu Funtas",
+   7462.9,
+   8513.6
+  ],
+  [
+   "poi17",
+   "mosque",
+   "Mosque Twenty Seven",
+   -805.1,
+   -15791.8
+  ],
+  [
+   "poi18",
+   "mosque",
+   "مسجد نورة خالد ثاني جاسم آل ثاني",
+   -5671.7,
+   -10068.7
+  ],
+  [
+   "poi19",
+   "mosque",
+   "Nasser Ali Majid Al-Badr Mosque",
+   1721.4,
+   3118.0
+  ],
+  [
+   "poi21",
+   "mosque",
+   "Aysha Mosque",
+   -3868.9,
+   -1845.3
+  ],
+  [
+   "poi22",
+   "mosque",
+   "Aisha Bint Ahmed Mosque (504)",
+   -2046.7,
+   2855.7
+  ],
+  [
+   "poi23",
+   "mosque",
+   "Bnaider united group workshop",
+   -10192.4,
+   11119.9
+  ],
+  [
+   "poi26",
+   "mosque",
+   "Masjid Abu Bakr Al Siddiq",
+   1757.8,
+   611.5
+  ],
+  [
+   "poi28",
+   "mosque",
+   "Temporary Masjid",
+   1700.7,
+   12888.9
+  ],
+  [
+   "poi29",
+   "mosque",
+   "مسجد مصعب بن عمير",
+   -2265.6,
+   -4951.9
+  ],
+  [
+   "poi30",
+   "mosque",
+   "مسجد",
+   -6545.5,
+   -1362.3
+  ],
+  [
+   "poi32",
+   "mosque",
+   "Sheikh Nasr Khalifa Ahmad Al Thani Masjid",
+   -3527.0,
+   374.8
+  ],
+  [
+   "poi71",
+   "mosque",
+   "Prayer Room",
+   -2323.7,
+   -2195.8
+  ],
+  [
+   "poi72",
+   "mosque",
+   "مسجد",
+   7221.9,
+   12567.3
+  ],
+  [
+   "poi73",
+   "mosque",
+   "Masjid An Najada",
+   -17.7,
+   217.2
+  ],
+  [
+   "poi74",
+   "mosque",
+   "Masjid Sheikh Sameer",
+   6320.9,
+   13621.2
+  ],
+  [
+   "poi75",
+   "mosque",
+   "Fanar Qatar Islamic Cultural Center",
+   178.0,
+   -157.6
+  ],
+  [
+   "poi76",
+   "mosque",
+   "Education City Mosque",
+   -8668.6,
+   -3196.3
+  ],
+  [
+   "poi77",
+   "mosque",
+   "Souq Waqif Mosque",
+   -215.3,
+   -76.7
+  ],
+  [
+   "poi78",
+   "mosque",
+   "مسجد",
+   -2959.4,
+   -5496.6
+  ],
+  [
+   "poi79",
+   "mosque",
+   "4th Watch",
+   186.2,
+   4772.0
+  ],
+  [
+   "poi80",
+   "mosque",
+   "مسجد",
+   7179.1,
+   12594.2
+  ],
+  [
+   "poi81",
+   "mosque",
+   "مسجد",
+   7206.6,
+   12587.8
+  ],
+  [
+   "poi82",
+   "mosque",
+   "Al Bayan Mosque",
+   -5212.4,
+   2060.3
+  ],
+  [
+   "poi83",
+   "mosque",
+   "Nasser bin Rashid Al-Misned Mosque",
+   -8177.6,
+   -9959.3
+  ],
+  [
+   "poi84",
+   "mosque",
+   "Saleh Ibrahim Bughdir Al-Mannai",
+   -5685.3,
+   -8769.9
+  ],
+  [
+   "poi85",
+   "mosque",
+   "Qatar University Mosque",
+   -4269.9,
+   -9852.2
+  ],
+  [
+   "poi86",
+   "mosque",
+   "Green Mosque",
+   -3528.3,
+   -1288.5
+  ],
+  [
+   "poi87",
+   "mosque",
+   "Muhammad bin Hassan Al-Hajji Al-Sulaiti Mosq",
+   -2253.2,
+   3420.7
+  ],
+  [
+   "poi88",
+   "mosque",
+   "Hitmi",
+   -4193.3,
+   -1249.3
+  ],
+  [
+   "poi89",
+   "mosque",
+   "مسجد",
+   -8330.7,
+   -4730.8
+  ],
+  [
+   "poi90",
+   "mosque",
+   "Alia and Moza Rashid Al-Hitmi Mosque",
+   -1869.7,
+   3304.8
+  ],
+  [
+   "poi91",
+   "mosque",
+   "Muhammad Abdulrahman Al-Zaman Mosque (60)",
+   -2313.5,
+   3017.0
+  ],
+  [
+   "poi92",
+   "mosque",
+   "Jami'a Mar'yam",
+   -3820.8,
+   -1465.7
+  ],
+  [
+   "poi93",
+   "mosque",
+   "Masjid Tamim aldary",
+   -11286.7,
+   -12.0
+  ],
+  [
+   "poi94",
+   "mosque",
+   "Mohammad & Sultan Al-Obaidan Mosque",
+   -6214.5,
+   -11321.7
+  ],
+  [
+   "poi95",
+   "mosque",
+   "مسجد",
+   -6668.6,
+   -1684.6
+  ],
+  [
+   "poi96",
+   "mosque",
+   "Street 14 hvac workshop",
+   -10970.3,
+   9805.2
+  ],
+  [
+   "poi97",
+   "mosque",
+   "Meshaf Masjid",
+   1736.4,
+   13386.2
+  ],
+  [
+   "poi98",
+   "mosque",
+   "Male praying room",
+   1682.1,
+   -8973.8
+  ],
+  [
+   "poi99",
+   "mosque",
+   "Al Shafi Mosque",
+   -11338.1,
+   -789.9
+  ],
+  [
+   "poi101",
+   "mosque",
+   "Mosque 897",
+   -7327.1,
+   -10757.2
+  ],
+  [
+   "poi102",
+   "mosque",
+   "مسجد محمد بن عيد ال ثاني",
+   -8839.4,
+   -5310.3
+  ],
+  [
+   "poi103",
+   "mosque",
+   "Nasser Khaled Al-Rabban",
+   -6053.0,
+   -9841.7
+  ],
+  [
+   "poi104",
+   "mosque",
+   "Prayer Room",
+   7964.5,
+   2018.2
+  ],
+  [
+   "poi105",
+   "mosque",
+   "Thamir Sabah Alshaheen",
+   -5669.2,
+   -9773.5
+  ],
+  [
+   "poi106",
+   "mosque",
+   "مسجد خباب بن الارت",
+   -8760.7,
+   -5006.2
+  ],
+  [
+   "poi107",
+   "mosque",
+   "Radi Ajlan Anzi Mosque",
+   -7792.4,
+   -13666.4
+  ],
+  [
+   "poi108",
+   "mosque",
+   "مسجد سعد بن محمد جبران الكعبي",
+   -7847.8,
+   -10127.1
+  ],
+  [
+   "poi109",
+   "mosque",
+   "Prayer Room",
+   7792.9,
+   2122.2
+  ],
+  [
+   "poi111",
+   "mosque",
+   "Sheikh Saud bin Fahd bin Jassim Al-Thani Mos",
+   -7919.8,
+   -13991.6
+  ]
+ ],
+ "landmarks": [
+  [
+   "stadium",
+   "Lusail Stadium",
+   -4340.1,
+   -14757.5
+  ],
+  [
+   "grandmosque",
+   "Imam Abdul Wahhab Mosque",
+   -2856.3,
+   -3267.6
+  ],
+  [
+   "spiral",
+   "Fanar Spiral Mosque",
+   217.4,
+   -152.9
+  ],
+  [
+   "souq",
+   "Souq Waqif",
+   -28.2,
+   16.6
+  ],
+  [
+   "amphitheatre",
+   "Katara Amphitheatre",
+   -708.6,
+   -8039.6
+  ],
+  [
+   "pigeon",
+   "Katara Pigeon Towers",
+   -850.5,
+   -7930.0
+  ],
+  [
+   "dohatower",
+   "Burj Doha",
+   -518.8,
+   -3305.3
+  ],
+  [
+   "mia",
+   "Museum of Islamic Art",
+   593.9,
+   -879.8
+  ],
+  [
+   "corniche",
+   "Corniche Dhow Harbour",
+   211.4,
+   -598.3
+  ],
+  [
+   "pearl",
+   "The Pearl, Porto Arabia",
+   1087.0,
+   -8997.0
+  ],
+  [
+   "dunes",
+   "Desert Dunes",
+   -15000.0,
+   200.0
+  ],
+  [
+   "track",
+   "Lusail International Circuit",
+   -8119.7,
+   -22376.1
+  ],
+  [
+   "aspire",
+   "Aspire Tower (The Torch)",
+   -8932.9,
+   2778.9
+  ],
+  [
+   "nmoq",
+   "National Museum of Qatar",
+   1580.2,
+   -34.3
+  ],
+  [
+   "tornado",
+   "Tornado Tower",
+   -555.6,
+   -3511.3
+  ],
+  [
+   "kataratowers",
+   "Katara Towers",
+   -226.5,
+   -11281.7
+  ],
+  [
+   "khalifa",
+   "Khalifa International Stadium",
+   -8576.6,
+   2653.7
+  ],
+  [
+   "sheraton",
+   "Sheraton Doha",
+   340.2,
+   -3501.3
+  ],
+  [
+   "clock",
+   "Doha Clock Tower",
+   -455.0,
+   -271.5
+  ],
+  [
+   "educity",
+   "Education City Mosque",
+   -8723.6,
+   -3301.8
+  ]
+ ],
+ "hidden": [
+  [
+   "Stadium Corner Garden",
+   -4328.1,
+   -14481.6
+  ],
+  [
+   "Hidden Park Bench",
+   -2063.4,
+   -1817.1
+  ],
+  [
+   "Old Souq Well",
+   -46.3,
+   95.6
+  ],
+  [
+   "Katara Beach Shell",
+   -503.3,
+   -8221.4
+  ],
+  [
+   "MIA Crescent View",
+   997.8,
+   -928.9
+  ],
+  [
+   "Pearl Lighthouse Point",
+   1870.1,
+   -8465.1
+  ],
+  [
+   "Bedouin Campfire",
+   -15336.0,
+   564.0
+  ],
+  [
+   "Bedouin Campfire",
+   -14566.0,
+   -206.0
+  ]
+ ],
+ "cars": {
+  "oryx_sedra": 85000,
+  "lusail_grand": 450000,
+  "dhow_majlis": 230000,
+  "dhow_fox": 270000,
+  "falcon_gt": 380000,
+  "falcon_saqr": 1250000,
+  "sidra_hauler": 120000,
+  "gazelle_600": 45000
+ },
+ "carTypes": {
+  "oryx_sedra": "sedan",
+  "lusail_grand": "luxury",
+  "dhow_majlis": "suv",
+  "dhow_fox": "suv",
+  "falcon_gt": "sports",
+  "falcon_saqr": "super",
+  "sidra_hauler": "pickup",
+  "gazelle_600": "moto"
+ },
+ "tuning": {"paint": 2500, "perf": 15000, "rims": 3500, "tint": 900, "cabin": 4000, "plate": 500},
+ "outfits": {
+  "thobe:#f7f7f2": 0,
+  "thobe:#ebe6da": 250,
+  "thobe:#8b8378": 320,
+  "thobe:#3d4a5c": 320,
+  "thobe:#5c5f66": 300,
+  "head:ghutra": 0,
+  "head:shemagh": 180,
+  "head:taqiyah": 40,
+  "abaya:#121214": 400,
+  "abaya:#2a1f24": 650,
+  "casual:#2d5d8a": 220,
+  "casual:#e0d8c8": 260
+ },
+ "furniture": {
+  "chandelier": 4500,
+  "art": 1800
+ },
+ "goods": {
+  "spices": 120,
+  "dates_crate": 180,
+  "oud": 450,
+  "pearls": 900,
+  "coffee": 90
+ },
+ "business": {
+  "hire": 5000,
+  "maxStaff": 5,
+  "staffBonus": 0.08,
+  "expandFactor": 0.5,
+  "maxLevel": 3,
+  "levelBonus": 0.4,
+  "partnerStake": 0.3
+ }
+}

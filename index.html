@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Doha Life — Open World</title>
+  <meta name="map-base" content="">
+  <meta name="theme-color" content="#3a1020">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Doha Life">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/assets/app.webmanifest">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="game"></div>
+
+  <!-- Loading -->
+  <div id="loading" class="screen">
+    <div class="logo"><span class="ar">حياة الدوحة</span><h1>DOHA LIFE</h1><p>An open-world life in Qatar</p></div>
+    <div class="loadwrap"><div id="loadbar"></div></div>
+    <div id="loadtext">Starting…</div>
+  </div>
+
+  <!-- Title -->
+  <div id="title" class="screen hidden glass">
+    <div class="logo"><span class="ar">حياة الدوحة</span><h1>DOHA LIFE</h1><p>Live, work, explore — and do good — in a living Doha.</p></div>
+    <div id="inviteNote" class="invitenote"></div>
+    <div id="titlebtns" class="titlebtns">
+      <button id="btnOnline" class="big">🌐 Play Online</button>
+      <div class="offrow"><button id="btnContinue" class="lite hidden">Continue offline game</button><button id="btnNew" class="lite">New offline game</button><button id="btnInstall" class="lite hidden">📲 Install app</button></div>
+      <div id="installHelp" class="hidden"></div>
+    </div>
+    <div id="authBox" class="panel auth hidden">
+      <div class="tabs"><button id="tabReg" class="tab on">Create account</button><button id="tabLogin" class="tab">Log in</button></div>
+      <form id="authForm">
+        <label>Username<input id="authName" maxlength="16" autocomplete="username" placeholder="3–16 letters, numbers or _" required></label>
+        <label>Password<input id="authPass" type="password" maxlength="128" autocomplete="new-password" placeholder="At least 6 characters" required></label>
+        <div id="authErr" class="autherr"></div>
+        <button id="authGo" class="btn" type="submit">Create account &amp; play</button>
+        <button id="authBack" class="btn ghost" type="button">Back</button>
+      </form>
+    </div>
+    <div class="titlehelp touchonly">Left side of the screen: move · Right side: look around · Best with your phone held sideways</div>
+    <div class="titlehelp keyonly">WASD move · Mouse look · Shift sprint · E interact · F vehicle · Tab menu · M map · P photo</div>
+    <div class="titlenote">Hasanat in this game is a fictional counter that celebrates good deeds — only Allah knows the true reward.<br>City map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Business names are fictional.</div>
+  </div>
+
+  <!-- Character studio -->
+  <div id="studio" class="hidden"><div id="stView"><div id="stHint">Drag to rotate · wheel to zoom · double-click for face / full body</div></div><div id="stPanel"><div id="stTabs"></div><div id="stBody"></div><div id="stFoot"></div></div></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="topleft">
+      <div id="area">Doha</div>
+      <div class="tl2"><span id="clock">08:30</span> <span id="dayline">Day 1</span></div>
+      <div id="weather">☀ Clear</div>
+      <div id="prayer">Next prayer</div>
+      <div id="fast" class="hidden"></div>
+    </div>
+    <div id="topright">
+      <div id="moneybox" class="stat"><span class="lbl">QAR</span><span id="money">QAR 5,000</span><small id="bankline"></small></div>
+      <div id="hasbox" class="stat has"><span class="lbl">💚 Hasanat</span><span id="hasanat">0</span></div>
+    </div>
+    <div id="bottomleft">
+      <canvas id="minimap" width="220" height="220"></canvas>
+      <div class="bars"><div class="bar hp"><i id="hpbar"></i></div><div class="bar st"><i id="stbar"></i></div></div>
+    </div>
+    <div id="mission" class="hidden"><div class="mh"><b id="mtitle"></b><span id="mtimer"></span></div><div id="mtext"></div></div>
+    <div id="speedo" class="hidden"><div id="kmh">0</div><small>km/h</small><div id="carname"></div><div class="bar dmg"><i id="dmgbar"></i></div></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="toast"></div>
+    <div id="deedtoast"></div>
+    <div id="banner" class="banner"></div>
+    <div id="bubbles"></div>
+    <div id="fps"></div>
+    <div id="chat"><div id="chatlog"></div><input id="chatinput" maxlength="160" enterkeyhint="send" autocomplete="off" placeholder="Say something… (Enter to send)"></div>
+  </div>
+  <div id="viewfinder"><div class="vf"></div><span>📷 PHOTO MODE<span class="keyonly"> — click or press P to take a photo · Esc to cancel</span><em class="touchonly"> — tap 📷 to take it, ✕ to cancel</em></span></div>
+
+  <div id="notes"></div>
+  <div id="modal" class="modal hidden"></div>
+  <div id="mapScreen" class="hidden"><canvas id="mapCanvas"></canvas><button id="mapTaxi" class="btn hidden"></button><div id="mapBtns"><button id="mapClose" aria-label="Close map">✕</button><button id="mapIn" aria-label="Zoom in">+</button><button id="mapOut" aria-label="Zoom out">−</button></div><div class="maphelp"><span class="keyonly">🗺 Click to set a waypoint · drag to pan · wheel to zoom · M / Esc to close</span><span class="touchonly">🗺 Tap to set a waypoint · drag to move · pinch to zoom</span><br>🕌 mosque 🍽 restaurant ☕ café 🛒 grocery 🏦 bank 👔 tailor 💼 jobs 🏘 realty 🏠 property 💚 charity 🏨 hotel 🛍 mall 🚗 cars 🏥 hospital ⛽ fuel 🧺 trader 🚕 taxi 📷 landmark</div></div>
+  <div id="fader"></div>
+  <div id="flash"></div>
+
+  <script type="module" src="js/install.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
