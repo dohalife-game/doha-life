@@ -3,7 +3,7 @@ Starts real servers against a stand-in for the online database, then restarts an
 import base64, http.server, json, os, secrets, socket, sqlite3, struct, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 from pathlib import Path
 from cloud import Cloud, SqlError, dec, enc
-from move_accounts import move
+from move_accounts import find_key, move
 
 HERE = Path(__file__).resolve().parent
 TOKEN = secrets.token_hex(8)
@@ -170,6 +170,11 @@ class Hosting(unittest.TestCase):
         _, port = self.start(); code, r = self.api(port, 'login', 'home_1', pw); self.assertEqual(code, 200)  # same password
         b = Client(port, r['token']); self.assertEqual(b.until('welcome')['st']['money'], 4700)
         self.assertEqual(self.api(port, 'register', 'home_3', pw)[0], 200)
+
+    def test_finding_the_key_in_copied_text(self):
+        k = 'eyJ' + 'a1' * 10 + '.eyJ' + 'b_' * 30 + '.' + 'c-9' * 25
+        for text in (k, k + k, k + k + k, '\x16' + k, '\x1b[200~' + k + '\x1b[201~', '  "' + k + '"\r\n'): self.assertEqual(find_key(text), k)
+        for text in ('', None, '\x16', 'hello', 'libsql://doha.turso.io', k.rsplit('.', 1)[0]): self.assertIsNone(find_key(text))
 
     def test_map_address(self):
         _, port = self.start(MAP_BASE='https://example.test/m/')

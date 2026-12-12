@@ -5,7 +5,7 @@
 Asks for the database address and token; nothing is stored on this computer. Names, (scrambled) passwords,
 progress, friends and partnerships are copied. The accounts here are only read, never changed.
 """
-import getpass, os, sqlite3, sys
+import getpass, os, re, sqlite3, subprocess, sys
 from pathlib import Path
 from cloud import Cloud, CloudError, SqlError
 
@@ -32,14 +32,41 @@ def move(source, cloud):
     finally:
         src.close()
 
-if __name__ == '__main__':
+def find_key(text):
+    """The key inside pasted or copied text, also when it was pasted twice or has stray characters around it."""
+    m = re.search(r'eyJ[\w-]+?\.[\w-]+?\.[\w-]{20,}?(?=eyJ|[^\w-]|$)', text or '', re.ASCII)
+    return m.group() if m else None
+
+def clipboard():
+    r = subprocess.run(['powershell', '-NoProfile', '-Command', 'Get-Clipboard -Raw'], capture_output=True, text=True, errors='replace')
+    return r.stdout
+
+def ask_key():
+    if os.name == 'nt':
+        input('Copy the NEW secret key in Turso with its copy button. Then click here and only press Enter (do not paste): ')
+        return find_key(clipboard())
+    return find_key(getpass.getpass('Database token (stays invisible while you paste): '))
+
+def main():
     db = Path(os.environ.get('DATA_DIR', Path(__file__).resolve().parent.parent / 'server_data')) / 'doha.db'
     if not db.is_file():
         sys.exit('No accounts found on this computer.')
-    url = input('Database address (libsql://...): ').strip()
-    token = getpass.getpass('Database token (stays invisible while you paste): ').strip()
-    try:
-        n = move(db, Cloud(url, token))
-    except (CloudError, SqlError, ValueError) as e:
-        sys.exit('Could not copy: %s' % e)
-    print('Done and checked: %(users)d accounts, %(friends)d friendships, %(partners)d partnerships copied.' % n)
+    url = sys.argv[1] if len(sys.argv) > 1 else input('Database address (libsql://...): ').strip()
+    while True:
+        key = ask_key()
+        if not key:
+            print('  The last thing you copied is not a key. Copy it in Turso and try again.\n')
+            continue
+        print('  Key found. Copying the accounts...')
+        try:
+            n = move(db, Cloud(url, key, lambda *a: None))
+        except CloudError as e:
+            print('  Turso did not accept this key or could not be reached (%s). Make a new key and try again.\n' % e)
+            continue
+        except (SqlError, ValueError) as e:
+            sys.exit('Could not copy: %s' % e)
+        print('Done and checked: %(users)d accounts, %(friends)d friendships, %(partners)d partnerships copied.' % n)
+        return
+
+if __name__ == '__main__':
+    main()
