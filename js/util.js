@@ -1,10 +1,12 @@
 // Small shared helpers
-// The city map can be loaded from a public copy (index.html says where); the game server is the fallback.
-let mapBase = document.querySelector('meta[name="map-base"]')?.content || '', mapFails = 0;
+// The city map is loaded from a public copy (index.html says where), then its backup address; the game server is the last resort.
+const mapBase = document.querySelector('meta[name="map-base"]')?.content || '';
+const mapSources = mapBase ? [...new Set([mapBase, mapBase.replace('//cdn.jsdelivr.net/', '//fastly.jsdelivr.net/')])].map(url => ({ url, fails: 0 })) : [];
 export async function mapFetch(path) {
-  if (mapBase && mapFails < 4) {
-    try { const r = await fetch(mapBase + path, { signal: AbortSignal.timeout(12000) }); if (r.ok) { mapFails = 0; return r; } } catch (e) { }
-    mapFails++;
+  for (const s of mapSources) {
+    if (s.fails >= 3) continue;
+    try { const r = await fetch(s.url + path, { signal: AbortSignal.timeout(12000) }); if (r.ok) { s.fails = 0; return r; } } catch (e) { }
+    s.fails++;
   }
   const r = await fetch('data/map/' + path); if (!r.ok) throw new Error('map ' + r.status); return r;
 }
