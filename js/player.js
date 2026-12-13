@@ -32,7 +32,7 @@ export class Player {
     this.char.root.position.copy(this.pos); this.char.root.rotation.y = yaw;
     this.G.cam.yaw = yaw; this.G.cam.pivot.set(0, 0, 0);
   }
-  groundAt(x, z) { return this.G.mode === 'inside' ? this.G.interiors.floorAt(x, z) : this.G.world.heightAt(x, z); }
+  groundAt(x, z) { return this.G.mode === 'inside' ? this.G.interiors.floorAt(x, z) : this.G.world.footAt(x, z); }
   colliders() { return this.G.mode === 'inside' ? this.G.interiors.col : this.G.world.col; }
 
   canUse(v) {
@@ -89,7 +89,12 @@ export class Player {
     const ch = this.char;
     let anim = { speed: 0, mode: 'move', lookYaw: 0, lookPitch: 0 };
     switch (this.state) {
-      case 'foot': anim = this.updateFoot(dt, modal); break;
+      case 'foot': {
+        anim = this.updateFoot(dt, modal);
+        // an old save or fast travel can end inside a building: step out to the nearest free place
+        this.wallT = (this.wallT || 0) + dt; if (this.wallT > 0.4 && G.mode !== 'inside') { this.wallT = 0; this.walled = G.world.insideWall(this.pos.x, this.pos.z) ? (this.walled || 0) + 1 : 0; if (this.walled > 1) { this.walled = 0; const q = G.world.standNear(this.pos.x, this.pos.z); if (q) this.teleport(q.x, G.world.footAt(q.x, q.z), q.z); } }
+        break;
+      }
       case 'enter': {
         const v = this.vehicle; v.doorWorld(_door); v.seatWorld(_seat);
         const walkT = clamp(this.enterFrom.distanceTo(_door) / 3.2, 0.15, 1.2);
@@ -107,12 +112,12 @@ export class Player {
           this.pos.lerpVectors(_door, _seat, k * k * (3 - 2 * k));
           this.pos.y = lerp(_door.y, _seat.y - 0.5, k);
           this.yaw = angleDamp(this.yaw, v.heading, 10, dt);
-          anim = { speed: 0, mode: k > 0.4 ? (v.type === 'moto' ? 'ride' : 'drive') : 'move' };
+          anim = { speed: 0, mode: k > 0.4 ? (v.type === 'moto' ? 'ride' : 'drive') : 'move', ...(k > 0.4 ? v.sit : {}) };
         } else {
           if (v.doorPivot) v.doorPivot.rotation.y = damp(v.doorPivot.rotation.y, 0, 12, dt);
           if (this.t > walkT + 1.4) { if (v.doorPivot) v.doorPivot.rotation.y = 0; this.state = 'drive'; v.parked = false; this.G.onEnterVehicle(v); }
           v.seatWorld(_seat); this.pos.set(_seat.x, _seat.y - 0.5, _seat.z); this.yaw = v.heading;
-          anim = { mode: v.type === 'moto' ? 'ride' : 'drive' };
+          anim = { mode: v.type === 'moto' ? 'ride' : 'drive', ...v.sit };
         }
         break;
       }
@@ -120,7 +125,7 @@ export class Player {
       case 'exit': {
         const v = this.vehicle; v.doorWorld(_door); v.seatWorld(_seat);
         v.speed = damp(v.speed, 0, 3, dt); v.drive(dt, { throttle: 0, brake: 1, steer: 0 });
-        if (this.t < 0.35) { if (v.doorPivot) v.doorPivot.rotation.y = damp(v.doorPivot.rotation.y, -1.15, 10, dt); this.pos.set(_seat.x, _seat.y - 0.5, _seat.z); this.yaw = v.heading; anim = { mode: 'drive' }; }
+        if (this.t < 0.35) { if (v.doorPivot) v.doorPivot.rotation.y = damp(v.doorPivot.rotation.y, -1.15, 10, dt); this.pos.set(_seat.x, _seat.y - 0.5, _seat.z); this.yaw = v.heading; anim = { mode: 'drive', ...v.sit }; }
         else if (this.t < 0.95) {
           const k = (this.t - 0.35) / 0.6;
           this.pos.lerpVectors(_seat, _door, k); this.pos.y = lerp(_seat.y - 0.5, this.G.world.heightAt(_door.x, _door.z), k);
@@ -140,12 +145,15 @@ export class Player {
         if (!v || !v.remote || !v.group.parent) { this.stopRide(); break; }
         const st = v.spec.seat, c = Math.cos(v.heading), sn = Math.sin(v.heading), sx = -st[0];
         this.pos.set(v.pos.x + sx * c + st[2] * sn, v.pos.y + st[1] - 0.5, v.pos.z - sx * sn + st[2] * c); this.yaw = v.heading;
-        anim = { mode: 'drive' };
+        anim = { mode: 'drive', drop: v.spec.drop };
         if (!modal && inp.pressed('KeyF') && Math.abs(v.speed) < 9) this.stopRide();
         break;
       }
       case 'busy': case 'pray': case 'sit': {
         anim = { mode: this.busyMode, speed: 0 };
+        if (this.state === 'pray' && this.prayPos) { // turn to the Qibla and take a small step if a wall is close
+          this.yaw = angleDamp(this.yaw, this.prayYaw, 5, dt); this.pos.x = damp(this.pos.x, this.prayPos.x, 4, dt); this.pos.z = damp(this.pos.z, this.prayPos.z, 4, dt); this.pos.y = damp(this.pos.y, this.groundAt(this.pos.x, this.pos.z), 20, dt);
+        }
         break;
       }
     }
@@ -247,6 +255,6 @@ export class Player {
     v.seatWorld(_seat);
     this.pos.set(_seat.x, _seat.y - 0.5 + v.yv, _seat.z);
     this.yaw = v.heading;
-    return { mode: v.type === 'moto' ? 'ride' : 'drive', steer: v.steer * 1.5 };
+    return { mode: v.type === 'moto' ? 'ride' : 'drive', steer: v.steer * 1.5, ...v.sit };
   }
 }

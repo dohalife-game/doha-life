@@ -27,8 +27,9 @@ export class CameraRig {
     if (inp.wheel) this.zoom = clamp(this.zoom + inp.wheel * 0.6, -1.5, 6);
     const drv = G.player.vehicle && (G.player.state === 'drive' || G.player.state === 'ride'); if (inp.pressed('KeyC')) { if (drv) { this.cockpit = !this.cockpit; this.lookOff = 0; } else this.shoulder = -this.shoulder; }
     if (drv && this.cockpit && !this.override && G.player.vehicle.type !== 'bus') { // driver's eye view
+      if (this.inCar && this.inCar !== G.player.vehicle) this.inCar.cockpit(false); this.inCar = G.player.vehicle; this.inCar.cockpit(true);
       const v = G.player.vehicle, st = v.spec.seat, pas = G.player.state === 'ride', c = Math.cos(v.heading), s = Math.sin(v.heading), x = pas ? -st[0] : st[0], z = st[2] + (v.type === 'moto' ? 0.05 : 0.02), idle = performance.now() - inp.lastLookTime > 1800; if (idle && Math.abs(v.speed) > 2) { this.yaw = angleDamp(this.yaw, v.heading, 4, dt); this.pitch = damp(this.pitch, 0.06, 3, dt); } const eye = v.pos.y + st[1] + (v.type === 'moto' ? 1.2 : 0.79) + v.yv; this.cam.position.set(v.pos.x + x * c + z * s, eye, v.pos.z - x * s + z * c); const cp = Math.cos(this.pitch); this.cam.lookAt(this.cam.position.x + Math.sin(this.yaw) * cp, eye - Math.sin(this.pitch), this.cam.position.z + Math.cos(this.yaw) * cp); this.setFov(72, dt); this.setNear(0.06); this.hideHead(true); this.pivot.set(v.pos.x, v.pos.y + 1, v.pos.z); return; }
-    this.setNear(0.2); this.hideHead(false);
+    this.setNear(0.2); this.hideHead(false); if (this.inCar) { this.inCar.cockpit(false); this.inCar = null; }
     if (this.override) {
       const o = this.override;
       this.cam.position.lerp(o.pos, 1 - Math.exp(-3 * dt));
@@ -57,7 +58,11 @@ export class CameraRig {
       const sprint = P.speedH > 4.5;
       dist = (inside ? 3.0 : 4.6) + (sprint ? 0.6 : 0) + this.zoom * (inside ? 0.3 : 1);
       fov = sprint ? 68 : 62;
-      if (P.state === 'pray' || P.state === 'sit') dist = 3.2;
+      if (P.state === 'sit') { dist = 3.2; target.y = P.pos.y + 1.1; }
+      if (P.state === 'pray') { // low and from the side, so every posture is in view
+        dist = inside ? 3 : 3.7; shoulder = 0; target.y = P.pos.y + 0.85; target.x += Math.sin(P.yaw) * 0.2; target.z += Math.cos(P.yaw) * 0.2;
+        if (performance.now() - inp.lastLookTime > 2500) { const rel = wrapAngle(this.yaw - P.prayYaw), side = P.prayYaw + (rel < 0 ? -1.25 : 1.25); this.yaw = angleDamp(this.yaw, side, 1.6, dt); this.pitch = damp(this.pitch, 0.2, 1.6, dt); }
+      }
     }
     this.curShoulder = damp(this.curShoulder, shoulder, 6, dt);
     // right vector of camera

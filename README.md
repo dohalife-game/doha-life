@@ -34,6 +34,14 @@ Any other host that runs a Docker container works too, with HTTPS, WebSockets, e
 
 In the game press `O`, then Copy link. The link opens your session; friends create an account and join.
 
+## Forgotten passwords
+
+Every player gets a recovery code when the account is made (older accounts: Settings > Recovery code). On the log-in page **Forgot your password?** takes the username, that code and a new password. A code works once; a new one is shown afterwards. Only a fingerprint of each code is stored.
+
+If a player has lost both the password and the code, and you are sure who is asking, the owner of the game can make a code that works once within 3 days. Open the database in Turso, choose the SQL console and run this with your own code (8 or more letters and numbers) and the player's username:
+
+    INSERT OR REPLACE INTO recovery (uid, h, t) SELECT id, 'once:' || 'PUT-A-CODE-HERE', unixepoch() FROM users WHERE name = 'PLAYER';
+
 ## Update the game later
 
 Change the files, then push to GitHub and choose Manual Deploy > Deploy latest commit in Render (it does not update by itself). Players are reconnected within seconds and keep their progress. Player data is kept.
@@ -62,5 +70,8 @@ Copy `doha.db` from the data folder while the server is stopped.
 | `js/world.js` | Streams and builds the city tiles |
 | `js/landmarks.js` | Custom landmark models |
 | `js/character.js`, `js/studio.js` | Character model and character studio |
-| `js/carbody.js` | Car bodies |
+| `js/carbody.js`, `js/cabin.js` | Car bodies and interiors |
+| `js/facades.js`, `js/citymat.js`, `js/streets.js` | Building fronts, surfaces, street furniture |
+| `js/sky.js` | Sky, sun, weather, shadows |
+| `js/account.js` | Recovery code windows |
 | `tools/` | Map converter |

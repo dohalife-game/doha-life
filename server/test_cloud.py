@@ -97,8 +97,8 @@ class Hosting(unittest.TestCase):
             try: urllib.request.urlopen('http://127.0.0.1:%d/api/health' % port, timeout=2).close(); return p, port
             except OSError: time.sleep(0.1)
         raise AssertionError('server did not start')
-    def api(self, port, what, name, pw):
-        r = urllib.request.Request('http://127.0.0.1:%d/api/%s' % (port, what), json.dumps({'name': name, 'password': pw}).encode())
+    def api(self, port, what, name, pw, tok=None, **more):
+        r = urllib.request.Request('http://127.0.0.1:%d/api/%s' % (port, what), json.dumps({'name': name, 'password': pw, **more}).encode(), {'Authorization': 'Bearer ' + tok} if tok else {})
         try:
             with urllib.request.urlopen(r, timeout=20) as x: return x.status, json.loads(x.read())
         except urllib.error.HTTPError as e:
@@ -138,6 +138,47 @@ class Hosting(unittest.TestCase):
         a = Client(p2, tok); self.assertEqual(a.until('welcome')['st']['money'], 4000)
         self.assertEqual(self.api(p1, 'login', 'new_1', pw)[0], 200)
 
+    def test_forgotten_password(self):
+        p, port = self.start(); pw, new = secrets.token_hex(8), secrets.token_hex(8)
+        r = self.api(port, 'register', 'Forget_1', pw)[1]; code, tok = r['recovery'], r['token']; self.assertRegex(code, r'^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$')
+        a = Client(port, tok); self.assertTrue(a.until('welcome')['rec']); a.act(a='spend', amt=800, why='x')
+        self.assertEqual(self.api(port, 'reset', 'Forget_1', new, code='ABCD-ABCD-ABCD-ABCD')[0], 401)
+        self.assertEqual(self.api(port, 'reset', 'Nobody_1', new, code=code)[0], 401)
+        self.assertEqual(self.api(port, 'reset', 'Forget_1', '123', code=code)[0], 400)
+        self.assertNotIn(code.replace('-', ''), ''.join(map(str, FakeTurso.db.execute('SELECT * FROM recovery').fetchall())))  # only a fingerprint is kept
+        st, r = self.api(port, 'reset', 'forget_1', new, code=code.lower().replace('-', ' ')); self.assertEqual((st, r['name']), (200, 'Forget_1'))
+        self.assertIn('password', a.until('kick')['reason']); self.assertNotEqual(r['recovery'], code)
+        self.assertEqual(self.api(port, 'reset', 'forget_1', pw, code=code)[0], 401)  # a code works once
+        b = Client(port, tok); b.until('autherr')  # the old login is gone
+        p.kill(); p, port = self.start()  # and all of this survives an erased disk
+        self.assertEqual(self.api(port, 'login', 'forget_1', pw)[0], 401); self.assertEqual(self.api(port, 'login', 'forget_1', new)[0], 200)
+        b = Client(port, r['token']); self.assertEqual(b.until('welcome')['st']['money'], 4200)
+        self.assertEqual(self.api(port, 'reset', 'forget_1', pw, code=r['recovery'])[0], 200)
+
+    def test_recovery_code_for_older_accounts(self):
+        _, port = self.start(); pw = secrets.token_hex(8); tok = self.api(port, 'register', 'older_1', pw)[1]['token']
+        self.wait(lambda: FakeTurso.db.execute('SELECT COUNT(*) FROM recovery WHERE uid=(SELECT id FROM users WHERE name=?)', ('older_1',)).fetchone()[0] == 1)
+        FakeTurso.db.execute('DELETE FROM recovery'); _, port = self.start()  # like an account made before codes existed
+        a = Client(port, tok); self.assertFalse(a.until('welcome')['rec'])
+        self.assertEqual(self.api(port, 'reset', 'older_1', pw, code='')[0], 401)
+        self.assertEqual(self.api(port, 'recovery', '', '', tok='x' * 40)[0], 401)
+        st, r = self.api(port, 'recovery', '', '', tok=tok); self.assertEqual(st, 200)  # the first code needs no password
+        self.assertEqual(self.api(port, 'recovery', '', 'wrong', tok=tok)[0], 403); st, r2 = self.api(port, 'recovery', '', pw, tok=tok); self.assertEqual(st, 200)
+        self.assertEqual(self.api(port, 'reset', 'older_1', pw, code=r['recovery'])[0], 401)
+
+    def test_code_made_by_the_owner(self):
+        _, port = self.start(); pw = secrets.token_hex(8); self.api(port, 'register', 'lostall_1', secrets.token_hex(8)); time.sleep(2.5)
+        give = lambda c, t: FakeTurso.db.execute("INSERT OR REPLACE INTO recovery (uid, h, t) SELECT id, 'once:' || ?, ? FROM users WHERE name = 'lostall_1'", (c, t))
+        give('short', time.time()); self.assertEqual(self.api(port, 'reset', 'lostall_1', pw, code='short')[0], 401)
+        give('palm tree 2026', time.time() - 4 * 86400); self.assertEqual(self.api(port, 'reset', 'lostall_1', pw, code='palm tree 2026')[0], 401)
+        give('palm tree 2026', time.time()); self.assertEqual(self.api(port, 'reset', 'lostall_1', pw, code='Palm-Tree-2026')[0], 200)
+        self.assertEqual(self.api(port, 'reset', 'lostall_1', pw, code='Palm-Tree-2026')[0], 401); self.assertEqual(self.api(port, 'login', 'lostall_1', pw)[0], 200)
+
+    def test_no_password_change_while_the_database_is_away(self):
+        _, port = self.start(); pw = secrets.token_hex(8); code = self.api(port, 'register', 'away_1', pw)[1]['recovery']; time.sleep(2.5)
+        FakeTurso.down = True; self.assertEqual(self.api(port, 'reset', 'away_1', 'another-one', code=code)[0], 503); FakeTurso.down = False
+        self.assertEqual(self.api(port, 'login', 'away_1', pw)[0], 200)
+
     def test_database_outage(self):
         p, port = self.start(); pw = secrets.token_hex(8)
         tok = self.api(port, 'register', 'out_1', pw)[1]['token']; a = Client(port, tok); a.until('welcome')
@@ -165,7 +206,7 @@ class Hosting(unittest.TestCase):
         a = Client(port, self.api(port, 'register', 'home_1', pw)[1]['token']); a.until('welcome'); self.api(port, 'register', 'home_2', pw)
         a.send(t='friendAdd', name='home_2'); a.until('friends'); a.until('friends')
         a.act(a='spend', amt=300, why='x'); a.s.close(); time.sleep(1)
-        for t in ('users', 'sessions', 'friends', 'partners'): FakeTurso.db.execute('DROP TABLE IF EXISTS ' + t)
+        for t in ('users', 'sessions', 'friends', 'partners', 'recovery'): FakeTurso.db.execute('DROP TABLE IF EXISTS ' + t)
         c = Cloud('http://127.0.0.1:%d' % self.web.server_port, TOKEN); src = Path(self.tmps[-1].name) / 'doha.db'
         self.assertEqual(move(src, c), {'users': 2, 'friends': 1, 'partners': 0})
         with self.assertRaises(SystemExit): move(src, c)  # never twice

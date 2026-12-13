@@ -1,4 +1,5 @@
 // HUD, minimap, full map, menus (phone), toasts, banners, speech bubbles, character customisation, settings
+import { makeCode } from './account.js';
 import * as THREE from 'three';
 import { PRAYERS } from './config.js';
 import { openStudio } from './studio.js';
@@ -294,7 +295,7 @@ export class UI {
           <label class="set">Skip time <select data-skip><option value="">—</option><option value="60">+1 hour</option><option value="180">+3 hours</option><option value="sunset">To sunset</option><option value="night">To night</option><option value="morning">To morning</option></select></label>${rng('timeSpeed', 'Day length (speed)', 0.25, 4, 0.25)}`}
           ${rng('traffic', 'Traffic density', 0, 40, 1)}${rng('pedestrians', 'Pedestrian density', 0, 60, 1)}</div>
           <div class="card"><h3>Graphics & controls</h3>${chk('shadows', 'Dynamic shadows')}${chk('bloom', 'Bloom (glow at night)')}${rng('viewDist', 'View distance', 0.5, 1.5, 0.1)}${rng('sensitivity', this.touch ? 'Look sensitivity' : 'Mouse sensitivity', 0.3, 2.5, 0.1)}${chk('invertY', 'Invert Y axis')}${rng('sound', 'Volume', 0, 1, 0.05)}
-          <div class="btns"><button class="btn" data-act="save">💾 Save</button>${G.net?.online ? '<button class="btn danger" data-act="logout">Log out</button>' : '<button class="btn danger" data-act="newgame">New offline game</button>'}</div></div></div>`;
+          <div class="btns"><button class="btn" data-act="save">💾 Save</button>${G.net?.online ? '<button class="btn" data-act="code">🔑 Recovery code</button><button class="btn danger" data-act="logout">Log out</button>' : '<button class="btn danger" data-act="newgame">New offline game</button>'}</div></div></div>`;
       }
       case 'help': if (this.touch) return TOUCH_HELP; return `<div class="grid2"><div class="card"><h3>On foot</h3><div class="keys">
         <div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Ctrl</kbd> slow walk</div><div><kbd>Space</kbd> jump</div><div><kbd>Mouse</kbd> look around</div><div><kbd>Wheel</kbd> zoom camera</div><div><kbd>C</kbd> switch shoulder</div><div><kbd>E</kbd> interact / enter buildings / greet</div><div><kbd>F</kbd> enter / exit vehicle</div><div><kbd>P</kbd> photo mode</div></div></div>
@@ -337,6 +338,7 @@ export class UI {
       if (a === 'prayhere') { if (G.player.state !== 'foot') { this.toast('Stop and stand on foot to pray.'); return; } this.closeAll(); G.prayer.pray(G.mode === 'inside' && G.interiors.poi?.type === 'mosque', G.interiors.poi?.name); }
       if (a === 'assist') { const v = G.vehicles.list.find(o => o.recId === S.activeCar); if (v && G.eco.spend(250, 'Roadside assistance')) { v.damage = 0; this.toast('🛠 Your car has been repaired.'); } }
       if (a === 'findcar') { const v = G.vehicles.list.find(o => o.recId === S.activeCar); const p = v ? v.pos : S.carPos; this.setWaypoint(p.x, p.z); }
+      if (a === 'code') { this.closeAll(); makeCode(G, !G.net.hasCode); }
       if (a === 'logout') this.confirm('Log out?', 'Your progress is saved on the server.', () => { G.eco.save(true); G.net.logout(); location.href = location.pathname; });
       if (a === 'newgame') this.confirm('Start a new game?', 'Your current progress will be erased.', () => { Economy.wipe(); location.reload(); });
     });

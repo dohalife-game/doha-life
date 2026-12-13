@@ -117,7 +117,7 @@ cloud = None
 STOPPING = False
 SAVES = {}  # uid -> number of local saves, to notice a save that happened while the online copy was being read
 
-TABLES = [('users', 'id, name, pw, salt, created, state'), ('sessions', 'th, uid, exp'), ('friends', 'a, b, st'), ('partners', 'biz, owner, uid')]
+TABLES = [('users', 'id, name, pw, salt, created, state'), ('sessions', 'th, uid, exp'), ('friends', 'a, b, st'), ('partners', 'biz, owner, uid'), ('recovery', 'uid, h, t')]
 
 def put_rows(table, cols, rows):
     db.c.executemany('INSERT OR REPLACE INTO %s (%s) VALUES (%s)' % (table, cols, ','.join('?' * len(cols.split(',')))), rows)
@@ -150,7 +150,8 @@ async def pull(uid=None, name=None):
             ('SELECT %s FROM users WHERE id=?' % cols, (uid,)) if uid else ('SELECT %s FROM users WHERE name=?' % cols, (name,)),
             ('SELECT %s FROM users WHERE id>? LIMIT 200' % cols, (top,)),
             ('SELECT a, b, st FROM friends WHERE a=? OR b=?', (uid or 0, uid or 0)),
-            ('SELECT biz, owner, uid FROM partners WHERE owner=? OR uid=?', (uid or 0, uid or 0))])
+            ('SELECT biz, owner, uid FROM partners WHERE owner=? OR uid=?', (uid or 0, uid or 0)),
+            ('SELECT uid, h, t FROM recovery WHERE uid=?', (uid or 0,))])
     except (CloudError, SqlError) as e:
         log('could not refresh a player:', e)
         return
@@ -162,6 +163,7 @@ async def pull(uid=None, name=None):
         db.q('DELETE FROM friends WHERE a=? OR b=?', uid, uid)
         put_rows('friends', 'a, b, st', res[2][0])
         put_rows('partners', 'biz, owner, uid', res[3][0])
+        put_rows('recovery', 'uid, h, t', res[4][0])
 
 async def cloud_register(row):
     """Store a new account once, also when the connection breaks before the answer arrives. Returns its id."""
@@ -228,6 +230,100 @@ def save_user(uid, st):
 def name_of(uid):
     r = db.one('SELECT name FROM users WHERE id=?', uid)
     return r[0] if r else '?'
+
+# ------------------------------------------------------------------ forgotten passwords
+# Every player gets a recovery code. Only its fingerprint is stored, so nobody can read it from the database.
+RECOVERY_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'  # no 0/O or 1/I/L
+
+def plain_code(c):
+    return re.sub(r'[^A-Z0-9]', '', str(c)[:80].upper())
+
+def code_hash(c):
+    return hashlib.sha256(('doha-life-recovery:' + plain_code(c)).encode()).hexdigest()
+
+def recovery_code():
+    s = ''.join(secrets.choice(RECOVERY_CHARS) for _ in range(16))
+    return '-'.join(s[i:i + 4] for i in range(0, 16, 4))
+
+def give_code(uid):
+    code = recovery_code()
+    db.w('INSERT OR REPLACE INTO recovery (uid, h, t) VALUES (?,?,?)', uid, code_hash(code), int(now()), key='recovery:%d' % uid)
+    return code
+
+def has_code(uid):
+    return bool(db.one('SELECT 1 FROM recovery WHERE uid=?', uid))
+
+def code_ok(name, h, t, code):
+    if h.startswith('once:'):  # typed into the database by the owner of the game for someone who lost everything (see README)
+        mine = plain_code(h[5:])
+        b = OWNER_CODE_TRIES.setdefault(name.lower(), Bucket(5 / 3600, 5))
+        return b.take() and len(mine) >= 8 and now() - t < 3 * 86400 and hmac.compare_digest(mine, plain_code(code))
+    return hmac.compare_digest(h, code_hash(code))
+
+OWNER_CODE_TRIES = {}
+
+async def reset_password(data, writer, ip):
+    name, pw, code = str(data.get('name', '')).strip()[:40], str(data.get('password', '')), data.get('code', '')
+    if not 6 <= len(pw) <= 128:
+        jresp(writer, 400, {'error': 'The new password must be 6–128 characters.'})
+        return
+    later = {'error': 'The game cannot change passwords right now. Please try again in a minute.'}
+    try:
+        if cloud:  # always compare with the online database: another copy of the server may have changed something
+            if not await cloud.drain(6):
+                jresp(writer, 503, later)
+                return
+            res = await cloud.arun([('SELECT %s FROM users WHERE name=?' % TABLES[0][1], (name,)),
+                                    ('SELECT uid, h, t FROM recovery WHERE uid=(SELECT id FROM users WHERE name=?)', (name,))])
+            user, rec = (res[0][0] or [None])[0], (res[1][0] or [None])[0]
+            if user and not db.one('SELECT 1 FROM users WHERE id=?', user[0]):
+                put_rows('users', TABLES[0][1], [user])
+            user = user and user[:2]
+        else:
+            user = db.one('SELECT id, name FROM users WHERE name=?', name)
+            rec = user and db.one('SELECT uid, h, t FROM recovery WHERE uid=?', user[0])
+        if not user or not rec or not code_ok(user[1], rec[1], rec[2], code):
+            jresp(writer, 401, {'error': 'That username and recovery code do not match.'})
+            return
+        uid, name, salt, fresh = user[0], user[1], secrets.token_bytes(16), recovery_code()
+        h = await asyncio.get_running_loop().run_in_executor(None, hash_pw, pw, salt)
+        steps = [('UPDATE users SET pw=?, salt=? WHERE id=?', (h, salt, uid)), ('DELETE FROM sessions WHERE uid=?', (uid,)),  # every old login ends
+                 ('INSERT OR REPLACE INTO recovery (uid, h, t) VALUES (?,?,?)', (uid, code_hash(fresh), int(now())))]
+        if cloud:
+            await cloud.arun(steps)
+    except (CloudError, SqlError) as e:
+        log('password reset failed:', e)
+        jresp(writer, 503, later)
+        return
+    for sql, a in steps:
+        db.q(sql, *a)
+    old = ONLINE.get(uid)
+    if old:
+        old.ws.send({'t': 'kick', 'reason': 'The password of this account was changed. Please log in again.'})
+        leave_room(old)
+        flush(old)
+        old.ws.close()
+    log('password reset', name, ip)
+    jresp(writer, 200, {'token': new_session(uid), 'name': name, 'recovery': fresh})
+
+async def replace_code(data, headers, writer):
+    """A logged-in player asks for a recovery code. Replacing an existing one needs the password."""
+    auth = headers.get('authorization', '')
+    try:
+        uid = await find_session(auth[7:]) if auth.startswith('Bearer ') else None
+    except ConnectionError:
+        jresp(writer, 503, {'error': 'Please try again in a minute.'})
+        return
+    if not uid:
+        jresp(writer, 401, {'error': 'Please log in again.'})
+        return
+    if has_code(uid):
+        pw, salt = db.one('SELECT pw, salt FROM users WHERE id=?', uid)
+        h = await asyncio.get_running_loop().run_in_executor(None, hash_pw, str(data.get('password', ''))[:128], salt)
+        if not hmac.compare_digest(h, pw):
+            jresp(writer, 403, {'error': 'That password is not right.'})
+            return
+    jresp(writer, 200, {'recovery': give_code(uid)})
 
 # ------------------------------------------------------------------ rate limiting
 class Bucket:
@@ -1073,7 +1169,7 @@ async def session(ws, ip):
         p = Player(ws, uid, name, st)
         ONLINE[uid] = p
         ws.send({'t': 'welcome', 'me': {'id': uid, 'name': name}, 'st': {k: v for k, v in st.items() if k != '_t'},
-                 'partners': partners_of(uid)})
+                 'partners': partners_of(uid), 'rec': has_code(uid)})
         ws.send(friends_payload(uid))
         log('login', name, ip)
         while True:
@@ -1301,9 +1397,15 @@ async def api(method, path, headers, body, writer, ip):
     except Exception:
         jresp(writer, 400, {'error': 'bad request'})
         return
-    if path in ('/api/register', '/api/login'):
+    if path in ('/api/register', '/api/login', '/api/reset', '/api/recovery'):
         if not auth_allowed(ip):
             jresp(writer, 429, {'error': 'Too many attempts. Please wait a minute.'})
+            return
+        if path == '/api/reset':
+            await reset_password(data, writer, ip)
+            return
+        if path == '/api/recovery':
+            await replace_code(data, headers, writer)
             return
         name, pw = str(data.get('name', '')).strip(), str(data.get('password', ''))
         if path == '/api/register':
@@ -1337,7 +1439,7 @@ async def api(method, path, headers, body, writer, ip):
                 return
             uid = db.one('SELECT id FROM users WHERE name=?', name)[0]
             log('register', name, ip)
-            jresp(writer, 200, {'token': new_session(uid), 'name': name})
+            jresp(writer, 200, {'token': new_session(uid), 'name': name, 'recovery': give_code(uid)})
             return
         if cloud and not db.one('SELECT 1 FROM users WHERE name=?', name):
             await pull(name=name)

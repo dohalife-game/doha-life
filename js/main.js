@@ -1,4 +1,6 @@
 // Doha Life — bootstrap and main loop
+import { Blobs } from './blobs.js';
+import { makeCode, showCode } from './account.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -114,11 +116,12 @@ function applyCatalog() {
 // ---------- online: login, character creation, joining a session ----------
 const roomParam = () => new URLSearchParams(location.search).get('room');
 let authMode = 'register';
+const AUTH_GO = { login: 'Log in & play', register: 'Create account & play', reset: 'Set new password & play' };
 function showAuth(mode, err = '') {
   authMode = mode;
   $('authBox').classList.remove('hidden'); $('titlebtns').classList.add('hidden');
   $('tabLogin').classList.toggle('on', mode === 'login'); $('tabReg').classList.toggle('on', mode === 'register');
-  $('authGo').textContent = mode === 'login' ? 'Log in & play' : 'Create account & play';
+  $('authGo').textContent = AUTH_GO[mode]; const rs = mode === 'reset'; $('authCodeRow').classList.toggle('hidden', !rs); $('authHelp').classList.toggle('hidden', !rs); $('authForgot').classList.toggle('hidden', mode !== 'login'); $('authCode').required = rs; $('authPassL').textContent = rs ? 'New password' : 'Password';
   $('authPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
   $('authErr').textContent = err;
 }
@@ -131,11 +134,12 @@ async function goOnline() {
 function bindAuth() {
   $('btnOnline').onclick = () => G.net.hasToken ? goOnline() : showAuth('register');
   $('tabLogin').onclick = () => showAuth('login'); $('tabReg').onclick = () => showAuth('register');
-  $('authBack').onclick = () => { $('authBox').classList.add('hidden'); $('titlebtns').classList.remove('hidden'); };
+  $('authForgot').onclick = () => { $('authPass').value = ''; showAuth('reset'); };
+  $('authBack').onclick = () => { if (authMode === 'reset') { showAuth('login'); return; } $('authBox').classList.add('hidden'); $('titlebtns').classList.remove('hidden'); };
   $('authName').value = G.net.savedName;
   $('authForm').onsubmit = async e => {
     e.preventDefault(); $('authErr').textContent = ''; $('authGo').disabled = true;
-    try { await G.net.auth(authMode, $('authName').value.trim(), $('authPass').value); $('authPass').value = ''; const w = await G.net.connect(); enterOnline(w); }
+    try { const d = await G.net.auth(authMode, $('authName').value.trim(), $('authPass').value, $('authCode').value); $('authPass').value = $('authCode').value = ''; if (d.recovery) await showCode(d.recovery, d.name, authMode === 'reset' ? 'Password changed. Here is your new recovery code' : undefined); const w = await G.net.connect(); enterOnline(w); }
     catch (err) { $('authErr').textContent = err.message; }
     $('authGo').disabled = false;
   };
@@ -143,7 +147,8 @@ function bindAuth() {
 }
 function enterOnline(w) {
   const st = mergeState(w.st);
-  if (st.created) { start(st, false).then(() => G.net.join(roomParam() || 'public')); return; }
+  const code = () => { if (!G.net.hasCode) setTimeout(() => { if (G.running && !G.ui.modalOpen) makeCode(G, true); }, 6000); };
+  if (st.created) { start(st, false).then(() => { G.net.join(roomParam() || 'public'); code(); }); return; }
   G.state = st; homePos(st); $('title').classList.add('hidden');
   openStudio(G, { first: true, done: () => { st.created = true; start(st, true).then(() => { G.net.sendLook(); G.net.join(roomParam() || 'public'); }); } });
 }
@@ -166,7 +171,7 @@ async function start(state, fresh = false) {
   G.player.teleport(S.pos.x, G.world.heightAt(S.pos.x, S.pos.z), S.pos.z, S.pos.yaw);
   G.cam.yaw = S.pos.yaw; G.cam.pitch = 0.15;
   const rec = S.vehicles.find(v => v.id === S.activeCar);
-  if (rec) G.vehicles.spawnOwned(rec, S.carPos.x, S.carPos.z, S.carPos.h);
+  if (rec) { const q = freeParking(S.carPos); G.vehicles.spawnOwned(rec, q.x, q.z, q.h); }
   G.applySettings();
   G.ui.initHUD();
   G.input.enabled = true; G.input.lock();
@@ -216,6 +221,12 @@ G.onPedestrianHit = (n, speed) => {
   G.audio.error();
 };
 
+// keep a parked car clear of trees and posts, with room to drive away
+function freeParking(q) {
+  const W = G.world, t = { x: 0, z: 0 }, ok = (x, z, h) => { for (const [d, r] of [[-1.7, 1.05], [0, 1.05], [1.7, 1.05], [3.6, 1], [5.4, 1]]) { const a = t.x = x + Math.sin(h) * d, b = t.z = z + Math.cos(h) * d; W.col.resolve(t, r, 0.1, 1.6); if (Math.hypot(t.x - a, t.z - b) > 0.02 || !W.isLand(a, b)) return false; } return true; };
+  for (let r = 0; r <= 14; r += 1) for (let k = 0; k < (r ? 12 : 1); k++) { const x = q.x + Math.sin(k / 12 * 6.283) * r, z = q.z + Math.cos(k / 12 * 6.283) * r; for (const dh of [0, Math.PI, 0.5, -0.5, 1.57, -1.57]) if (ok(x, z, q.h + dh)) return { x, z, h: q.h + dh }; }
+  return q;
+}
 // spawn the player's car on the closest road lane
 G.callCar = (id, free = false) => {
   const S = G.state, rec = S.vehicles.find(v => v.id === id); if (!rec) return;
@@ -280,8 +291,8 @@ function loop() {
       G.sky.sun.intensity = 0; G.sky.hemi.intensity = 0.25; G.sky.moonLight.intensity = 0;
       G.sky.sky.visible = false; G.scene.background = new THREE.Color(0x15120e); G.scene.fog.near = 500; G.scene.fog.far = 2000;
       G.sky.rain.visible = false; G.sky.sand.visible = false; G.sky.stars.visible = false; G.sky.moon.visible = false;
-      G.renderer.toneMappingExposure = 0.9;
-    } else { G.sky.stars.visible = true; G.sky.moon.visible = true; }
+      G.renderer.toneMappingExposure = 0.72; G.scene.environmentIntensity = 0.3; if (G.bloom) G.bloom.strength = 0.06;
+    } else { G.sky.stars.visible = true; G.sky.moon.visible = true; if (G.bloom) G.bloom.strength = 0.25; }
     G.player.update(dt);
     G.traffic.update(dt);
     G.vehicles.update(dt);
@@ -290,6 +301,7 @@ function loop() {
     G.missions.update(dt);
     G.quests.update(dt);
     G.net.update(dt);
+    (G.blobs ||= new Blobs(G)).update();
     G.prayer.update();
     G.interact.update(dt);
     G.world.update(dt, G.env);

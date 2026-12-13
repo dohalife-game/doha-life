@@ -21,7 +21,7 @@ export class Traffic {
       const e = this.pool[Math.floor(Math.random() * this.pool.length)]; if (!W.edges.has(e)) continue; const c = { e, dir: e.one || Math.random() < 0.5 ? 1 : -1, lane: Math.floor(Math.random() * lanes(e)), s: Math.random() * e.len * 0.8 + 2, turn: null, speed: SPEED[e.c] * 0.7, wait: 0, mood: 0.82 + Math.random() * 0.28 }, p = this.posOf(c), d = Math.hypot(p.x - P.x, p.z - P.z);
       if (d < 95 || d > 360 || this.cars.some(o => Math.hypot(o.v.pos.x - p.x, o.v.pos.z - p.z) < 14)) continue;
       const r = Math.random(), m = r < 0.28 ? 'oryx_sedra' : r < 0.55 ? 'dhow_majlis' : r < 0.63 ? 'dhow_fox' : r < 0.71 ? 'lusail_grand' : r < 0.8 ? 'sidra_hauler' : r < 0.9 ? 'rawa_taxi' : r < 0.95 ? 'falcon_gt' : r < 0.97 || e.c === 5 ? 'falcon_saqr' : 'majd_coach', v = new Vehicle(this.G, m, PAINTS[Math.floor(Math.random() * PAINTS.length)], { lod: true }); if (m === 'majd_coach') c.mood *= 0.72;
-      v.ai = c; c.v = v; this.G.vehicles.add(v); this.place(c, 1); this.cars.push(c); return c;
+      v.addDriver(); v.ai = c; c.v = v; this.G.vehicles.add(v); this.place(c, 1); this.cars.push(c); return c;
     }
   }
   place(c, dt) {

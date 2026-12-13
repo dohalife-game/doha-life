@@ -135,6 +135,9 @@ button.lite:hover, .btn.ghost:hover { background: rgba(255,255,255,.18); }
 .invitenote { color: var(--gold); margin-bottom: 14px; min-height: 18px; }
 .auth { width: 340px; } .auth form { display: flex; flex-direction: column; gap: 10px; } .auth label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .auth input, .copyrow input { background: rgba(0,0,0,.4); color: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 15px; font-family: inherit; user-select: text; }
+.authhelp { font-size: 12.5px; line-height: 1.45; opacity: .8; } .link { background: none; border: 0; color: var(--gold); text-decoration: underline; cursor: pointer; font-family: inherit; font-size: 14px; padding: 6px; }
+#codeBox { z-index: 60; pointer-events: auto; } #codeBox .panel { width: min(440px, 94vw); overflow-y: auto; } #codeBox input[type=password] { background: rgba(0,0,0,.4); color: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 15px; font-family: inherit; width: 100%; margin-top: 10px; box-sizing: border-box; }
+.codebig { font: 700 23px/1.3 Consolas, 'Courier New', monospace; letter-spacing: 1px; text-align: center; background: rgba(0,0,0,.45); border: 1px dashed var(--gold); border-radius: 10px; padding: 16px 8px; margin: 12px 0 4px; user-select: all; -webkit-user-select: all; } .codeok { display: flex; gap: 10px; align-items: center; margin: 14px 0 10px; font-size: 15px; cursor: pointer; } .codeok input { width: 20px; height: 20px; } #codeBox .btn:disabled { opacity: .4; cursor: default; }
 .autherr { color: #ff9b9b; font-size: 13px; min-height: 16px; }
 #creator { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: flex-end; padding: 4vw; pointer-events: none; }
 #creator .panel { width: 380px; pointer-events: auto; }

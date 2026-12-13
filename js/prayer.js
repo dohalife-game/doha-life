@@ -2,6 +2,10 @@
 import { PRAYERS } from './config.js';
 import { fmtTime } from './util.js';
 
+const QIBLA = Math.atan2(Math.sin(253.6 * Math.PI / 180), -Math.cos(253.6 * Math.PI / 180)); // direction of Makkah from Doha
+// one rak'ah with the closing greeting: [posture, seconds]
+const RAKAH = [['takbir', 1.3], ['qiyam', 2.4], ['ruku', 1.9], ['itidal', 1.3], ['sujud', 2.1], ['julus', 1.5], ['sujud', 2.1], ['julus', 2], ['salamR', 1.4], ['salamL', 1.4], ['julus', 0.8]];
+
 export class Prayer {
   constructor(G) { this.G = G; this.lastMin = null; this.praying = null; }
   get S() { return this.G.state; }
@@ -59,33 +63,39 @@ export class Prayer {
     const P = G.player;
     if (P.state !== 'foot') return;
     if (S.health <= 0) return;
+    if (G.mode !== 'inside' && G.world.isRoad(P.pos.x, P.pos.z)) { G.ui.toast('🕌 You are on the road. Step to a safe place first, then pray.', 4); return; }
     let label, pts;
     if (cur && !this.prayedToday(cur.name)) {
       label = `${cur.name} prayer${inMosque ? ' in congregation at ' + mosqueName : ''}`;
       pts = inMosque ? 27 : 10;
-      (S.prayed[S.day] = S.prayed[S.day] || []).push(cur.name);
     } else {
       label = 'Voluntary (nafl) prayer' + (inMosque ? ' at ' + mosqueName : '');
       pts = 2;
     }
-    // simple prayer sequence (qiyam -> ruku -> sujud -> julus -> sujud -> qiyam)
-    const seq = ['qiyam', 'qiyam', 'ruku', 'qiyam', 'sujud', 'julus', 'sujud', 'julus'];
-    P.state = 'pray'; G.ui.closeAll();
+    P.state = 'pray'; G.ui.closeAll(); P.vel.set(0, 0, 0); P.speedH = 0;
+    P.prayYaw = inMosque ? Math.PI : QIBLA; P.prayPos = this.roomFor(P, P.prayYaw);
     let k = 0;
     G.ui.toast('🕌 ' + (cur ? `Praying ${cur.name}…` : 'Praying…'), 3);
     const step = () => {
-      if (P.state !== 'pray') return;
-      if (k >= seq.length) {
+      if (P.state !== 'pray') return; // interrupted: nothing is counted
+      if (k >= RAKAH.length) {
         P.state = 'foot'; P.busyMode = 'idle';
+        if (pts > 2) (S.prayed[S.day] = S.prayed[S.day] || []).push(cur.name);
         G.eco.deed(pts, label, 'prayer');
         if (G.missions) G.missions.onEvent('prayed');
         S.time += 6;
         return;
       }
-      P.busyMode = seq[k++];
-      setTimeout(step, 1100);
+      const [mode, sec] = RAKAH[k++]; P.busyMode = mode; setTimeout(step, sec * 1000);
     };
     step();
+  }
+  // a place where the forehead does not go into a wall: checks the floor in front and behind, and steps aside if needed
+  roomFor(P, yaw) {
+    const col = P.colliders(), p = { x: P.pos.x, z: P.pos.z }, sx = Math.sin(yaw), sz = Math.cos(yaw), t = { x: 0, z: 0 };
+    for (let n = 0; n < 4; n++) for (const [d, r] of [[0.85, 0.3], [0.4, 0.3], [-0.45, 0.2], [0, 0.32]]) { t.x = p.x + sx * d; t.z = p.z + sz * d; const x = t.x, z = t.z; col.resolve(t, r, P.pos.y, 1); p.x += t.x - x; p.z += t.z - z; }
+    if (Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > 1.8 || (this.G.mode !== 'inside' && !this.G.world.isLand(p.x, p.z))) { p.x = P.pos.x; p.z = P.pos.z; }
+    return p;
   }
 
   hud() {

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GeoAccum } from './geo.js';
 import { carBody } from './carbody.js';
+import { carInterior, steeringWheel, screenMat, cabinMat, clearGlass } from './cabin.js';
 import { clamp, damp, lerp, wrapAngle, mulberry32 } from './util.js';
 
 export const SPECS = {
@@ -10,7 +11,7 @@ export const SPECS = {
   suv: { len: 5.0, w: 2.0, h: 1.9, wr: 0.42, wb: 2.9, max: 48, accel: 7, brake: 14, steer: 0.6, grip: 7.5, seat: [0.42, 0.72, -0.05], offroad: 1 },
   sports: { len: 4.5, w: 1.9, h: 1.25, wr: 0.34, wb: 2.65, max: 74, accel: 12, brake: 18, steer: 0.6, grip: 10, seat: [0.38, 0.28, -0.35], offroad: 0.5 },
   super: { len: 4.6, w: 2.0, h: 1.12, wr: 0.35, wb: 2.75, max: 92, accel: 15.5, brake: 20, steer: 0.58, grip: 11, seat: [0.4, 0.22, -0.25], offroad: 0.45 },
-  pickup: { len: 5.3, w: 1.95, h: 1.85, wr: 0.4, wb: 3.2, max: 45, accel: 6.5, brake: 13, steer: 0.58, grip: 7, seat: [0.42, 0.7, 0.45], offroad: 1 },
+  pickup: { len: 5.3, w: 1.95, h: 1.85, wr: 0.4, wb: 3.2, max: 45, accel: 6.5, brake: 13, steer: 0.58, grip: 7, seat: [0.42, 0.7, 0.2], offroad: 1 },
   taxi: { len: 4.8, w: 1.86, h: 1.45, wr: 0.34, wb: 2.8, max: 50, accel: 7.5, brake: 15, steer: 0.62, grip: 8, seat: [0.38, 0.42, -0.15], offroad: 0.6 },
   bus: { len: 12, w: 2.55, h: 3.2, wr: 0.52, wb: 6.4, max: 26, accel: 3, brake: 8, steer: 0.55, grip: 6, seat: [0.7, 1.1, 5.0], offroad: 0.4 },
   moto: { len: 2.1, w: 0.8, h: 1.2, wr: 0.32, wb: 1.42, max: 64, accel: 13, brake: 15, steer: 0.7, grip: 9, seat: [0, 0.18, -0.2], offroad: 0.7 },
@@ -101,11 +102,12 @@ export const TINTS = { none: 0.28, light: 0.5, dark: 0.78, black: 0.94 }, RIMS =
 const glassM = t => { if (!tints.has(t)) tints.set(t, new THREE.MeshPhysicalMaterial({ color: 0x10181d, metalness: 0.1, roughness: 0.03, transparent: true, opacity: TINTS[t] ?? 0.5, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false })); return tints.get(t); };
 const plates = new Map();
 function plateM(txt) { if (plates.size > 60) plates.clear(); if (!plates.has(txt)) { const c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d'); x.fillStyle = '#f6f6f2'; x.fillRect(0, 0, 256, 72); x.fillStyle = '#8a1538'; x.fillRect(0, 0, 58, 72); x.fillStyle = '#fff'; x.font = 'bold 19px Segoe UI, Arial'; x.textAlign = 'center'; x.fillText('قطر', 29, 30); x.font = 'bold 13px Segoe UI, Arial'; x.fillText('QATAR', 29, 54); x.fillStyle = '#151515'; x.font = 'bold 48px Segoe UI, Arial'; x.fillText(txt, 156, 53); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; plates.set(txt, new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); } return plates.get(txt); }
-function cabinGeo(type, S, P) { // seats, dashboard, console and steering wheel (the wheel is separate so it can turn)
-  const a = new GeoAccum(), sy = S.seat[1], rows = type === 'sports' || type === 'super' || type === 'pickup' ? 1 : 2, z0 = S.seat[2]; for (let r = 0; r < rows; r++) for (const s of r ? [-1, 0, 1] : [-1, 1]) { const z = z0 - r * 0.95, w = r ? 0.46 : 0.5; a.box(s * S.seat[0] * (r ? 1.15 : 1), sy + 0.02, z + 0.1, w, 0.16, 0.5); a.place(new THREE.BoxGeometry(w, 0.62, 0.14), s * S.seat[0] * (r ? 1.15 : 1), sy + 0.36, z - 0.18, 0, 1, 1, 1, null, -0.16); a.box(s * S.seat[0] * (r ? 1.15 : 1), sy + 0.74, z - 0.25, 0.26, 0.16, 0.1); }
-  const dz = P.cabin[0][0] - 0.22, dy = P.cabin[0][1]; a.box(0, dy - 0.1, dz, S.w - 0.26, 0.22, 0.42); a.box(0, sy + 0.04, z0 + 0.25, 0.2, 0.24, 0.9); a.box(0, dy + 0.06, dz - 0.16, 0.3, 0.17, 0.03); a.box(0, P.lower[1][1] + 0.06, -0.1, S.w - 0.2, 0.04, S.len * 0.5);
-  const w = new GeoAccum(); w.place(new THREE.TorusGeometry(0.175, 0.016, 8, 24), 0, 0, 0); w.box(0, 0, 0, 0.32, 0.035, 0.02); w.box(0, -0.08, 0, 0.035, 0.16, 0.02); w.place(new THREE.SphereGeometry(0.045, 10, 8), 0, 0, 0.005, 0, 1, 1, 0.5); return { cabin: a.toGeometry(), wheel: w.toGeometry(), wp: [S.seat[0], dy - 0.02, dz - 0.36] };
+function interior(type, colour) { // made when the first car of this type and cabin colour comes close
+  const k = 'in' + type + colour; return geoCache[k] || (geoCache[k] = carInterior(type, SPECS[type], geoCache[type].fn, colour));
 }
+// head and shoulders of a driver, for traffic
+function driverGeo(type) { const k = 'dr' + type; if (geoCache[k]) return geoCache[k]; const S = SPECS[type], a = new GeoAccum(), [x, y, z] = S.seat; a.place(new THREE.SphereGeometry(0.125, 12, 10), x, y + 0.79, z - 0.05, 0, 0.95, 1.12, 1.05); a.place(new THREE.SphereGeometry(0.2, 12, 8), x, y + 0.45, z - 0.06, 0, 1.15, 1.3, 0.68); const n = a.count; a.place(new THREE.SphereGeometry(0.095, 12, 10), x, y + 0.775, z + 0.035, 0, 0.85, 1.12, 0.8); const g = a.toGeometry(), m = g.attributes.position.count, c = new Float32Array(m * 3); for (let i = 0; i < m; i++) c.set(i < n ? [0.85, 0.84, 0.8] : [0.4, 0.2, 0.11], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geoCache[k] = g; }
+let driverM = null;
 
 function buildCarGeometry(type) {
   if (geoCache[type]) return geoCache[type];
@@ -179,13 +181,12 @@ function buildCarGeometry(type) {
     }
   }
   out.head = hl.toGeometry(); out.tail = tl.toGeometry(); out.sig = [-1, 1].map(s => { const a = new GeoAccum(); const y = type === 'moto' ? 0.9 : type === 'bus' ? 0.7 : type === 'suv' || type === 'pickup' ? 0.82 : 0.64, x = s * (S.w / 2 - (type === 'moto' ? 0.2 : 0.12)); a.box(x, y, S.len / 2 + 0.01, 0.15, 0.06, 0.07); a.box(x, y + 0.05, -S.len / 2 - 0.02, 0.13, 0.08, 0.06); return a.toGeometry(); });
-  if (PROFILES[type]) { Object.assign(out, cabinGeo(type, S, PROFILES[type])); const a = new GeoAccum(), p = PROFILES[type], lo = p.lower[1][1], be = p.cabin[0][1]; for (const s of [-1, 1]) { for (const z of [p.cabin[0][0] - 0.06, p.cabin[0][0] - 1.12, type === 'sports' || type === 'super' || type === 'pickup' ? null : p.cabin[0][0] - 2.05]) if (z !== null) a.box(s * (S.w / 2 + 0.003), (lo + be) / 2, z, 0.006, be - lo - 0.12, 0.014); a.box(s * (S.w / 2 + 0.012), be - 0.16, p.cabin[0][0] - 0.95, 0.03, 0.025, 0.17); a.box(s * (S.w / 2 + 0.006), lo + 0.1, 0, 0.02, 0.07, S.wb - 0.9); } a.box(0, lo + 0.03, -S.len / 2 + 0.06, S.w * 0.7, 0.1, 0.16); for (const s of [-1, 1]) a.place(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 10), s * S.w * 0.28, lo + 0.04, -S.len / 2 - 0.05, 0, 1, 1, 1, null, Math.PI / 2); out.lines = a.toGeometry(); }
-  const nb = carBody(type, S); if (nb) { Object.assign(out, nb, cabinGeo(type, S, { ...PROFILES[type], cabin: [[nb.cowl - 0.1, nb.belt]] })); delete out.lines; }
+  if (PROFILES[type]) { const a = new GeoAccum(), p = PROFILES[type], lo = p.lower[1][1], be = p.cabin[0][1]; for (const s of [-1, 1]) { for (const z of [p.cabin[0][0] - 0.06, p.cabin[0][0] - 1.12, type === 'sports' || type === 'super' || type === 'pickup' ? null : p.cabin[0][0] - 2.05]) if (z !== null) a.box(s * (S.w / 2 + 0.003), (lo + be) / 2, z, 0.006, be - lo - 0.12, 0.014); a.box(s * (S.w / 2 + 0.012), be - 0.16, p.cabin[0][0] - 0.95, 0.03, 0.025, 0.17); a.box(s * (S.w / 2 + 0.006), lo + 0.1, 0, 0.02, 0.07, S.wb - 0.9); } a.box(0, lo + 0.03, -S.len / 2 + 0.06, S.w * 0.7, 0.1, 0.16); for (const s of [-1, 1]) a.place(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 10), s * S.w * 0.28, lo + 0.04, -S.len / 2 - 0.05, 0, 1, 1, 1, null, Math.PI / 2); out.lines = a.toGeometry(); }
+  const nb = carBody(type, S); if (nb) { Object.assign(out, nb); delete out.lines; S.drop = S.seat[1] - 0.19 - nb.fn.d.yb; }
   geoCache[type] = out; return out;
 }
 
 let vid = 0;
-const cabins = new Map(), cabinM = c => { if (!cabins.has(c)) cabins.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 })); return cabins.get(c); };
 export class Vehicle {
   constructor(G, modelId, color, opts = {}) {
     this.G = G; this.id = opts.id || ('v' + (++vid));
@@ -205,10 +206,10 @@ export class Vehicle {
     this.body = new THREE.Group(); this.group.add(this.body);
     const paint = this.type === 'taxi' ? paintMat('#1a9a9a') : paintMat(this.color);
     const mk = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; this.body.add(m); return m; };
-    mk(g.body, paint); const gm = mk(g.glass, g.cabin && !this.lod ? glassM(this.opt.tint || 'light') : g.cabin ? glassM('dark') : sharedMats.glass, false); gm.renderOrder = 3; mk(g.trim, this.type === 'bus' ? paintMat('#c9c3b5') : sharedMats.trim);
+    mk(this.lod && g.bodyL || g.body, paint); const gm = this.glass = mk(g.glass, g.fn && !this.lod ? glassM(this.opt.tint || 'light') : g.fn ? glassM('dark') : sharedMats.glass, false); gm.renderOrder = 3; mk(g.trim, this.type === 'bus' ? paintMat('#c9c3b5') : sharedMats.trim);
     this.headMesh = mk(g.head, sharedMats.head, false);
     this.tailMesh = mk(g.tail, sharedMats.tail, false); this.sig = g.sig.map(q => mk(q, sharedMats.amber, false)); if (g.lines) mk(g.lines, sharedMats.trim, false);
-    if (g.cabin && !this.lod) { mk(g.cabin, cabinM(this.opt.cabin || CABIN[0]), false); const w = this.wheelMesh = mk(g.wheel, sharedMats.trim, false); w.position.set(...g.wp); w.rotation.x = -0.35; }
+    if (g.fn && !this.lod) { const q = this.inside = interior(this.type, this.opt.cabin || CABIN[0]); mk(q.cabin, cabinMat, false); mk(q.screen, screenMat(), false); const w = this.wheelMesh = mk(steeringWheel(), sharedMats.trim, false); w.position.set(...q.wp); w.rotation.x = 0.35; }
     if (PROFILES[this.type] && !this.lod) { const t = this.opt.plate || String(100000 + Math.floor(Math.abs(Math.sin(this.id.length * 7.1 + (this.opt.seed || Math.random() * 1e4))) * 899999)), pg = geoCache.plate || (geoCache.plate = new THREE.PlaneGeometry(0.52, 0.146)); for (const s of [-1, 1]) { const m = mk(pg, plateM(t), false); m.position.set(0, s > 0 ? g.plate[0] : g.plate[1], s * (S.len / 2 + 0.045)); if (s < 0) m.rotation.y = Math.PI; } }
     if (g.door) {
       this.doorPivot = new THREE.Group(); this.doorPivot.position.set(...g.doorPos);
@@ -233,6 +234,15 @@ export class Vehicle {
     this.syncMesh();
   }
   get forward() { return { x: Math.sin(this.heading), z: Math.cos(this.heading) }; }
+  // how a driver sits here: hip height above the floor, and where the steering wheel is (measured from the figure's feet point)
+  get sit() { const S = this.spec, w = this.inside?.wp; return { drop: S.drop, wheel: w ? [w[1] - S.seat[1] + 0.5, w[2] - S.seat[2], clamp(this.steer * 2.2, -1.1, 1.1)] : null }; }
+  addDriver() { if (!geoCache[this.type]?.fn || this.driver) return; driverM ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }); this.driver = new THREE.Mesh(driverGeo(this.type), driverM); this.body.add(this.driver); }
+  // driver's view: clear glass and a moving needle
+  cockpit(on) {
+    if (!this.inside) return; const tint = glassM(this.opt.tint || 'light'), m = on ? clearGlass : tint; if (this.glass.material !== m) this.glass.material = m;
+    if (on && !this.needle) { const g = new THREE.BoxGeometry(0.0022, 0.037, 0.0015); g.translate(0, 0.0165, 0); this.needle = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff5a36 })); this.needle.position.set(...this.inside.needle); this.body.add(this.needle); }
+    if (this.needle) { this.needle.visible = on; this.needle.rotation.z = Math.PI * 0.75 * (2 * clamp(Math.abs(this.speed) * 3.6 / 280, 0, 1) - 1); }
+  }
   seatWorld(out) {
     const s = this.spec.seat, c = Math.cos(this.heading), sn = Math.sin(this.heading);
     out.set(this.pos.x + s[0] * c + s[2] * sn, this.pos.y + s[1], this.pos.z - s[0] * sn + s[2] * c);

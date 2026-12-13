@@ -24,6 +24,8 @@ function nameTag(name, friend) {
   return s;
 }
 
+const POSES = new Set(['drive', 'ride', 'sit', 'takbir', 'qiyam', 'ruku', 'itidal', 'sujud', 'julus', 'salamR', 'salamL', 'down', 'wave', 'help', 'talk', 'carry', 'door']);
+
 class Remote {
   constructor(net, info) {
     this.net = net; this.G = net.G; this.id = info.id; this.name = info.name; this.buf = [];
@@ -86,13 +88,14 @@ class Remote {
       if (this.vehicle) { G.vehicles.remove(this.vehicle); this.vehicle = null; this.vehKey = ''; }
       // passenger in someone's car?
       const host = s.ride ? (s.ride === this.net.me?.id ? G.player.vehicle : this.net.players.get(s.ride)?.vehicle) : null;
-      if (host) { const st = host.spec.seat; const c = Math.cos(host.heading), sn = Math.sin(host.heading); const sx = -st[0]; this.pos.set(host.pos.x + sx * c + st[2] * sn, host.pos.y + st[1] - 0.5, host.pos.z - sx * sn + st[2] * c); this.yaw = host.heading; this.anim = 'drive'; }
+      if (host) { const st = host.spec.seat; const c = Math.cos(host.heading), sn = Math.sin(host.heading); const sx = -st[0]; this.pos.set(host.pos.x + sx * c + st[2] * sn, host.pos.y + st[1] - 0.5, host.pos.z - sx * sn + st[2] * c); this.yaw = host.heading; this.anim = 'drive'; this.guest = host; } else this.guest = null;
+      if (host) { /* placed on the seat above */ }
       else { this.pos.set(s.x, s.y, s.z); this.yaw = s.yaw; }
     }
     this.root.visible = visible;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
-    const mode = this.anim === 'drive' || this.anim === 'ride' || this.anim === 'sit' || this.anim === 'qiyam' || this.anim === 'ruku' || this.anim === 'sujud' || this.anim === 'julus' || this.anim === 'down' || this.anim === 'wave' || this.anim === 'help' ? this.anim : 'move';
-    this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0 });
+    const mode = POSES.has(this.anim) ? this.anim : 'move';
+    this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0, ...(mode !== 'drive' ? {} : this.vehicle ? this.vehicle.sit : this.guest ? { drop: this.guest.spec.drop } : {}) });
     // keep name tags readable at distance
     const d = this.pos.distanceTo(G.camera.position);
     const k = clamp(d / 12, 0.45, 7); this.tag.scale.set(1.9 * k, 0.48 * k, 1);
@@ -116,10 +119,14 @@ export class Net {
   get hasToken() { return !!this.token; }
 
   // ---------- accounts ----------
-  async auth(mode, name, password) {
-    const r = await fetch('api/' + (mode === 'register' ? 'register' : 'login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password }) });
+  async post(what, body) {
+    let r; try { r = await fetch('api/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(what === 'recovery' ? { Authorization: 'Bearer ' + this.token } : {}) }, body: JSON.stringify(body) }); } catch (e) { throw new Error('Cannot reach the game server. Please check your internet.'); }
     let data = {}; try { data = await r.json(); } catch (e) { }
-    if (!r.ok) throw new Error(data.error || 'Server error (' + r.status + ')');
+    if (!r.ok) throw new Error(data.error || 'Server error (' + r.status + ')'); return data;
+  }
+  async newCode(password) { return (await this.post('recovery', { password })).recovery; }
+  async auth(mode, name, password, code) {
+    const data = await this.post(mode === 'register' ? 'register' : mode === 'reset' ? 'reset' : 'login', { name, password, code });
     this.token = data.token; localStorage.setItem(TOKEN_KEY, data.token); localStorage.setItem(NAME_KEY, data.name);
     return data;
   }
@@ -188,7 +195,7 @@ export class Net {
     const G = this.G;
     switch (m.t) {
       case 'welcome':
-        this.me = m.me; this.online = true; this.session = true; this.kicked = false; this.partners = m.partners || [];
+        this.me = m.me; this.online = true; this.session = true; this.kicked = false; this.partners = m.partners || []; this.hasCode = m.rec !== false;
         if (this._resolve) { this._resolve(m); this._resolve = null; this._reject = null; }
         break;
       case 'autherr':

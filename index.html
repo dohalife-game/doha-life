@@ -38,9 +38,12 @@
       <div class="tabs"><button id="tabReg" class="tab on">Create account</button><button id="tabLogin" class="tab">Log in</button></div>
       <form id="authForm">
         <label>Username<input id="authName" maxlength="16" autocomplete="username" placeholder="3–16 letters, numbers or _" required></label>
-        <label>Password<input id="authPass" type="password" maxlength="128" autocomplete="new-password" placeholder="At least 6 characters" required></label>
+        <label id="authCodeRow" class="hidden">Recovery code<input id="authCode" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></label>
+        <label><span id="authPassL">Password</span><input id="authPass" type="password" maxlength="128" autocomplete="new-password" placeholder="At least 6 characters" required></label>
+        <div id="authHelp" class="authhelp hidden">You got this code when you made your account. No code? If you are still logged in on another phone or computer, open the game there and go to Settings → Recovery code. If not, ask the person who runs this game to help you.</div>
         <div id="authErr" class="autherr"></div>
         <button id="authGo" class="btn" type="submit">Create account &amp; play</button>
+        <button id="authForgot" class="link hidden" type="button">Forgot your password?</button>
         <button id="authBack" class="btn ghost" type="button">Back</button>
       </form>
     </div>
