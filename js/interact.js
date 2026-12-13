@@ -21,7 +21,7 @@ export class Interact {
       if (Math.abs(p.x - P.pos.x) > 4 || Math.abs(p.z - P.pos.z) > 4) continue;
       if (p.type === 'property') {
         const own = S.properties.includes(p.id);
-        out.push({ x: p.x, z: p.z, r: 2.4, label: own ? `Enter your home: ${p.name}` : `${p.name} — for sale ${fmtQAR(p.price)} (view & buy)`, action: () => own ? G.interiors.enter(p) : G.interiors.buyProperty(p) });
+        out.push({ x: p.x, z: p.z, r: 2.4, label: own ? `Your home: ${p.name}` : `${p.name} — look inside or buy (${fmtQAR(p.price)})`, action: () => G.homes.door(p) });
       } else if (p.type === 'taxi') {
         out.push({ x: p.x, z: p.z, r: 2.4, label: 'Rawa Taxi Depot & Doha Drive Car Rental office', action: () => G.ui.menu({ title: '🚕 Rawa Taxi Depot', subtitle: 'Taxi shifts start when you get into a taxi in the lot (F). The car rental company here is for sale.', items: [{ label: '🚕 How do I drive a taxi?', action: () => { G.ui.closeAll(); G.ui.toast('🚕 Walk to a taxi in the car park and press F.'); } }, { label: '🔑 Doha Drive Car Rental (business)', sub: S.businesses.includes(p.id) ? 'Manage' : 'For sale', action: () => G.interiors.businessMenu(p) }] }) });
       } else out.push({ x: p.x, z: p.z, r: 2.4, label: `Enter ${p.name}`, action: () => G.interiors.enter(p) });
@@ -71,14 +71,14 @@ export class Interact {
     const G = this.G, P = G.player, inp = G.input;
     this.updateMarkers(dt);
     const helping = P.state === 'busy' && P.busyMode === 'help';
-    if (G.ui.modalOpen || G.fading || (P.state !== 'foot' && !helping)) { G.ui.prompt(null); this.holdT = 0; return; }
+    if (G.ui.modalOpen || G.fading || G.homes.deco || (P.state !== 'foot' && !helping)) { G.ui.prompt(null); this.holdT = 0; return; }
     let best = null, bd = 1e9;
     for (const c of this.candidates()) {
       const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z);
-      if (d < c.r && d < bd) { bd = d; best = c; }
+      if (d < c.r && d + (c.w || 0) < bd) { bd = d + (c.w || 0); best = c; }
     }
     // vehicle prompt
-    if (!best && P.state === 'foot') {
+    if (!best && P.state === 'foot' && G.mode !== 'inside') {
       const v = G.vehicles.nearest(P.pos, 3.2);
       if (v && v.remote) { G.ui.prompt(`Ask ${v.remote.name} for a ride`, 'F'); return; }
       if (v && !v.ai) {
@@ -113,7 +113,7 @@ export class Interact {
         r.scale.setScalar(1 + Math.sin(t * 3 + p.x) * 0.06);
       }
     } else {
-      for (const s of [...G.interiors.spots, ...G.quests.insideSpots()]) { if (k >= this.rings.length) break; const r = this.rings[k++]; r.visible = true; r.position.set(s.x, 0.03, s.z); r.scale.setScalar(1 + Math.sin(t * 3) * 0.06); }
+      for (const s of [...G.interiors.spots, ...G.quests.insideSpots()]) { if (k >= this.rings.length) break; if (s.quiet) continue; const r = this.rings[k++]; r.visible = true; r.position.set(s.x, 0.03, s.z); r.scale.setScalar(1 + Math.sin(t * 3) * 0.06); }
     }
     for (; k < this.rings.length; k++) this.rings[k].visible = false;
     this.ringMat.opacity = 0.55 + Math.sin(t * 4) * 0.2;

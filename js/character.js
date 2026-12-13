@@ -526,6 +526,9 @@ export class Character {
       const [kz] = kneel(2.75, 1.32, 1.16, 0.02), kn = 0.26; t.spineX = 0.04; t.headX = 0.16; t.headY = mode === 'salamR' ? -1.25 : mode === 'salamL' ? 1.25 : 0; if (t.headY) t.headX = 0.02;
       hands(0.115, kn - 0.005, kz - 0.13, 0.02, -0.22, 1, -1, 0, 0, 0.8, 0.1, -0.7);
       if (mode === 'beg') { t.headY = st.lookYaw || 0; t.spineX = 0.16; t.headX = 0.12; hand('R', 0.14, 0.5, kz + 0.02, 0, 0.12, 1, 1, 0, 0, 0.7, -0.8, -0.3); }
+    } else if (mode === 'cross') { // sitting cross-legged on a cushion
+      t.hipsY = 0.155; t.hipsF = -0.04; t.hipsX = -0.12; t.spineX = 0.16; t.toe = 1.15; t.fwL = -0.07; t.fwR = -0.03; t.fLz = 0.24; t.fLy = 0.085; t.fLp = 0.5; t.fRz = 0.33; t.fRy = 0.075; t.fRp = 0.5;
+      hand('L', 0.25, 0.27, 0.2, 0.25, -0.35, 1, -1, 0.2, 0, 0.9, -0.1, -0.6); hand('R', 0.25, 0.27, 0.2, 0.25, -0.35, 1, -1, 0.2, 0, 0.9, -0.1, -0.6); t.aik = 1; t.headX = 0.02;
     } else if (mode === 'help') { // one knee on the floor, both hands working
       foot('L', 0.36, aH, 0); const [rz, ry] = plant(-0.2, 1.2); foot('R', rz, ry, 1.2); t.hipsY = 0.53; t.hipsF = 0.02; t.hipsX = 0.35; t.spineX = 0.42; t.headX = 0.15; t.fwL = t.fwR = 0.12; t.toe = 0;
       hand('L', 0.13, 0.42 + s * 0 + Math.sin(time * 6) * 0.06, 0.55, 0, -0.5, 1, 0, 1, 0.5); hand('R', 0.13, 0.42 - Math.sin(time * 6) * 0.06, 0.55, 0, -0.5, 1, 0, 1, 0.5); t.aik = 1;
@@ -606,7 +609,7 @@ export class Character {
       R.mesh.geometry.attributes.position.needsUpdate = true;
     }
     this._n = (this._n || 0) + 1; if (first || this._n % (this.hi ? 2 : 5) === 0) { this.skirt.geometry.computeVertexNormals(); if (this.bisht) this.bisht.geometry.computeVertexNormals(); }
-    if (this.bisht) this.bisht.visible = !(this._mode === 'drive' || this._mode === 'ride' || this._mode === 'sit');
+    if (this.bisht) this.bisht.visible = !(this._mode === 'drive' || this._mode === 'ride' || this._mode === 'sit' || this._mode === 'cross');
   }
 }
 

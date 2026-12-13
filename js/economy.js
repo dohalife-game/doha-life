@@ -19,7 +19,7 @@ export function defaultState() {
     vehicles: [{ id: 'car1', model: 'oryx_sedra', color: '#f4f4f2', damage: 0 }],
     carPos: null,
     activeCar: 'car1',
-    properties: [], businesses: [], bizData: {}, home: null, furniture: {},
+    properties: [], businesses: [], bizData: {}, home: null, furniture: {}, homes: {},
     inventory: { water: 2, dates: 1 },
     goods: {},
     deeds: [], deedCounts: {},
@@ -43,7 +43,7 @@ export function mergeState(s) {
   merged.settings = Object.assign(defaultState().settings, (s && s.settings) || {});
   merged.stats = Object.assign(defaultState().stats, (s && s.stats) || {});
   merged.missions = Object.assign({ done: {}, progress: {} }, (s && s.missions) || {});
-  for (const k of ['q', 'bizData', 'furniture', 'goods', 'inventory', 'prayed', 'deedCounts']) if (!merged[k] || typeof merged[k] !== 'object') merged[k] = {};
+  for (const k of ['q', 'bizData', 'furniture', 'homes', 'goods', 'inventory', 'prayed', 'deedCounts']) if (!merged[k] || typeof merged[k] !== 'object') merged[k] = {};
   for (const k of ['presets', 'visited', 'hidden', 'photos', 'deeds', 'transactions', 'properties', 'businesses', 'wardrobe', 'vehicles']) if (!Array.isArray(merged[k])) merged[k] = [];
   delete merged._t;
   return merged;
@@ -269,7 +269,7 @@ export class Economy {
       return;
     }
     let rent = 0, biz = 0;
-    for (const id of S.properties) { const p = W.pois.find(q => q.id === id); if (p && S.home !== id) rent += p.rent; }
+    for (const id of S.properties) { const p = W.pois.find(q => q.id === id); if (p && S.home !== id) rent += G.homes.rent(id); }
     for (const id of S.businesses) { const p = W.pois.find(q => q.id === id); if (p && p.business) { const d = S.bizData[id] || {}; biz += Math.round(p.business.income * (1 + BIZ_RULES.staffBonus * (d.staff || 0)) * (1 + BIZ_RULES.levelBonus * ((d.level || 1) - 1)) * (0.85 + Math.random() * 0.3)); } }
     if (rent + biz > 0) {
       S.bank += rent + biz; S.stats.earned += rent + biz;

@@ -120,7 +120,7 @@ export class World {
     const D = this.D = ix; this.bits = new Uint8Array(lb); Object.assign(WORLD, { minX: D.x0 + 60, maxX: D.x1 - 60, minZ: D.z0 + 60, maxZ: D.z1 - 60 });
     for (const [i, j] of D.tiles) this.have.add(i + '_' + j); this.blank = new Set(); { const [x, z, R] = D.dunes, n = Math.ceil(R / 400) + 1, ci = Math.floor(x / 400), cj = Math.floor(z / 400); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const k = (ci + i) + '_' + (cj + j); if (!this.have.has(k)) { this.have.add(k); this.blank.add(k); } } }
     this.landmarks = D.landmarks; this.hidden = D.hidden.map(([name, x, z]) => ({ name, x, z })); this.litter = D.litter.map(([x, z]) => ({ x, z }));
-    for (const p of D.pois) { this.pois.push(p); if (p.type === 'mosque') this.mosques.push(p); if (p.type === 'property') this.properties.push(p); this.poiSign(p); }
+    for (const p of [...D.pois, ...(this.G.catalog?.more || []).filter(p => p.type !== 'fuel' && p.type !== 'workshop')]) { this.pois.push(p); if (p.type === 'mosque') this.mosques.push(p); if (p.type === 'property') this.properties.push(p); this.poiSign(p); }
     for (const k of ['souqc', 'katara', 'msheireb', 'pearlwalk', 'miapark', 'park', 'aspirepark']) for (let a = 0; a < 5; a++) { const s = this.freeSpot(D.at[k].x + Math.cos(a * 1.26) * 26 * (a ? 1 : 0), D.at[k].z + Math.sin(a * 1.26) * 26 * (a ? 1 : 0)); this.plazaSpots.push(s); }
     progress(0.14, 'Raising the landmarks'); await nextFrame(); buildLandmarks(this); this.bins.build(this.mats, this.group);
     this.buildFar(); this.buildWater(); this.buildSkyline(); this.meshes = [1];
@@ -264,7 +264,7 @@ export class World {
   inSouq(x, z) { const s = this.D.at.souqc; return Math.abs(x - s.x) < 210 && Math.abs(z - s.z) < 135; }
 
   poiSign(p) {
-    if (p.type === 'mosque') return; const COL = { restaurant: '#7a2a12', cafe: '#5a3a1a', bank: '#0d3b66', grocery: '#1d6b35', clothing: '#3d2a5a', jobs: '#14506b', realty: '#6b4a14', charity: '#1b6b4f', hotel: '#3a2a12', office: '#2a3a4a', trader: '#6b5214', property: '#4a4a4a', petrol: '#7a1420', mall: '#6a1b3d', dealer: '#101820', taxi: '#0f7c7a', hospital: '#b3121f' };
+    if (p.type === 'mosque') return; const COL = { restaurant: '#7a2a12', cafe: '#5a3a1a', bank: '#0d3b66', grocery: '#1d6b35', clothing: '#3d2a5a', jobs: '#14506b', realty: '#6b4a14', charity: '#1b6b4f', hotel: '#3a2a12', office: '#2a3a4a', trader: '#6b5214', property: '#4a4a4a', petrol: '#7a1420', mall: '#6a1b3d', dealer: '#101820', taxi: '#0f7c7a', hospital: '#b3121f', workshop: '#3a3f46', fuel: '#0e6b4a' };
     const w = clamp(Math.min(p.w || 8, 4 + p.name.length * 0.36), 3.4, 13), h = w / 4.6, y = Math.min(3.1 + h / 2, (p.h || 8) - h / 2); this.sign(p.name, p.ar, p.x - Math.sin(p.rot) * 1.42, y, p.z - Math.cos(p.rot) * 1.42, p.rot, w, h, COL[p.type] || '#333');
     const B = this.acc('wood', p.x, p.z); B.box(p.x - Math.sin(p.rot) * 1.55, BASE + 1.2, p.z - Math.cos(p.rot) * 1.55, 1.9, 2.4, 0.14, p.rot);
   }

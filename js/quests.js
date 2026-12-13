@@ -82,7 +82,7 @@ export class Quests {
         case 'mpDone': have = S.stats.mpDone || 0; break;
         case 'mpHelp': have = S.stats.mpHelp || 0; break;
         case 'visited': have = S.visited.length; break;
-        case 'furn': have = Math.max(0, ...Object.values(S.furniture || {}).map(f => Object.values(f).filter(Boolean).length)); break;
+        case 'furn': have = Math.max(0, ...Object.values(S.furniture || {}).map(f => Object.values(f).filter(Boolean).length), ...Object.values(S.homes || {}).map(h => h.n || 0)); break;
         case 'friends': have = G.net?.friends.list.length || 0; break;
         case 'tuned': have = S.stats.tuned || 0; break;
         case 'photos': have = S.photos.length; break;

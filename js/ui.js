@@ -11,7 +11,7 @@ import { WEATHERS } from './sky.js';
 import { touchText, keyIcon, TOUCH_HELP } from './touch.js';
 
 const $ = id => document.getElementById(id);
-const ICON = { mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕' };
+const ICON = { mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕', workshop: '🔧', fuel: '⛽' };
 
 export class UI {
   constructor(G) {
@@ -279,7 +279,7 @@ export class UI {
           <div class="btns"><button class="btn" data-act="assist">🛠 Roadside assistance (QAR 250): repair active car</button><button class="btn" data-act="findcar">📍 Mark my car on map</button></div><p class="sub">Buy new cars at Falcon Motors (🚗 on the map).</p>`;
       }
       case 'properties': {
-        return W.properties.map(p => { const own = S.properties.includes(p.id); return `<div class="mission"><div><b>${own ? '✅ ' : ''}${p.name}</b><small>${p.kind} · ${fmtQAR(p.price)} · rent ${fmtQAR(p.rent)}/day${S.home === p.id ? ' · 🏠 home' : ''}</small></div><button class="btn" data-wp="${p.x},${p.z}">Locate</button></div>`; }).join('') + '<p class="sub">Buy properties at the front door (E) or at Doha Homes Realty. Owned properties earn daily rent unless you live there.</p>';
+        return G.homes.page();
       }
       case 'business': {
         const biz = W.pois.filter(p => p.business);
@@ -349,6 +349,7 @@ export class UI {
     const gq = m.querySelector('[data-gfx]'); if (gq) gq.onchange = () => { S.settings.quality = gq.value; S.settings.gfxUser = true; G.applyQuality(true); this.openPhone('settings'); };
     const ws = m.querySelector('[data-weather]'); if (ws) ws.onchange = () => G.sky.setWeather(ws.value);
     const sk = m.querySelector('[data-skip]'); if (sk) sk.onchange = () => { const v = sk.value; let add = 0; const t = S.time % 1440; if (v === 'sunset') add = (17 * 60 - t + 1440) % 1440; else if (v === 'night') add = (20 * 60 - t + 1440) % 1440; else if (v === 'morning') add = (7 * 60 - t + 1440) % 1440; else add = +v; S.time += add; this.toast('⏩ Time skipped to ' + fmtTime(S.time)); };
+    if (this.tab === 'properties') G.homes.bind(m);
     const sb = m.querySelector('[data-studio]'); if (sb) sb.onclick = () => openStudio(G);
   }
 
@@ -377,6 +378,7 @@ export class UI {
     m.querySelectorAll('[data-wear]').forEach(b => b.onclick = () => { const o = OUTFITS.find(q => q.id === b.dataset.wear); this.wear(o); refresh(); });
     m.querySelectorAll('[data-buyo]').forEach(b => b.onclick = async () => { const o = OUTFITS.find(q => q.id === b.dataset.buyo); const r = await G.eco.buy('outfit', o.id); if (r.ok) { if (!S.wardrobe.includes(o.id)) S.wardrobe.push(o.id); this.wear(o); refresh(); } });
   }
+  openWardrobe() { openStudio(this.G, { tab: 'clothes' }); }
   wear(o) {
     const L = this.G.state.look;
     if (o.set.outfit === 'thobe' && L.outfit !== 'thobe') { L.head = 'ghutra'; L.female = false; L.beard = true; }

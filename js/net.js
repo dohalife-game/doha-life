@@ -8,7 +8,7 @@ import { newest } from './offline.js';
 
 const TOKEN_KEY = 'dohalife_token';
 const NAME_KEY = 'dohalife_name';
-const PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture', 'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions'];
+const PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture', 'homes', 'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions'];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _seat = new THREE.Vector3();
 
@@ -25,7 +25,7 @@ function nameTag(name, friend) {
   return s;
 }
 
-const POSES = new Set(['drive', 'ride', 'sit', 'takbir', 'qiyam', 'ruku', 'itidal', 'sujud', 'julus', 'salamR', 'salamL', 'down', 'wave', 'help', 'talk', 'carry', 'door']);
+const POSES = new Set(['drive', 'ride', 'sit', 'takbir', 'qiyam', 'ruku', 'itidal', 'sujud', 'julus', 'salamR', 'salamL', 'down', 'wave', 'help', 'talk', 'carry', 'door', 'cross']);
 
 class Remote {
   constructor(net, info) {
@@ -68,7 +68,7 @@ class Remote {
   update(dt, rt) {
     this.lag = (this.lag || 0) + clamp((this.step || 0.1) * 1.1 - 0.11 - (this.lag || 0), -0.5 * dt, 0.5 * dt); // show distant players a little later so they move smoothly
     const G = this.G, s = this.sample(rt - this.lag); if (!s) return;
-    const myInside = G.mode === 'inside' ? G.interiors.poi?.id : null;
+    const myInside = G.interiors.key();
     const visible = (s.inside || null) === (myInside || null);
     this.inside = s.inside; this.anim = s.anim; this.speed = s.sp; this.ride = s.ride;
     // vehicle
@@ -224,12 +224,12 @@ export class Net {
         break;
       case 'r': {
         const cb = this.pending.get(m.rid); this.pending.delete(m.rid); this.inflight = Math.max(0, this.inflight - 1);
-        if (m.p) this.snap = m.p;
+        if (m.p) this.snap = { ...this.snap, ...m.p }; // big parts are only sent when they changed
         if (this.inflight === 0 && this.snap) { this.applySnap(this.snap); this.snap = null; }
         if (cb) cb(m);
         break;
       }
-      case 'p': if (this.inflight === 0) this.applySnap(m.p); else this.snap = m.p; break;
+      case 'p': if (this.inflight === 0) { this.applySnap(m.p); if (m.p.homes) G.homes.sync(); } else this.snap = { ...this.snap, ...m.p }; break;
       case 'room': {
         this.clearPlayers();
         this.room = { code: m.code, name: m.name, priv: m.priv, owner: m.owner };
@@ -266,6 +266,7 @@ export class Net {
   onEvent(m) {
     const G = this.G, r = this.players.get(m.from);
     switch (m.kind) {
+      case 'home': case 'knock': case 'homeOpen': case 'homeNo': case 'homeInvite': case 'homeBye': G.homes.onEvent(m); break;
       case 'gift': G.ui.toast(`🎁 ${m.name} gave you ${fmtQAR(m.amt)}. Say JazakAllahu khayran!`, 5); G.ui.moneyPop(m.amt); G.audio.cash(); break;
       case 'greet': if (r) G.ui.bubble(r, 'As-salamu alaykum!', 3); G.ui.toast(`👋 ${m.name} greets you: "As-salamu alaykum!" — press E near them to reply.`, 4); break;
       case 'help': G.ui.toast(`🤝 ${m.name} ${m.what === 'water' ? 'gave you water' : m.what === 'up' ? 'helped you up' : m.what === 'repair' ? 'fixed your car' : 'helped you'}. Alhamdulillah!`, 5);
@@ -292,7 +293,7 @@ export class Net {
   }
   nearby(r, opts = {}) {
     const G = this.G, P = G.player, me = P.vehicle ? P.vehicle.pos : P.pos;
-    const myInside = G.mode === 'inside' ? G.interiors.poi?.id : null;
+    const myInside = G.interiors.key();
     const out = [];
     for (const p of this.players.values()) {
       if (!p.buf.length) continue;
@@ -309,7 +310,7 @@ export class Net {
     const v = P.vehicle && P.state === 'drive' ? P.vehicle : null;
     const msg = { t: 's', p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], y: +P.yaw.toFixed(3), a: P.state === 'foot' ? (P.lastAnim?.mode || 'move') : P.state === 'drive' ? (v && v.type === 'moto' ? 'ride' : 'drive') : (P.lastAnim?.mode || P.busyMode || 'move'), sp: +(P.speedH || 0).toFixed(2),
       v: v ? [v.model.id, v.color, +v.pos.x.toFixed(2), +v.pos.y.toFixed(2), +v.pos.z.toFixed(2), +v.heading.toFixed(3), +v.speed.toFixed(2), +v.steer.toFixed(3), [v.opt.rim || '', v.opt.rimCol || '', v.opt.tint || '', v.opt.cabin || '', v.opt.plate || ''].join('|'), (v.braking ? 1 : 0) + (v.signal === 1 ? 2 : v.signal === -1 ? 4 : 0) + (v.hazard ? 8 : 0)] : 0,
-      i: G.mode === 'inside' ? G.interiors.poi?.id : null, rd: P.state === 'ride' ? P.rideId : 0 };
+      i: G.interiors.key(), rd: P.state === 'ride' ? P.rideId : 0 };
     if (P.state === 'ride') msg.a = 'drive';
     this.send(msg);
     void force;

@@ -226,3 +226,32 @@ export const stadiumSkin = () => cached('stadium', () => {
   }
   const t = toTex(c); return t;
 });
+
+// ---- finishes inside homes (neutral colours, tinted by the material) ----
+// wide planks with staggered joints; covers 2 x 2 m
+export const planks = () => cached('planks', () => {
+  const c = canvas(1024, 1024), x = c.getContext('2d'), r = mulberry32(41), n = 12, h = 1024 / n;
+  for (let i = 0; i < n; i++) {
+    let o = -r() * 700; while (o < 1024) {
+      const w = 520 + r() * 260, l = 178 + r() * 46; x.fillStyle = `rgb(${l},${l * 0.985},${l * 0.96})`; x.fillRect(o, i * h, w, h); x.save(); x.beginPath(); x.rect(o, i * h, w, h); x.clip();
+      for (let k = 0; k < 26; k++) { const y = i * h + r() * h, a = r() * 5, p = 0.004 + r() * 0.008; x.strokeStyle = `rgba(${k % 3 ? 70 : 235},${k % 3 ? 55 : 225},${k % 3 ? 40 : 210},${0.05 + r() * 0.1})`; x.lineWidth = 0.6 + r() * 1.8; x.beginPath(); for (let u = 0; u <= w; u += 26) x.lineTo(o + u, y + Math.sin(u * p + a) * (2 + a)); x.stroke(); }
+      if (r() < 0.35) { const u = o + r() * w, v = i * h + h * (0.25 + r() * 0.5); for (let k = 6; k > 0; k--) { x.strokeStyle = 'rgba(70,50,35,.14)'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(u, v, k * 5, k * 2.2, 0, 0, 7); x.stroke(); } }
+      x.restore(); x.fillStyle = 'rgba(30,20,12,.55)'; x.fillRect(o + w - 1.5, i * h, 2, h); o += w;
+    }
+    x.fillStyle = 'rgba(30,20,12,.5)'; x.fillRect(0, i * h, 1024, 2);
+  }
+  pixNoise(x, 1024, 1024, 10, r); return toTex(c);
+});
+// polished stone slabs with veins; covers 2 x 2 m (four slabs)
+export const slabs = () => cached('slabs', () => {
+  const c = canvas(1024, 1024), x = c.getContext('2d'), r = mulberry32(57); x.fillStyle = '#e9e7e3'; x.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 4; i++) { const ox = (i % 2) * 512, oy = (i >> 1) * 512; x.save(); x.beginPath(); x.rect(ox, oy, 512, 512); x.clip(); x.fillStyle = `rgba(${200 + r() * 40},${200 + r() * 36},${196 + r() * 34},.5)`; x.fillRect(ox, oy, 512, 512);
+    for (let k = 0; k < 46; k++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${k % 2 ? 255 : 188},${k % 2 ? 255 : 188},${k % 2 ? 255 : 192},.16)`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.translate(ox + r() * 512, oy + r() * 512); x.scale(50 + r() * 110, 40 + r() * 80); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }
+    for (let k = 0; k < 9; k++) { let u = ox + r() * 512, v = oy - 20, a = 0.7 + r() * 0.9; x.strokeStyle = `rgba(120,118,122,${0.1 + r() * 0.2})`; x.lineWidth = 0.7 + r() * 2; x.beginPath(); x.moveTo(u, v); for (let s = 0; s < 40; s++) { a += (r() - 0.5) * 0.5; u += Math.cos(a) * 18; v += Math.abs(Math.sin(a)) * 18 + 2; x.lineTo(u, v); } x.stroke(); }
+    x.restore(); }
+  x.fillStyle = 'rgba(120,116,110,.5)'; for (const k of [0, 512]) { x.fillRect(k, 0, 2, 1024); x.fillRect(0, k, 1024, 2); } pixNoise(x, 1024, 1024, 6, r); return toTex(c);
+});
+// painted plaster: almost even, only a fine grain
+export const plaster = () => cached('plaster', () => { const c = canvas(512, 512), x = c.getContext('2d'), r = mulberry32(63); x.fillStyle = '#f4f4f3'; x.fillRect(0, 0, 512, 512); blotches(x, 512, 512, 60, r, ['rgba(255,255,255,.06)', 'rgba(205,205,205,.05)'], 30, 90); pixNoise(x, 512, 512, 11, r); return toTex(c); });
+// looped carpet
+export const pile = () => cached('pile', () => { const c = canvas(512, 512), x = c.getContext('2d'), r = mulberry32(71); x.fillStyle = '#dcdcdc'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 64; i++) for (let j = 0; j < 64; j++) { const l = 190 + r() * 60; x.fillStyle = `rgb(${l},${l},${l})`; x.beginPath(); x.ellipse(i * 8 + 4 + (j % 2) * 4, j * 8 + 4, 4.4, 3.2, r(), 0, 7); x.fill(); } return toTex(c); });

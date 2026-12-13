@@ -26,6 +26,7 @@ import { Deeds } from './deeds.js';
 import { Missions } from './missions.js';
 import { Prayer } from './prayer.js';
 import { Interiors } from './interiors.js';
+import { Homes } from './homes.js';
 import { UI } from './ui.js';
 import { Interact } from './interact.js';
 import { Audio } from './audio.js';
@@ -68,14 +69,13 @@ async function boot() {
   G.sky = new SkySystem(G);
   G.world = new World(G);
   scene.add(G.world.group);
-  try { await G.world.build(setLoad); } catch (e) { console.error(e); $('loading').onclick = () => location.reload(); throw Object.assign(new Error('The city could not be loaded. Connect to the internet, then tap here to try again.'), { plain: true }); }
-  G.catalog = await (await fetch('data/catalog.json')).json();
+  try { [G.catalog, G.life] = await Promise.all(['catalog', 'life'].map(n => fetch(`data/${n}.json`).then(r => r.json()))); await G.world.build(setLoad); } catch (e) { console.error(e); $('loading').onclick = () => location.reload(); throw Object.assign(new Error('The city could not be loaded. Connect to the internet, then tap here to try again.'), { plain: true }); }
   applyCatalog();
   G.vehicles = new VehicleManager(G);
   G.cam = new CameraRig(G);
   G.eco = new Economy(G);
   G.prayer = new Prayer(G);
-  G.interiors = new Interiors(G);
+  G.interiors = new Interiors(G); G.homes = new Homes(G);
   G.traffic = new Traffic(G);
   G.npcs = new NPCManager(G);
   G.deeds = new Deeds(G); G.deeds.buildLitter();
@@ -101,10 +101,10 @@ function homePos(S) {
   if (S.mapv === 2 && S.pos && G.world.isLand(S.pos.x, S.pos.z)) return; const W = G.world, s = W.at('spawn'), p = W.freeSpot(s.x, s.z), r = W.lanePoint(p.x, p.z); S.mapv = 2; S.hidden = S.hidden || []; S.pos = { x: p.x, z: p.z, yaw: Math.PI }; S.carPos = r ? { x: r.x, z: r.z, h: r.h } : { x: p.x + 5, z: p.z, h: 0 };
 }
 // go somewhere far away: fade, stream the streets in, then appear on the pavement
-G.travel = (x, z, text = '🚕 You have arrived. Shukran!') => {
+G.travel = (x, z, text = '🚕 You have arrived. Shukran!') => new Promise(done => {
   const f = $('fader'); f.style.opacity = 1; G.fading = true; G.input.enabled = false;
-  setTimeout(async () => { const W = G.world; G.focus.set(x, 0, z); G.loadingArea = true; try { await W.prepare(x, z, 1); } finally { G.loadingArea = false; } const s = G.deeds.sidewalkSpot({ x, z }, 0, 14) || W.freeSpot(x, z), t = { x: s.x, z: s.z }; W.col.resolve(t, 0.5, 0.1, 1.8); G.traffic.clear(); G.player.teleport(t.x, W.heightAt(t.x, t.z), t.z, s.nx !== undefined ? Math.atan2(-s.nx, -s.nz) : 0); f.style.opacity = 0; G.fading = false; G.input.enabled = true; if (text) G.ui.toast(text, 4); }, 380);
-};
+  setTimeout(async () => { const W = G.world; G.focus.set(x, 0, z); G.loadingArea = true; try { await W.prepare(x, z, 1); } finally { G.loadingArea = false; } const s = G.deeds.sidewalkSpot({ x, z }, 0, 14) || W.freeSpot(x, z), t = { x: s.x, z: s.z }; W.col.resolve(t, 0.5, 0.1, 1.8); G.traffic.clear(); G.player.teleport(t.x, W.heightAt(t.x, t.z), t.z, s.nx !== undefined ? Math.atan2(-s.nx, -s.nz) : 0); f.style.opacity = 0; G.fading = false; G.input.enabled = true; if (text) G.ui.toast(text, 4); done(); }, 380);
+});
 
 // businesses for sale come from the shared price list, so the game and the server always agree
 function applyCatalog() {
@@ -253,7 +253,7 @@ G.callCar = (id, free = false) => {
 
 let photo = false;
 function globalKeys() {
-  const inp = G.input, ui = G.ui;
+  const inp = G.input, ui = G.ui; if (G.homes.keys()) return;
   if (inp.pressed('Escape')) {
     if (photo) { photo = false; document.body.classList.remove('photo'); }
     else if (ui.modalOpen) ui.closeAll(); else ui.openPhone('status');
@@ -309,7 +309,7 @@ function loop() {
     G.net.update(dt);
     (G.blobs ||= new Blobs(G)).update();
     G.prayer.update();
-    G.interact.update(dt);
+    G.interact.update(dt); G.homes.update(dt);
     G.world.update(dt, G.env);
     G.cam.update(dt);
     G.audio.update(dt);

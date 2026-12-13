@@ -211,7 +211,7 @@ export class Player {
     if (this.grounded && this.speedH > 0.5 && Math.floor(ph) !== Math.floor(this.lastStepPhase)) G.audio.step(this.speedH / 5);
     this.lastStepPhase = ph;
     // interactions
-    if (!modal && inp.pressed('KeyF')) { this.tryEnter(); }
+    if (!modal && inp.pressed('KeyF') && G.mode !== 'inside') { this.tryEnter(); }
     const turn = 0;
     return { speed: this.speedH, mode: 'move', air: !this.grounded, accel: 0, turn };
   }

@@ -11,7 +11,7 @@ import { SKIN } from './character.js';
 const std = o => new THREE.MeshStandardMaterial(o);
 function rep(tex, s) { const t = tex.clone(); t.repeat.set(s, s); t.needsUpdate = true; return t; }
 
-const SIZES = { grocery: [16, 12, 4], petrol: [12, 10, 3.6], cafe: [14, 11, 4], restaurant: [20, 15, 4.5], bank: [18, 14, 4.5], clothing: [18, 14, 4.5], jobs: [18, 14, 4.2], realty: [16, 12, 4.2], charity: [18, 14, 4.2], hotel: [26, 20, 7], office: [20, 16, 4], mall: [44, 32, 9], dealer: [36, 24, 8], hospital: [22, 16, 4.5], mosque: [28, 24, 8.5], property: [22, 16, 4.2], trader: [14, 11, 4] };
+const SIZES = { grocery: [16, 12, 4], petrol: [12, 10, 3.6], cafe: [14, 11, 4], restaurant: [20, 15, 4.5], bank: [18, 14, 4.5], clothing: [18, 14, 4.5], jobs: [18, 14, 4.2], realty: [16, 12, 4.2], charity: [18, 14, 4.2], hotel: [26, 20, 7], office: [20, 16, 4], mall: [44, 32, 9], dealer: [36, 24, 8], hospital: [22, 16, 4.5], mosque: [28, 24, 8.5], property: [12, 10, 3], trader: [14, 11, 4] };
 
 export class Interiors {
   constructor(G) {
@@ -30,20 +30,21 @@ export class Interiors {
   }
   floorAt() { return 0; }
 
-  canEnter(poi) {
-    const S = this.G.state;
-    if (poi.type === 'property' && !S.properties.includes(poi.id)) return false;
-    return !!SIZES[poi.type];
+  canEnter(poi) { return !!SIZES[poi.type]; }
+  // the place other players share: in a home it also names the owner, so two owners of one address never meet inside
+  key() {
+    const p = this.poi; if (!p || this.G.mode !== 'inside') return null; if (p.type !== 'property') return p.id;
+    const g = this.G.homes.guest, me = this.G.net?.me; return g ? `${p.id}#${g.owner}` : me && this.G.state.properties.includes(p.id) ? `${p.id}#${me.id}` : p.id;
   }
 
-  enter(poi) {
+  enter(poi, guest) { // guest: whose home it is, when you visit another player
     const G = this.G, P = G.player;
     if (!this.canEnter(poi)) return false;
     G.ui.fade(() => {
       this.outside = { x: poi.x + Math.sin(poi.rot) * 1.5, z: poi.z + Math.cos(poi.rot) * 1.5, yaw: poi.rot };
-      this.poi = poi; this.build(poi);
+      const home = poi.type === 'property'; G.homes.guest = home && guest || null; this.poi = poi; this.spots = []; this.col.clear(); if (home) G.homes.build(this, poi); else this.build(poi);
       G.mode = 'inside'; G.world.group.visible = false; G.vehicles.group.visible = false; G.deeds.group.visible = false;
-      const [w, d] = SIZES[poi.type];
+      const [w, d] = home ? G.homes.size(poi) : SIZES[poi.type]; void w;
       P.teleport(0, 0, d / 2 - 1.6, Math.PI); P.state = 'foot';
       G.cam.yaw = Math.PI; G.cam.pitch = 0.12;
       G.missions.onEvent('enter:' + poi.type);
@@ -55,6 +56,7 @@ export class Interiors {
   exit() {
     const G = this.G, P = G.player;
     G.ui.fade(() => {
+      if (!this.poi) return; G.homes.leave(); if (P.state === 'sit') P.state = 'foot';
       if (this.group) { G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); }
       this.group = null; this.spots = []; this.col.clear();
       G.mode = 'outside'; G.world.group.visible = true; G.vehicles.group.visible = true; G.deeds.group.visible = true;
@@ -72,7 +74,7 @@ export class Interiors {
     const A = key => { if (!bins.has(key)) bins.set(key, new GeoAccum()); return bins.get(key); };
     const rng = mulberry32(poi.x * 7 + poi.z * 3 | 0);
     // floor / walls / ceiling
-    const floorMat = type === 'mosque' ? 'carpet' : ['hotel', 'mall', 'bank', 'dealer', 'realty'].includes(type) ? 'marble' : ['restaurant', 'cafe', 'property', 'office', 'trader'].includes(type) ? 'wood' : 'tile';
+    const floorMat = type === 'mosque' ? 'carpet' : ['hotel', 'mall', 'bank', 'dealer', 'realty'].includes(type) ? 'marble' : ['restaurant', 'cafe', 'office', 'trader'].includes(type) ? 'wood' : 'tile';
     A(floorMat).flat(-w / 2, -d / 2, w / 2, d / 2, 0, 1);
     const wallH = h;
     const W = A('plaster');
@@ -172,7 +174,7 @@ export class Interiors {
         plant(w / 2 - 1, d / 2 - 2); plant(-w / 2 + 1, d / 2 - 2);
         majlis(w / 2 - 0.6, -2, w / 2 - 0.6, 4);
         const label = { jobs: 'Talk to a career advisor', office: 'Work a shift', realty: 'Browse properties for sale', charity: 'Donate or volunteer', hospital: 'See a doctor' }[type];
-        const act = { jobs: () => this.jobsMenu(), office: () => this.workShift(poi, 2, 320, 'Office shift'), realty: () => this.realtyMenu(), charity: () => this.charityMenu(), hospital: () => this.hospitalMenu() }[type];
+        const act = { jobs: () => this.jobsMenu(), office: () => this.workShift(poi, 2, 320, 'Office shift'), realty: () => this.G.homes.realty(), charity: () => this.charityMenu(), hospital: () => this.hospitalMenu() }[type];
         this.spot(-w / 2 + 9, -d / 2 + 5, 3.2, label, act);
         break;
       }
@@ -226,22 +228,6 @@ export class Interiors {
         this.spot(w / 2 - 2.2, d / 2 - 3, 1.8, 'Donate to the mosque', () => this.mosqueDonate(poi));
         this.spot(-w / 2 + 1.8, 0, 2, 'Read Qur\'an', () => this.readQuran());
         this.spot(-w / 2 + 3, d / 2 - 3, 2, 'Help clean the mosque', () => this.cleanMosque(poi));
-        break;
-      }
-      case 'property': {
-        majlis(-w / 2 + 0.6, -d / 2 + 1, -w / 2 + 0.6, d / 2 - 4); majlis(-w / 2 + 1, -d / 2 + 0.6, 4, -d / 2 + 0.6);
-        A('red').flat(-w / 2 + 1.5, -d / 2 + 1.5, 3, d / 2 - 5, 0.01);
-        A('wood').box(-3, 0.35, -2, 2.2, 0.08, 1.2); this.col.box(-4.1, -2.6, -1.9, -1.4, 0.5);
-        A('dark').box(-w / 2 + 0.15, 1.6, 5, 0.1, 1.1, 2); A('screen').box(-w / 2 + 0.22, 1.6, 5, 0.02, 1.0, 1.9);
-        A('wood').box(w / 2 - 3, 0.3, -d / 2 + 2.5, 2.2, 0.6, 2.6); A('white').box(w / 2 - 3, 0.65, -d / 2 + 2.5, 2.1, 0.15, 2.5); A('cushion2').box(w / 2 - 3, 0.75, -d / 2 + 1.5, 1.8, 0.15, 0.5);
-        this.col.box(w / 2 - 4.1, -d / 2 + 1.2, w / 2 - 1.9, -d / 2 + 3.8, 0.8);
-        counter(w / 2 - 1, 3, 5, Math.PI / 2); A('metal').box(w / 2 - 0.6, 1.0, 6.4, 0.9, 2.0, 0.8);
-        table(3, 4, 0.8, 6); plant(w / 2 - 1, d / 2 - 1.5); plant(-w / 2 + 1, d / 2 - 1.5);
-        const furn = (S.furniture[poi.id] || {});
-        if (furn.chandelier) { A('gold').place(new THREE.SphereGeometry(0.8, 14, 10), 0, h - 1.2, 0); A('light').place(new THREE.SphereGeometry(0.6, 10, 8), 0, h - 1.4, 0); }
-        if (furn.art) A('pattern').box(0, 2.0, -d / 2 + 0.06, 3, 1.6, 0.05);
-        this.spot(w / 2 - 3, -d / 2 + 4.2, 2.2, 'Sleep & save', () => this.sleep(true));
-        this.spot(-2, 0, 2.5, 'Home options', () => this.homeMenu(poi));
         break;
       }
     }
@@ -298,20 +284,12 @@ export class Interiors {
     G.ui.fade(() => { if (!G.net?.online) G.state.time += hours * 60; G.eco.earn(pay, label, false, 'shift'); G.quests?.emit('shift'); G.state.stamina = Math.max(10, G.state.stamina - 30); G.ui.toast(`⏱ You worked ${hours} hours. Earned ${fmtQAR(pay)}.`); }, 1.2);
     void poi;
   }
-  realtyMenu() {
-    const G = this.G, S = G.state;
-    const props = G.world.properties;
-    G.ui.menu({ title: '🏠 Doha Homes Realty', subtitle: 'Buy a home to live in, or invest and earn daily rent. Prices in QAR.', items: props.map(p => {
-      const owned = S.properties.includes(p.id);
-      return { label: `${owned ? '✅ ' : ''}${p.name}${p.kind === 'villa' ? ' (villa)' : ''}`, sub: owned ? `Owned · rent ${fmtQAR(p.rent)}/day when not your home` : `${fmtQAR(p.price)} · rent ${fmtQAR(p.rent)}/day`, action: () => { if (owned) { G.ui.setWaypoint(p.x, p.z); G.ui.toast('Waypoint set to your property.'); } else this.buyProperty(p); } };
-    }) });
-  }
   buyProperty(p) {
     const G = this.G;
     G.ui.confirm(`Buy ${p.name} for ${fmtQAR(p.price)}?`, 'Payment is taken from your cash, then your bank account.', async () => {
       G.ui.closeAll();
       const r = await G.eco.buy('property', p.id);
-      if (r.ok) { G.ui.missionBanner('🏠 ' + p.name, 'Mabrouk! The property is yours.', true); G.audio.success(); G.eco.save(true); }
+      if (r.ok) { G.ui.missionBanner('🏠 ' + p.name, 'Mabrouk! The property is yours. Use the control panel by the door to decorate it.', true); G.audio.success(); G.eco.save(true); if (this.poi === p) G.homes.redo(); }
     });
   }
   dealerMenu() {
@@ -439,16 +417,5 @@ export class Interiors {
     const near = G.net.nearby(25);
     if (!near.length) { G.ui.toast('No other player is nearby. Ask a friend to come to your business first.'); return; }
     G.ui.menu({ title: '🤝 Invite a partner', subtitle: 'Choose a player near you.', items: near.map(p => ({ label: p.name, action: async () => { G.ui.closeAll(); const r = await G.net.act('bizinvite', { to: p.id, biz: poi.id }); G.ui.toast(r.ok ? `📨 Partnership offer sent to ${p.name}.` : '⚠ ' + r.err); } })) });
-  }
-  homeMenu(poi) {
-    const G = this.G, S = G.state;
-    const furn = S.furniture[poi.id] || {};
-    const buyF = item => async () => { G.ui.closeAll(); const r = await G.eco.buy('furniture', item, { prop: poi.id }); if (r.ok) this.exit(); };
-    G.ui.menu({ title: '🏠 ' + poi.name, items: [
-      { label: S.home === poi.id ? '✅ This is your home (spawn point)' : 'Set as my home', action: () => { S.home = poi.id; G.ui.toast('🏠 Home set.'); G.ui.closeAll(); } },
-      { label: furn.chandelier ? '✅ Crystal chandelier' : 'Buy a crystal chandelier', sub: furn.chandelier ? '' : fmtQAR(4500), disabled: !!furn.chandelier, action: buyF('chandelier') },
-      { label: furn.art ? '✅ Islamic geometric art panel' : 'Buy Islamic geometric art panel', sub: furn.art ? '' : fmtQAR(1800), disabled: !!furn.art, action: buyF('art') },
-      { label: 'Host a majlis for neighbours', sub: `${fmtQAR(300)} · +30 Hasanat (once a day)`, action: () => { if (S.majlisDay === S.day) { G.ui.toast('You already hosted guests today.'); return; } if (G.eco.donate(300, 'Hosting majlis', 30, 'Hosted neighbours with generosity', 'neighbours')) S.majlisDay = S.day; } },
-    ] });
   }
 }

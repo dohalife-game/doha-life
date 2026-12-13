@@ -23,6 +23,7 @@ import asyncio, base64, gzip, hashlib, hmac, html, json, math, os, random, re, s
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from cloud import Cloud, CloudError, SqlError, SCHEMA
+import life
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get('DATA_DIR', ROOT / 'server_data'))
@@ -47,6 +48,9 @@ for row in CAT['pois']:
     pid, typ, name, x, z = row[:5]
     extra = row[5] if len(row) > 5 else {}
     POIS[pid] = dict(id=pid, type=typ, name=name, x=x, z=z, **extra)
+for q in CAT.get('more', []):  # homes, shops and fuel stations added later (tools/more_places.py)
+    POIS[q['id']] = dict(q)
+life.setup(globals())
 LANDMARKS = {r[0]: dict(id=r[0], name=r[1], x=r[2], z=r[3]) for r in CAT['landmarks']}
 HIDDEN = [dict(name=r[0], x=r[1], z=r[2]) for r in CAT['hidden']]
 CARS, CAR_TYPES, OUTFITS, FURN, GOODS, BIZ = CAT['cars'], CAT['carTypes'], CAT['outfits'], CAT['furniture'], CAT['goods'], CAT['business']
@@ -68,7 +72,8 @@ DEED = {  # category: (max points per event, max events per hour)
 SPEND_DEED_CATS = {'charity', 'mosque', 'fairness', 'neighbours', 'feeding', 'kindness'}
 QUIET_DEEDS = {'greeting', 'cleaning', 'prayer', 'quran', 'mission'}  # not counted for "10 good deeds"
 PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture',
-             'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions']
+             'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes']
+LAZY = {'homes'}  # bigger parts the browser never changes by itself: only sent when they changed
 SOFT = {'look', 'presets', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
         'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
 
@@ -76,7 +81,7 @@ def new_state():
     return {
         'money': 5000, 'bank': 0, 'hasanat': 0,
         'vehicles': [{'id': 'car1', 'model': 'oryx_sedra', 'color': '#f4f4f2', 'damage': 0}], 'activeCar': 'car1',
-        'properties': [], 'businesses': [], 'bizData': {}, 'wardrobe': ['thobe:#f7f7f2', 'head:ghutra'], 'furniture': {},
+        'properties': [], 'businesses': [], 'bizData': {}, 'wardrobe': ['thobe:#f7f7f2', 'head:ghutra'], 'furniture': {}, 'homes': {},
         'goods': {}, 'missions': {'done': {}, 'progress': {}}, 'q': {}, 'photos': [], 'hidden': [], 'visited': [],
         'stats': {'earned': 0, 'spent': 0, 'charity': 0, 'distance': 0, 'deliveries': 0, 'fares': 0, 'tradeProfit': 0,
                   'carsBought': 0, 'deedsN': 0, 'tuned': 0, 'mpDone': 0, 'mpHelp': 0},
@@ -535,6 +540,8 @@ class Player:
         self.ride_req = {}
         self.helped = {}
         self.seen, self.seen_room = {}, None
+        self.place, self.sent = None, {}  # place: the building, for homes with the owner (poi7#12)
+        self.grants, self.invites, self.knocks, self.rang = {}, {}, {}, {}
 
     def eff(self):
         if self.inside and self.inside in POIS:
@@ -546,7 +553,15 @@ class Player:
         return {'id': self.uid, 'name': self.name, 'look': self.st.get('look') or {}}
 
     def snap(self):
-        out = {k: self.st.get(k) for k in PROTECTED}
+        out = {}
+        for k in PROTECTED:
+            v = self.st.get(k)
+            if k in LAZY:
+                h = hash(json.dumps(v))
+                if self.sent.get(k) == h:
+                    continue
+                self.sent[k] = h
+            out[k] = v
         out['partners'] = partners_of(self.uid)
         return out
 
@@ -624,7 +639,7 @@ def req_progress(p, req):
         elif k == 'mpDone': have = st['stats'].get('mpDone', 0)
         elif k == 'mpHelp': have = st['stats'].get('mpHelp', 0)
         elif k == 'visited': have = len(st['visited'])
-        elif k == 'furn': have = max([sum(1 for x in f.values() if x) for f in st['furniture'].values()] or [0])
+        elif k == 'furn': have = max([sum(1 for x in f.values() if x) for f in st['furniture'].values()] + [h.get('n', 0) for h in st['homes'].values()] + [0])
         elif k == 'friends': have = db.one("SELECT COUNT(*) FROM friends WHERE (a=? OR b=?) AND st='ok'", p.uid, p.uid)[0]
         elif k == 'tuned': have = st['stats'].get('tuned', 0)
         elif k == 'photos': have = len(st['photos'])
@@ -861,7 +876,7 @@ def act(p, m):
     elif a == 'daily':
         need(t - T.get('daily', 0) > 1080, 'too early')
         T['daily'] = t
-        rent = sum(POIS[x].get('rent', 0) for x in st['properties'] if x in POIS and x != st.get('home'))
+        rent = sum(life.rent_of(st, x) for x in st['properties'] if x in POIS and x != st.get('home'))
         biz = sum(biz_income(b, st['bizData'].get(b)) for b in st['businesses'] if b in POIS)
         share = 0
         for row in db.q('SELECT biz FROM partners WHERE uid=?', p.uid):
@@ -1025,7 +1040,8 @@ def act(p, m):
         owner.push()
         owner.ws.send({'t': 'ev', 'kind': 'bizJoined', 'name': p.name, 'bizName': POIS[biz]['name']})
     else:
-        raise Fail('unknown action')
+        need(a in life.ACTIONS, 'unknown action')
+        life.ACTIONS[a](p, st, m, out)
 
     p.dirty = True
     return out
@@ -1217,7 +1233,7 @@ async def handle_msg(p, m):
         v = m.get('v')
         p.veh = v if isinstance(v, list) and len(v) <= 10 and len(json.dumps(v)) < 200 else 0
         ins = m.get('i')
-        p.inside = ins if ins in POIS else None
+        p.inside, p.place = life.place(p, ins)
         p.ride = m.get('rd') if isinstance(m.get('rd'), int) else 0
         p.last_s = now()
     elif t == 'act':
@@ -1304,7 +1320,7 @@ def send_every(d):  # js/net.js uses the same distances
 def send_world(r, t, clock):
     """Positions for everyone in a session. Traffic is limited on free hosting, so each browser only gets
     players that changed: nearby ones 10 times a second, distant ones less often."""
-    ents = [(p, json.dumps([p.uid, round(p.x, 2), round(p.y, 2), round(p.z, 2), round(p.yaw, 3), p.anim, round(p.sp, 2), p.veh, p.inside, p.ride],
+    ents = [(p, json.dumps([p.uid, round(p.x, 2), round(p.y, 2), round(p.z, 2), round(p.yaw, 3), p.anim, round(p.sp, 2), p.veh, p.place, p.ride],
                            separators=(',', ':'))) for p in r.players.values()]
     for me in list(r.players.values()):
         if me.seen_room is not r:

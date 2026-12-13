@@ -92,6 +92,31 @@ class Rules(unittest.TestCase):
             for a in ('spend', 'earn', 'penalty', 'deed'): self.no(self.b, a=a, amt=v, pts=v, cat='helping')
             self.no(self.b, a='gift', to=self.a.uid, amt=v)
 
+    def test_homes(self):
+        """Furniture, walls, locks, guests and selling follow the server's rules and prices"""
+        import life
+        a, b = self.a, self.b; do = lambda p, **m: s.act(p, m) or p.ws.out[-1]
+        H = life.H(); pid = 'h1'; poi = s.POIS[pid]
+        self.no(b, a='hbuy', prop=pid, i='sofa3', x=0, z=0, r=0)
+        a.inside = pid; do(a, a='buy', kind='property', id=pid); st = a.st
+        self.assertEqual(st['money'], 2_000_000 - poi['price']); h = life.home_of(st, pid); n = len(h['it'])
+        self.no(a, a='hbuy', prop=pid, i='golden_throne', x=0, z=0, r=0); self.no(a, a='hbuy', prop=pid, i='sofa3', x=float('nan'), z=0, r=0)
+        self.no(a, a='hbuy', prop=pid, i='armchair', x=99, z=1, r=45); m0 = st['money']; do(a, a='hbuy', prop=pid, i='armchair', x=2, z=1, r=45, c='#7a1d2a'); h = st['homes'][pid]
+        self.assertEqual([st['money'], len(h['it']), h['it'][n]], [m0 - H['items']['armchair'][2], n + 1, ['armchair', 2, 1, 45, '#7a1d2a', 0]])
+        self.no(a, a='hmove', prop=pid, k=n, i='sofa3', x=0, z=0, r=0); do(a, a='hmove', prop=pid, k=n, i='armchair', x=1, z=1, r=90); self.assertEqual(h['it'][n][1:4], [1, 1, 90])
+        do(a, a='hsave', prop=pid, slot=0, name='<b>One</b>'); do(a, a='hmove', prop=pid, k=n, i='armchair'); self.assertIsNone(h['it'][n][1]); do(a, a='hload', prop=pid, slot=0); self.assertEqual(h['it'][n][1], 1)
+        m0 = st['money']; do(a, a='hwall', prop=pid, room='all', c=H['walls'][3]); do(a, a='hwall', prop=pid, room=0, c=H['walls'][3]); self.assertEqual(st['money'], m0 - H['paint']); self.no(a, a='hwall', prop=pid, room=0, c='red')
+        m0 = st['money']; do(a, a='hsell', prop=pid, k=n, i='armchair'); self.assertEqual(st['money'], m0 + H['items']['armchair'][2] // 2)
+        # guests: no entry without permission
+        key = '%s#%d' % (pid, a.uid); self.assertEqual(life.place(b, key), (None, None)); self.assertEqual(life.place(a, key), (pid, key)); a.place = key
+        b.x = b.z = 0; self.no(b, a='hring', to=a.uid, prop=pid); b.x, b.z = poi['x'], poi['z']; do(b, a='hring', to=a.uid, prop=pid); self.assertEqual(life.place(b, key), (None, None))
+        do(a, a='hanswer', to=b.uid, ok=1); self.assertEqual(life.place(b, key), (pid, key)); b.place = key
+        self.no(b, a='hbuy', prop=pid, i='sofa3', x=0, z=0, r=0); self.no(a, a='psell', prop=pid); b.place = a.place = None
+        m0 = st['money'] + st['bank']; worth = life.resale(st, pid); do(a, a='psell', prop=pid); self.assertEqual(st['money'] + st['bank'], m0 + worth); self.assertNotIn(pid, st['properties']); self.no(a, a='psell', prop=pid)
+        # buying and selling straight away never makes money
+        for q, x in s.POIS.items():
+            if x['type'] == 'property': self.assertLess(life.resale({'homes': {}, 'furniture': {}}, q), x['price'], q)
+
     def test_progress_survives_restart(self):
         s.act(self.b, {'a': 'spend', 'amt': 100, 'why': 'x'}); s.flush(self.b)
         self.assertEqual(s.load_user(self.b.uid)[2]['money'], 499_900)
