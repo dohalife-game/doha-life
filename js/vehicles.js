@@ -408,9 +408,9 @@ export class VehicleManager {
 
   update(dt) {
     const env = this.G.env;
-    sharedMats.head.emissiveIntensity = 0.2 + env.night * 2.5;
-    sharedMats.tail.emissiveIntensity = 0.3 + env.night * 1.6;
-    sharedMats.brake.emissiveIntensity = 1.8 + env.night * 2; sharedMats.blink.emissiveIntensity = (Math.floor(this.G.clock.total * 2.6) % 2) ? 5 : 0.1; sharedMats.hazard.emissiveIntensity = (Math.floor(this.G.clock.total * 2) % 2) ? 3 : 0;
+    const dk = env.dark ?? env.night; sharedMats.head.emissiveIntensity = 0.2 + dk * 2.5;
+    sharedMats.tail.emissiveIntensity = 0.3 + dk * 1.6;
+    sharedMats.brake.emissiveIntensity = 1.8 + dk * 2; sharedMats.blink.emissiveIntensity = (Math.floor(this.G.clock.total * 2.6) % 2) ? 5 : 0.1; sharedMats.hazard.emissiveIntensity = (Math.floor(this.G.clock.total * 2) % 2) ? 3 : 0;
     this._t = (this._t || 0) + dt;
     if (this._t > 1) { this._t = 0; this.manageParked(); }
     // vehicle-vehicle collisions (simple circles)

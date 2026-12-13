@@ -7,6 +7,7 @@ import { Vehicle, CATALOG, PAINTS, catalog, RIMS, RIMCOL, CABIN } from './vehicl
 import { FOOD, GOODS, OUTFITS } from './economy.js';
 import { fmtQAR, mulberry32 } from './util.js';
 import { SKIN } from './character.js';
+import { decorate } from './decor.js';
 
 const std = o => new THREE.MeshStandardMaterial(o);
 function rep(tex, s) { const t = tex.clone(); t.repeat.set(s, s); t.needsUpdate = true; return t; }
@@ -234,6 +235,7 @@ export class Interiors {
     }
     // business management spot
     if (poi.business) { this.spot(-w / 2 + 2, d / 2 - 2, 1.8, S.businesses.includes(poi.id) ? 'Manage your business' : (G.net?.partners || []).some(x => x.biz === poi.id) ? 'Partner business' : `Business for sale (${fmtQAR(poi.business.price)})`, () => this.businessMenu(poi)); G.shops.furnish(this, poi, w, d, h, A, plant); }
+    try { decorate(this, poi, w, d, h, A); } catch (e) { console.error(e); } // wall panels, windows, pictures and what each place has
     // build meshes
     for (const [key, acc] of bins) {
       const mat = key.startsWith('prod') ? this.prod[+key.slice(4)] : M[key];

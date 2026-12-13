@@ -7,7 +7,7 @@ import { clamp, fbm, lerp, mapFetch, mulberry32, nextFrame, smoothstep } from '.
 import { BASE, WORLD } from './config.js';
 import { TileProps } from './props.js';
 import { buildLandmarks } from './landmarks.js';
-import { facadeMat, groundMat, wallMat } from './citymat.js';
+import { cityU, facadeMat, groundMat, wallMat } from './citymat.js';
 import { facade, setFacadeScale } from './facades.js';
 import { dressStreet, medianGap, roadSign, yard, apron, groundShade } from './streets.js';
 
@@ -309,7 +309,7 @@ export class World {
   buildWater() {
     const tex = T.waterNormals().clone(); tex.repeat.set(1 / 26, 1 / 26); tex.needsUpdate = true; this.waterTex = [tex];
     this.waterMat = new THREE.MeshPhysicalMaterial({ color: 0x17616f, roughness: 0.09, metalness: 0.05, normalMap: tex, normalScale: new THREE.Vector2(0.42, 0.42), envMapIntensity: 1.25, clearcoat: 0.6, clearcoatRoughness: 0.08, polygonOffset: true, polygonOffsetFactor: 9, polygonOffsetUnits: 180 });
-    this.waterMat.onBeforeCompile = s => { s.uniforms.uT = this.uT = { value: 0 }; s.fragmentShader = 'uniform float uT;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 wn2 = texture2D(normalMap, vNormalMapUv * 0.37 + vec2(-uT * 0.011, uT * 0.008)).xyz * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(wn2.x, 0.0, wn2.y, 0.0)).xyz * 0.22);'); };
+    this.waterMat.onBeforeCompile = s => { s.uniforms.uT = this.uT = { value: 0 }; s.uniforms.uMirror = cityU.uMirror; s.fragmentShader = 'uniform float uT, uMirror;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = 1.0 - uMirror * 0.82;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 wn2 = texture2D(normalMap, vNormalMapUv * 0.37 + vec2(-uT * 0.011, uT * 0.008)).xyz * 2.0 - 1.0; normal = normalize(normal + (viewMatrix * vec4(wn2.x, 0.0, wn2.y, 0.0)).xyz * 0.22);'); };
     const S = 60000, g = new THREE.PlaneGeometry(S, S).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) * S, u.getY(k) * S); const m = new THREE.Mesh(g, this.waterMat); m.position.y = -1.15; m.receiveShadow = true; this.water = m; this.group.add(m);
   }
   addPOI(p) { this.pois.push(p); return p; }

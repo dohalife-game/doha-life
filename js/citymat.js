@@ -19,9 +19,9 @@ export function cityNoise() {
   });
   noiseTex = new THREE.DataTexture(d, S, S); noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping; noiseTex.magFilter = THREE.LinearFilter; noiseTex.minFilter = THREE.LinearMipmapLinearFilter; noiseTex.generateMipmaps = true; noiseTex.anisotropy = 4; noiseTex.needsUpdate = true; return noiseTex;
 }
-export const cityU = { uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uNight: { value: 0 }, uWet: { value: 0 }, uFine: { value: 1 }, get uNoise() { return noiseU; } };
+export const cityU = { uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uNight: { value: 0 }, uWet: { value: 0 }, uFine: { value: 1 }, uMirror: { value: 0 }, get uNoise() { return noiseU; } };
 const noiseU = { value: null };
-const share = s => { noiseU.value = cityNoise(); for (const k of ['uSun', 'uNight', 'uWet', 'uFine']) s.uniforms[k] = cityU[k]; s.uniforms.uNoise = noiseU; };
+const share = s => { noiseU.value = cityNoise(); for (const k of ['uSun', 'uNight', 'uWet', 'uFine', 'uMirror']) s.uniforms[k] = cityU[k]; s.uniforms.uNoise = noiseU; };
 
 // haze that builds up with distance instead of a white wall
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
@@ -40,7 +40,7 @@ const worldPos = s => {
     cwp = instanceMatrix * cwp;
   #endif
   vWP = ( modelMatrix * cwp ).xyz;`);
-  s.fragmentShader = 'varying vec3 vWP; uniform sampler2D uNoise; uniform vec3 uSun; uniform float uNight, uWet, uFine;\n' + s.fragmentShader;
+  s.fragmentShader = 'varying vec3 vWP; uniform sampler2D uNoise; uniform vec3 uSun; uniform float uNight, uWet, uFine, uMirror;\n' + s.fragmentShader;
 };
 
 // ground, roads, paving: large soft patches so nothing looks tiled, and wet, reflecting surfaces in the rain
@@ -53,7 +53,8 @@ export function groundMat(m, k = 0.3, wet = 1) {
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.33 ) ) ) * vec3( 1.03, 1.0, 0.95 ), clamp( ( gB.r - 0.42 ) * 1.6, 0.0, 0.5 ) * ${k.toFixed(3)} );
       float pud = smoothstep( 0.5, 0.62, gB.r ) * uWet * ${wet.toFixed(2)}, damp = uWet * ${wet.toFixed(2)}; diffuseColor.rgb *= mix( 1.0, 0.5, damp );`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, mix( 0.34, 0.03, pud ), damp );')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize( mix( normal, nonPerturbedNormal, pud ) );');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize( mix( normal, nonPerturbedNormal, pud ) );')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = 1.0 - uMirror * clamp( damp * mix( 0.32, 1.0, pud ), 0.0, 0.98 ); // how much the wet ground mirrors, for wet.js');
   };
   m.customProgramCacheKey = () => 'ground' + k + wet; return m;
 }
@@ -63,7 +64,7 @@ export function wallMat(m, k = 1) {
     share(s); worldPos(s);
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec2 wq = vec2( vWP.x + vWP.z, vWP.y ); float wS = texture2D( uNoise, wq * vec2( 0.11, 0.013 ) ).r, wG = texture2D( uNoise, wq * 0.047 ).g, wF = texture2D( uNoise, wq * 0.83 ).b;
-      diffuseColor.rgb *= mix( 1.0, ( 0.84 + 0.2 * wS ) * ( 0.88 + 0.2 * wG ) * ( 0.94 + 0.12 * wF ) * mix( 0.62, 1.0, smoothstep( -0.1, 1.3, vWP.y ) ), ${k.toFixed(2)} );`);
+      diffuseColor.rgb *= mix( 1.0, ( 0.84 + 0.2 * wS ) * ( 0.88 + 0.2 * wG ) * ( 0.94 + 0.12 * wF ) * mix( 0.62, 1.0, smoothstep( -0.1, 1.3, vWP.y ) ), ${k.toFixed(2)} ) * ( 1.0 - uWet * 0.17 * ( 0.6 + 0.4 * wS ) );`);
   };
   m.customProgramCacheKey = () => 'wall' + k; return m;
 }
@@ -96,7 +97,7 @@ export function facadeMat(f) {
       vec3 fRoom = mix( vec3( 0.03, 0.038, 0.046 ) + 0.05 * fH.z * fIn.y, mix( vec3( 0.42, 0.39, 0.34 ), vec3( 0.2, 0.23, 0.26 ), fH.z ), fBlind * ${(f.blind ?? 1).toFixed(2)} ); fCol = mix( fCol, fRoom, fWin );`}
       // plaster grain, rain streaks, dust and contact shade on the solid parts
       float fX = dot( vWP, wT ), wS = texture2D( uNoise, vec2( fX * 0.13, vWP.y * 0.011 ) ).r, wG = texture2D( uNoise, vec2( fX, vWP.y ) * 0.041 ).g, wF = texture2D( uNoise, vec2( fX, vWP.y ) * 0.9 ).b;
-      fCol *= mix( ( 0.83 + 0.22 * wS ) * ( 0.88 + 0.22 * wG ) * ( 0.94 + 0.12 * wF ), 1.0, fGl ) * mix( 0.58, 1.0, smoothstep( -0.2, 1.8, vWP.y ) ) * fShade;
+      fCol *= mix( ( 0.83 + 0.22 * wS ) * ( 0.88 + 0.22 * wG ) * ( 0.94 + 0.12 * wF ), 1.0, fGl ) * mix( 0.58, 1.0, smoothstep( -0.2, 1.8, vWP.y ) ) * fShade * ( 1.0 - uWet * 0.15 * ( 1.0 - fGl ) * ( 0.6 + 0.4 * wS ) );
       diffuseColor.rgb *= fCol;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( max( mk.g, 0.3 ), mix( 0.045, 0.16, smoothstep( 80.0, 500.0, fDist ) ), fGl );')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize( normal + ( viewMatrix * vec4( wT * ( fH.x - 0.5 ) + vec3( 0.0, fH.w - 0.5, 0.0 ), 0.0 ) ).xyz * 0.026 * fGl );')

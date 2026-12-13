@@ -4,6 +4,8 @@ import { makeCode, showCode } from './account.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { wetComposer } from './wet.js';
+import { cityU } from './citymat.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -62,11 +64,11 @@ async function boot() {
   Object.assign(G, { renderer, scene, camera });
   // post processing
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  const scenePass = new RenderPass(scene, camera); composer.addPass(scenePass);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.25, 0.5, 1.2);
   const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 }); ao.blendIntensity = 0.85; ao.enabled = false;
   composer.addPass(ao); composer.addPass(bloom); composer.addPass(new OutputPass()); const smaa = new SMAAPass(innerWidth, innerHeight); smaa.enabled = false; composer.addPass(smaa); Object.assign(G, { ao, smaa });
-  G.composer = composer; G.bloom = bloom;
+  G.composer = composer; G.bloom = bloom; G.wet = wetComposer(G, composer, scenePass); // wet roads and the sea mirror the city
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); G.ui?.onResize(); });
 
   G.input = new Input(renderer.domElement); G.input.enabled = false;
@@ -294,7 +296,7 @@ function loop() {
     if (G.mode === 'inside') {
       G.sky.sun.intensity = 0; G.sky.hemi.intensity = 0.25; G.sky.moonLight.intensity = 0;
       G.sky.sky.visible = false; G.scene.background = new THREE.Color(0x15120e); G.scene.fog.near = 500; G.scene.fog.far = 2000;
-      G.sky.rain.visible = false; G.sky.sand.visible = false; G.sky.stars.visible = false; G.sky.moon.visible = false;
+      G.sky.rain.visible = false; G.sky.splash.visible = false; G.sky.bolt.visible = false; G.sky.sand.visible = false; G.sky.stars.visible = false; G.sky.moon.visible = false;
       G.renderer.toneMappingExposure = 0.72; G.scene.environmentIntensity = 0.3; if (G.bloom) G.bloom.strength = 0.06;
     } else { G.sky.stars.visible = true; G.sky.moon.visible = true; if (G.bloom) G.bloom.strength = 0.25; }
     G.player.update(dt);
@@ -326,6 +328,7 @@ function loop() {
     }
     if (G.sky) { G.env = G.sky.update(dt, G.creating ? 9 * 60 : 17 * 60 + 5); if (G.world.meshes) G.world.update(dt, G.env); }
   }
+  { const m = !!(G.useComposer && G.wet.steps && G.mode !== 'inside'); G.wet.enabled = m; cityU.uMirror.value = m ? 1 : 0; }
   if (G.useComposer) G.composer.render(); else G.renderer.render(G.scene, G.camera);
   G.input.endFrame();
   fpsN++; fpsT += dt; if (fpsT > 1) {

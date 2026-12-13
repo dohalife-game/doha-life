@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { GeoAccum } from './geo.js';
 import { mulberry32 } from './util.js';
 import { BASE } from './config.js';
+import { cityU } from './citymat.js';
+import { lampGlint, glintGeo } from './wet.js';
 
 const uni = { uTime: { value: 0 }, uWind: { value: 1 } };
 export const windUniforms = uni;
@@ -59,7 +61,7 @@ export class TileProps {
   constructor(W, t, L) {
     const K = shared(); this.sets = []; const add = (list, g, m, D, sh = true, rot = it => it.rot) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((it, i) => { q.setFromAxisAngle(up, rot(it)); s.setScalar(it.s || 1); p.set(it.x, BASE, it.z); im.setMatrixAt(i, m4.compose(p, q, s)); }); im.castShadow = sh; im.receiveShadow = true; im.computeBoundingSphere(); t.group.add(im); this.sets.push([im, D]); };
     const any = it => it.x * 1.7 + it.z; add(L.palms, K.trunk, K.trunkM, 420, true, any); add(L.palms, K.frond, K.frondM, 620, true, any); add(L.trees, K.bole, K.boleM, 300, true, any); add(L.trees, K.leaf, K.leafM, 480, true, any);
-    add(L.lamps, K.lamp, K.lampM, 300); add(L.lamps, K.head, K.headM, 900, false); add(L.lamps, K.pool, K.poolM, 320, false); add(L.sigs, K.tl, K.tlM, 300);
+    add(L.lamps, K.lamp, K.lampM, 300); add(L.lamps, K.head, K.headM, 900, false); add(L.lamps, K.pool, K.poolM, 320, false); if (L.lamps.length) { add(L.lamps, K.glint ||= glintGeo(), lampGlint(), 240, false); this.sets[this.sets.length - 1][0].frustumCulled = false; } add(L.sigs, K.tl, K.tlM, 300);
     for (const ax of [0, 1]) { const l = L.sigs.filter(e => e.axis === ax); K.bulb.forEach((g, c) => add(l, g, K.tlMats[ax][c], 350, false)); }
     const tone = (im, list, pal) => { if (im) { const c = new THREE.Color(); list.forEach((e, i) => im.setColorAt(i, c.set(e.c || pal[Math.floor(Math.abs(Math.sin(e.x * 3.1 + e.z)) * pal.length)]))); } }, last = () => this.sets[this.sets.length - 1]?.[0];
     if (L.trees.length) tone(last2(this.sets, K.leaf), L.trees, ['#ffffff', '#e8f0d0', '#d4e2c0', '#f4ecc8']); if (L.bushes.length) { add(L.bushes, K.bush, K.bushM, 130, true, any); tone(last(), L.bushes, ['#ffffff', '#dfeac8', '#cfe0b0']); }
@@ -70,7 +72,7 @@ export class TileProps {
   static clock() { return Date.now() / 1000 % 5000; } // same lights for all players
   static lightState(axis, t) { const c = t % 50, a = axis === 0 ? c : (c + 25) % 50; return a < 20 ? 'G' : a < 23 ? 'Y' : 'R'; }
   static update(W, dt, env) {
-    const K = shared(); uni.uTime.value += dt; uni.uWind.value = env.wind; K.headM.emissiveIntensity = env.night * 5; K.poolM.opacity = env.night * 0.3; K.poolM.visible = env.night > 0.05;
+    const K = shared(); uni.uTime.value += dt; uni.uWind.value = env.wind; const dk = env.dark ?? env.night; K.headM.emissiveIntensity = dk * 5; K.poolM.opacity = dk * 0.3 * (1 - env.wet * 0.5); K.poolM.visible = dk > 0.05; lampGlint().uniforms.uOn.value = dk * cityU.uMirror.value * Math.min(1, env.wet * 1.5);
     for (const ax of [0, 1]) { const st = TileProps.lightState(ax, TileProps.clock()), [r, y, g] = K.tlMats[ax]; r.emissiveIntensity = st === 'R' ? 4 : 0.05; y.emissiveIntensity = st === 'Y' ? 4 : 0.05; g.emissiveIntensity = st === 'G' ? 4 : 0.05; }
   }
 }

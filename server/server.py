@@ -477,7 +477,7 @@ class WS:
 
 # ------------------------------------------------------------------ rooms & players
 CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-WEATHERS = [('clear', 50), ('hazy', 22), ('rain', 12), ('sandstorm', 10), ('fog', 6)]
+WEATHERS = [('clear', 44), ('hazy', 18), ('cloudy', 14), ('rain', 10), ('storm', 4), ('sandstorm', 6), ('fog', 4)]
 
 class Room:
     def __init__(self, code, name, private, owner=None):

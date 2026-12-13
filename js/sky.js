@@ -1,14 +1,16 @@
-// Sky, sun, day/night cycle, weather (haze, fog, rain, sandstorm) and environment reflections
+// Sky, sun, day/night cycle, weather (haze, clouds, fog, rain, thunderstorms, sandstorms) and environment reflections
 import * as THREE from 'three';
 import { cityNoise, cityU } from './citymat.js';
 import { clamp, lerp, smoothstep, mulberry32 } from './util.js';
 
 export const WEATHERS = {
-  clear: { label: 'Clear', icon: '☀', near: 500, far: 5200, turb: 5, rain: 0, sand: 0, cloud: 0, wind: 0.6, tint: [0.78, 0.84, 0.9] },
-  hazy: { label: 'Hazy', icon: '🌤', near: 220, far: 2600, turb: 12, rain: 0, sand: 0, cloud: 0.2, wind: 0.8, tint: [0.85, 0.83, 0.78] },
-  fog: { label: 'Fog', icon: '🌫', near: 10, far: 320, turb: 14, rain: 0, sand: 0, cloud: 0.6, wind: 0.3, tint: [0.82, 0.84, 0.86] },
-  rain: { label: 'Rain', icon: '🌧', near: 40, far: 900, turb: 18, rain: 1, sand: 0, cloud: 1, wind: 1.6, tint: [0.55, 0.6, 0.66] },
-  sandstorm: { label: 'Sandstorm', icon: '🌪', near: 4, far: 170, turb: 20, rain: 0, sand: 1, cloud: 0.8, wind: 3.2, tint: [0.78, 0.6, 0.38] },
+  clear: { label: 'Clear', icon: '☀', near: 500, far: 5200, turb: 5, rain: 0, sand: 0, cloud: 0, wind: 0.6, storm: 0, tint: [0.78, 0.84, 0.9] },
+  hazy: { label: 'Hazy', icon: '🌤', near: 220, far: 2600, turb: 12, rain: 0, sand: 0, cloud: 0.2, wind: 0.8, storm: 0, tint: [0.85, 0.83, 0.78] },
+  cloudy: { label: 'Cloudy', icon: '☁', near: 260, far: 3000, turb: 10, rain: 0, sand: 0, cloud: 0.72, wind: 1.1, storm: 0, tint: [0.7, 0.74, 0.79] },
+  fog: { label: 'Fog', icon: '🌫', near: 10, far: 320, turb: 14, rain: 0, sand: 0, cloud: 0.6, wind: 0.3, storm: 0, tint: [0.82, 0.84, 0.86] },
+  rain: { label: 'Rain', icon: '🌧', near: 40, far: 900, turb: 18, rain: 0.75, sand: 0, cloud: 0.92, wind: 1.6, storm: 0, tint: [0.55, 0.6, 0.66] },
+  storm: { label: 'Thunderstorm', icon: '⛈', near: 20, far: 560, turb: 22, rain: 1, sand: 0, cloud: 1, wind: 2.6, storm: 1, tint: [0.42, 0.46, 0.53] },
+  sandstorm: { label: 'Sandstorm', icon: '🌪', near: 4, far: 170, turb: 20, rain: 0, sand: 1, cloud: 0.8, wind: 3.2, storm: 0, tint: [0.78, 0.6, 0.38] },
 };
 
 // Sky dome: deep blue overhead, pale dusty haze at the horizon, sun glow, drifting clouds
@@ -42,6 +44,42 @@ function skyMaterial(disc) {
 }
 
 const _sx = new THREE.Vector3(), _sy = new THREE.Vector3(), _sz = new THREE.Vector3();
+
+// rain, splashes and blowing sand move on the graphics card; they wrap around the camera so they never run out
+const WRAP = 'vec3 wrap( vec3 p, vec3 box ) { return mod( p - uCam + box * 0.5, box ) - box * 0.5 + uCam; }';
+function rainLines(fx) {
+  const n = 7000, a = new Float32Array(n * 8), e = new Float32Array(n * 2), r = mulberry32(5); for (let i = 0; i < n; i++) { const q = [r() * 60, r() * 36, r() * 60, r()]; a.set(q, i * 8); a.set(q, i * 8 + 4); e[i * 2 + 1] = 1; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('a', new THREE.BufferAttribute(a, 4)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { ...fx, uOp: { value: 0 }, uCol: { value: new THREE.Color() } },
+    vertexShader: `uniform vec3 uCam; uniform vec2 uWind; uniform float uT; attribute vec4 a; attribute float e; varying float vA; ${WRAP}
+      void main() { vec3 v = vec3( uWind.x, -11.0 - a.w * 3.0, uWind.y ), p = wrap( a.xyz + v * uT, vec3( 60.0, 36.0, 60.0 ) ) - v * 0.045 * e; vec4 mv = viewMatrix * vec4( p, 1.0 ); float d = length( mv.xyz );
+        vA = smoothstep( 1.4, 3.5, d ) * ( 1.0 - smoothstep( 16.0, 29.0, d ) ) * mix( 1.0, 0.2, e ); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: 'uniform vec3 uCol; uniform float uOp; varying float vA; void main() { gl_FragColor = vec4( uCol, uOp * vA ); }' });
+  const o = new THREE.LineSegments(g, m); o.frustumCulled = false; o.userData.n = n; o.renderOrder = 5; return o;
+}
+function splashes(fx) {
+  const n = 900, a = new Float32Array(n * 3), r = mulberry32(6); for (let i = 0; i < n; i++) a.set([r(), r(), r()], i * 3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { ...fx, uOp: { value: 0.4 }, uCol: { value: new THREE.Color() } },
+    vertexShader: `uniform vec3 uCam; uniform float uT, uScale, uGround; varying float vL;
+      void main() { float c = uT * 2.4 + position.z, k = floor( c ); vL = fract( c ); vec2 h = fract( sin( vec2( position.x * 91.7 + k * 3.1, position.y * 57.3 + k * 7.7 ) ) * 43758.5 ) - 0.5;
+        vec3 p = vec3( uCam.x + h.x * 34.0, uGround + 0.07, uCam.z + h.y * 34.0 ); vec4 mv = viewMatrix * vec4( p, 1.0 ); gl_PointSize = clamp( ( 0.04 + vL * 0.13 ) * uScale / -mv.z, 1.0, 22.0 ); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: 'uniform vec3 uCol; uniform float uOp; varying float vL; void main() { vec2 q = ( gl_PointCoord - 0.5 ) * vec2( 1.0, 3.2 ); float r = length( q ); float a = smoothstep( 0.5, 0.38, r ) * smoothstep( 0.2, 0.36, r ) * ( 1.0 - vL ) * step( abs( q.y ), 0.5 ); gl_FragColor = vec4( uCol, a * uOp ); }' });
+  const o = new THREE.Points(g, m); o.frustumCulled = false; return o;
+}
+function dust(fx, n, veil) {
+  const a = new Float32Array(n * 4), r = mulberry32(veil ? 8 : 7); for (let i = 0; i < n; i++) a.set([r() * 80, r() * (veil ? 18 : 25), r() * 80, r()], i * 4);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('a', new THREE.BufferAttribute(a, 4));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { ...fx, uOp: { value: 0 }, uCol: { value: new THREE.Color() } },
+    vertexShader: `uniform vec3 uCam; uniform vec2 uWind; uniform float uT, uScale; attribute vec4 a; varying float vA, vS; ${WRAP}
+      void main() { vec3 p = wrap( a.xyz + vec3( uWind.x, sin( uT * 0.7 + a.w * 9.0 ) * 0.4, uWind.y + sin( uT * 0.5 + a.w * 20.0 ) * 2.0 ) * uT * ${veil ? '0.8' : '(0.8 + a.w * 0.4)'}, vec3( 80.0, ${veil ? '18.0' : '25.0'}, 80.0 ) ); p.y = max( p.y, uCam.y - ${veil ? '7.0' : '9.0'} );
+        vec4 mv = viewMatrix * vec4( p, 1.0 ); float d = -mv.z; vS = a.w; vA = smoothstep( ${veil ? '2.0, 9.0' : '0.4, 1.4'}, d ) * ( 1.0 - smoothstep( 26.0, 38.0, d ) );
+        gl_PointSize = clamp( ${veil ? '( 7.0 + a.w * 9.0 )' : '( 0.05 + a.w * 0.07 )'} * uScale / max( d, 0.1 ), 1.5, ${veil ? '900.0' : '12.0'} ); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uCol; uniform float uOp, uT; uniform sampler2D uNoise; varying float vA, vS;
+      void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ); ${veil ? 'float a = smoothstep( 0.5, 0.05, r ) * smoothstep( 0.3, 0.75, texture2D( uNoise, q * 0.35 + vS * 3.7 + uT * 0.01 ).r ) * 0.34;' : 'float a = smoothstep( 0.5, 0.15, r ) * 0.9;'}
+        gl_FragColor = vec4( uCol * ${veil ? '( 0.82 + vS * 0.1 )' : '( 1.18 + vS * 0.25 )'}, a * vA * uOp ); }` });
+  const o = new THREE.Points(g, m); o.frustumCulled = false; return o;
+}
 export class SkySystem {
   constructor(G) {
     this.G = G;
@@ -70,18 +108,11 @@ export class SkySystem {
     this.stars = new THREE.Points(sg, this.starMat); this.stars.frustumCulled = false; scene.add(this.stars);
     this.moon = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4f1e6, fog: false, transparent: true }));
     scene.add(this.moon);
-    // rain
-    const rn = 4000, rp = new Float32Array(rn * 6);
-    for (let i = 0; i < rn; i++) { const x = (Math.random() - 0.5) * 90, y = Math.random() * 50, z = (Math.random() - 0.5) * 90; rp.set([x, y, z, x + 0.05, y - 0.9, z], i * 6); }
-    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
-    this.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xaabbd0, transparent: true, opacity: 0.0, fog: false }));
-    this.rain.frustumCulled = false; scene.add(this.rain);
-    // sand particles
-    const sn = 5000, spp = new Float32Array(sn * 3);
-    for (let i = 0; i < sn; i++) spp.set([(Math.random() - 0.5) * 80, Math.random() * 25, (Math.random() - 0.5) * 80], i * 3);
-    const sgg = new THREE.BufferGeometry(); sgg.setAttribute('position', new THREE.BufferAttribute(spp, 3));
-    this.sand = new THREE.Points(sgg, new THREE.PointsMaterial({ color: 0xc8955a, size: 0.12, transparent: true, opacity: 0, depthWrite: false }));
-    this.sand.frustumCulled = false; scene.add(this.sand);
+    this.fx = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector2() }, uOp: { value: 0 }, uCol: { value: new THREE.Color() }, uScale: { value: 400 }, uGround: { value: 0.05 }, uNoise: { value: cityNoise() } };
+    this.rain = rainLines(this.fx); scene.add(this.rain); this.splash = splashes(this.fx); scene.add(this.splash);
+    this.sand = dust(this.fx, 5000, false); scene.add(this.sand); this.veil = dust(this.fx, 70, true); this.sand.add(this.veil);
+    this.bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 4.4, 6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide })); this.bolt.frustumCulled = false; this.bolt.visible = false; scene.add(this.bolt);
+    this.flash = 0; this.strikes = []; this.boltT = 0; this.nextStrike = 6;
 
     this.weather = 'clear'; this.target = 'clear'; this.blend = 1;
     this.cur = { ...WEATHERS.clear };
@@ -89,6 +120,14 @@ export class SkySystem {
     this.env = { night: 0, sunElev: 1, wind: 0.6, rain: 0, sand: 0, wet: 0, weather: 'clear', fogColor: new THREE.Color() };
     this.sunDir = new THREE.Vector3();
     this.lightning = 0;
+  }
+
+  strike(cam, a = Math.random() * 6.283, d = 500 + Math.random() * 1500) { // a jagged bolt with side branches, 500 m to 2 km away
+    const x0 = cam.x + Math.cos(a) * d, z0 = cam.z + Math.sin(a) * d, top = 520 + Math.random() * 200, p = [], side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), w = 2.2 + d / 600;
+    const seg = (x, y, z, X, Y, Z, k) => { const s = side.clone().multiplyScalar(w * k); p.push(x - s.x, y, z - s.z, x + s.x, y, z + s.z, X + s.x, Y, Z + s.z, x - s.x, y, z - s.z, X + s.x, Y, Z + s.z, X - s.x, Y, Z - s.z); };
+    const run = (x, y, z, end, k, n) => { while (y > end && n-- > 0) { const X = x + (Math.random() - 0.5) * 60, Y = y - 25 - Math.random() * 30, Z = z + (Math.random() - 0.5) * 60; seg(x, y, z, X, Math.max(Y, end), Z, k); if (k > 0.6 && Math.random() < 0.22) run(X, Y, Z, Y - 80 - Math.random() * 120, k * 0.5, 6); x = X; y = Y; z = Z; } };
+    run(x0, top, z0, 0, 1, 40); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); this.bolt.geometry.dispose(); this.bolt.geometry = g; this.bolt.visible = true; this.bolt.userData.k = clamp(1.4 - d / 1600, 0.35, 1.1); this.boltT = 0.32;
+    this.strikes.push({ t: d / 340, d });
   }
 
   setWeather(w, instant = false) {
@@ -105,14 +144,14 @@ export class SkySystem {
       const r = Math.random(), h = minutes / 60;
       let w = 'clear';
       if (h > 3 && h < 8 && r < 0.18) w = 'fog';
-      else if (r < 0.5) w = 'clear'; else if (r < 0.72) w = 'hazy'; else if (r < 0.84) w = 'rain'; else if (r < 0.95) w = 'sandstorm'; else w = 'clear';
+      else if (r < 0.44) w = 'clear'; else if (r < 0.62) w = 'hazy'; else if (r < 0.76) w = 'cloudy'; else if (r < 0.86) w = 'rain'; else if (r < 0.9) w = 'storm'; else if (r < 0.96) w = 'sandstorm'; else w = 'clear';
       this.setWeather(w);
       this.nextChange = 120 + Math.random() * 200;
     }
     if (this.blend < 1) {
       this.blend = Math.min(1, this.blend + dt / 25);
       const T = WEATHERS[this.target];
-      for (const k of ['near', 'far', 'turb', 'rain', 'sand', 'cloud', 'wind']) this.cur[k] = lerp(this.cur[k], T[k], Math.min(1, dt * 0.15 + (this.blend >= 1 ? 1 : 0)));
+      for (const k of ['near', 'far', 'turb', 'rain', 'sand', 'cloud', 'wind', 'storm']) this.cur[k] = lerp(this.cur[k], T[k], Math.min(1, dt * 0.15 + (this.blend >= 1 ? 1 : 0)));
       this.cur.tint = this.cur.tint.map((v, i) => lerp(v, T.tint[i], Math.min(1, dt * 0.15)));
       if (this.blend >= 1) { this.weather = this.target; }
     }
@@ -147,7 +186,7 @@ export class SkySystem {
     this.sun.position.copy(c3).addScaledVector(sd, 400);
     this.sun.target.position.copy(c3); this.sun.target.updateMatrixWorld();
     // sky colours; the haze on far buildings is the colour of the sky at the horizon
-    const tint = W.tint, mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)), dim = lerp(1, 0.62, W.cloud * (W.rain > 0.2 ? 1 : 0.3));
+    const tint = W.tint, mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)), dim = lerp(1, 0.62, W.cloud * (W.rain > 0.2 ? 1 : 0.42)) * lerp(1, 0.72, W.storm) + this.flash * 0.9;
     let zen = mix3([0.072, 0.2, 0.5], tint.map(v => v * 0.62), grey), hor = mix3([0.56, 0.67, 0.76], tint.map(v => v * 0.8), Math.max(grey, 0.15)); zen = zen.map(v => v * dim); hor = hor.map(v => v * dim);
     zen = mix3(zen, [0.1, 0.15, 0.34], golden * 0.75 * (1 - grey)); hor = mix3(hor, [0.62, 0.43, 0.36], golden * 0.8 * (1 - W.sand)); zen = mix3(zen, [0.0035, 0.006, 0.017], night); hor = mix3(hor, [0.046, 0.041, 0.045], night); if (W.sand > 0.01) { const s = [0.62, 0.44, 0.25].map(v => v * lerp(1, 0.12, night)); zen = mix3(zen, s.map(v => v * 0.85), W.sand); hor = mix3(hor, s, W.sand); }
     const fog = G.scene.fog, fc = new THREE.Color(...hor); fog.color.copy(fc); this.envLook = { zen, hor };
@@ -165,25 +204,14 @@ export class SkySystem {
     this.stars.position.copy(G.camera.position);
     // precipitation
     const cam = G.camera.position;
-    this.rain.material.opacity = W.rain * 0.55;
-    this.rain.visible = W.rain > 0.02;
-    if (this.rain.visible) {
-      const p = this.rain.geometry.attributes.position, a = p.array;
-      for (let i = 0; i < a.length; i += 6) {
-        a[i + 1] -= dt * 28; a[i + 4] -= dt * 28;
-        if (a[i + 4] < -2) { a[i + 1] += 50; a[i + 4] += 50; }
-      }
-      p.needsUpdate = true; this.rain.position.set(cam.x, cam.y - 20, cam.z);
-    }
-    this.sand.material.opacity = W.sand * 0.75; this.sand.visible = W.sand > 0.02;
-    if (this.sand.visible) {
-      const p = this.sand.geometry.attributes.position, a = p.array;
-      for (let i = 0; i < a.length; i += 3) { a[i] += dt * 14; a[i + 2] += dt * 4 * Math.sin(i); if (a[i] > 40) a[i] -= 80; if (a[i + 2] > 40) a[i + 2] -= 80; if (a[i + 2] < -40) a[i + 2] += 80; }
-      p.needsUpdate = true; this.sand.position.set(cam.x, cam.y - 8, cam.z);
-    }
-    // lightning flashes during rain
-    if (W.rain > 0.6 && Math.random() < dt * 0.05) this.lightning = 1;
-    if (this.lightning > 0) { this.hemi.intensity += this.lightning * 2.5; this.lightning = Math.max(0, this.lightning - dt * 4); if (this.lightning > 0.8 && Math.random() < 0.02) G.audio?.thunder(); }
+    const fx = this.fx, lit = lerp(0.08, 1, day) * dim; fx.uT.value = G.clock.total; fx.uCam.value.copy(cam); fx.uWind.value.set(W.wind * 1.6, W.wind * 0.6); fx.uScale.value = G.renderer.domElement.height / (2 * Math.tan(G.camera.fov * Math.PI / 360)); fx.uGround.value = G.focus.y || 0.05;
+    this.rain.visible = this.splash.visible = W.rain > 0.02; if (this.rain.visible) { this.rain.geometry.setDrawRange(0, Math.round(this.rain.userData.n * Math.min(1, W.rain * 1.05)) * 2); this.splash.geometry.setDrawRange(0, Math.round(900 * W.rain)); this.splash.material.uniforms.uOp.value = 0.4; this.splash.material.uniforms.uCol.value.setRGB(0.75, 0.8, 0.86).multiplyScalar(lit * 1.1 + night * 0.3); this.rain.material.uniforms.uOp.value = W.rain * 0.5; this.rain.material.uniforms.uCol.value.setRGB(...hor).lerp(new THREE.Color(0.72, 0.76, 0.82), 0.5).multiplyScalar(lit * 1.3 + night * 0.25); }
+    this.sand.visible = W.sand > 0.02; if (this.sand.visible) { for (const m of [this.sand.material, this.veil.material]) { m.uniforms.uOp.value = W.sand; m.uniforms.uCol.value.setRGB(0.78, 0.58, 0.36).multiplyScalar(lerp(0.12, 1, day)); } fx.uWind.value.set(14, 4); }
+    // thunderstorms: real bolts far away, a flash over the city and thunder that arrives later the farther the strike
+    this.nextStrike -= dt; if (W.storm > 0.5 && this.nextStrike <= 0 && G.mode !== 'inside') { this.nextStrike = 7 + Math.random() * 16; this.strike(cam); }
+    if (this.boltT > 0) { this.boltT -= dt; const f = this.boltT > 0.18 || (this.boltT > 0.05 && this.boltT < 0.1) ? 1 : 0.15; this.bolt.material.opacity = f; this.flash = Math.max(this.flash, f * this.bolt.userData.k); if (this.boltT <= 0) this.bolt.visible = false; }
+    for (const s of this.strikes) if ((s.t -= dt) <= 0) G.audio?.thunder(s.d); this.strikes = this.strikes.filter(s => s.t > 0);
+    if (this.flash > 0.002) { this.hemi.intensity += this.flash * 1.8; this.flash *= Math.exp(-dt * 9); } else this.flash = 0;
     // exposure
     G.renderer.toneMappingExposure = lerp(1.0, 0.6, day) * (1 + W.cloud * 0.12 + golden * 0.4);
     // env map refresh
@@ -194,7 +222,7 @@ export class SkySystem {
       const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.5, 2000); G.scene.environment = this.envRT.texture; if (old) old.dispose();
     }
     G.scene.environmentIntensity = lerp(0.9, 0.78, day);
-    Object.assign(this.env, { night, day, golden, sunElev: this.sunDir.y, wind: W.wind, rain: W.rain, sand: W.sand, weather: this.weather, target: this.target });
+    Object.assign(this.env, { night, day, golden, sunElev: this.sunDir.y, wind: W.wind, rain: W.rain, sand: W.sand, cloud: W.cloud, storm: W.storm, flash: this.flash, dark: Math.max(night, W.storm * 0.8, W.sand * 0.7, W.rain * 0.5, W.far < 400 ? 0.6 : 0), weather: this.weather, target: this.target });
     this.env.wet = clamp(this.env.wet + (W.rain > 0.3 ? dt * 0.02 : -dt * 0.005), 0, 1);
     cityU.uWet.value = this.env.wet;
     return this.env;

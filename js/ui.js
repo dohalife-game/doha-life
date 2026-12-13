@@ -64,7 +64,7 @@ export class UI {
     $('clock').textContent = fmtTime(S.time) + (S.settings.ramadan ? ' 🌙' : '');
     $('dayline').textContent = 'Day ' + S.day;
     const w = WEATHERS[G.sky.weather] || WEATHERS.clear;
-    $('weather').textContent = `${w.icon} ${w.label} · ${Math.round(26 + 8 * G.env.day - G.env.rain * 6 - G.env.night * 4)}°C`;
+    $('weather').textContent = `${w.icon} ${w.label} · ${Math.round(26 + 8 * G.env.day - G.env.rain * 6 - (G.env.cloud || 0) * 2 - G.env.sand * 2 - G.env.night * 4)}°C`;
     const pos = P.vehicle ? P.vehicle.pos : P.pos;
     this.areaT = (this.areaT || 0) - dt; if (this.areaT <= 0) { this.areaT = 0.6; $('area').textContent = G.mode === 'inside' ? (G.interiors.poi?.name || 'Inside') : G.world.areaName(pos.x, pos.z); }
     const pr = G.prayer.hud(); $('prayer').textContent = pr.text; $('prayer').classList.toggle('now', !!(pr.cur && !G.prayer.prayedToday(pr.cur.name)));
