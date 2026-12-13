@@ -87,6 +87,15 @@ class Rules(unittest.TestCase):
         s.clean_soft(self.b, {'money': 10 ** 9, 'hasanat': 10 ** 9, 'q': {'100': 1}, 'stats': {'earned': 10 ** 9}, 'vehicles': [], 'look': {'outfit': 'thobe'}})
         self.assertEqual((self.b.st['money'], self.b.st['hasanat'], self.b.st['q']), (500_000, 0, {}))
 
+    def test_outfits(self):
+        """Saved outfits keep clothes only, at most 8, and anything broken is dropped"""
+        o = {'name': 'Eid', 'f': False, 'look': {'outfit': 'thobe', 'cloth': '#f7f7f2', 'vest': '#1a1512', 'agal': 'tails', 'bad key!': 1}}
+        s.clean_soft(self.b, {'outfits': [o] * 12 + ['x', {'look': {'outfit': 'robot'}}]})
+        out = self.b.st['outfits']
+        self.assertEqual(len(out), 8); self.assertEqual(out[0]['look']['agal'], 'tails'); self.assertNotIn('bad key!', out[0]['look'])
+        s.clean_soft(self.b, {'outfits': [{'look': {'outfit': 'robot'}}, 'x']})
+        self.assertEqual(self.b.st['outfits'], [])
+
     def test_bad_numbers(self):
         for v in (-5, 'x', None, 1e400, float('nan'), [], True and -1):
             for a in ('spend', 'earn', 'penalty', 'deed'): self.no(self.b, a=a, amt=v, pts=v, cat='helping')

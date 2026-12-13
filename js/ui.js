@@ -338,10 +338,8 @@ export class UI {
     const S = this.G.state, L = S.look;
     const owned = id => S.wardrobe.includes(id);
     return `<div class="grid2"><div class="card"><h3>${shop ? '🧵 Tailor & boutique' : '👤 Appearance'}</h3>
-      <label class="set">Skin tone <span class="swrow">${SKIN.map(c => `<button class="sw big ${L.skin === c ? 'on' : ''}" data-skin="${c}" style="background:${c}"></button>`).join('')}</span></label>
-      <label class="set"><input type="checkbox" data-beard ${L.beard ? 'checked' : ''}> Beard</label>
-      <label class="set">Height <input type="range" data-height min="0.92" max="1.08" step="0.01" value="${L.height}"></label>
-      <p class="sub">Your look updates instantly. Visit a tailor (👔) or the mall to buy new outfits.</p></div>
+      <p class="sub">Buy ready-made outfits here. Face, hair, beard, body, shoes, watches and accessories are in the character studio.</p><button class="btn" data-studio>👤 Open the character studio</button>
+      <p class="sub">In the studio, “Saved” keeps up to 8 outfits and 8 whole characters. The wardrobe in your home opens it too.</p></div>
       <div class="card"><h3>👘 Outfits</h3>${OUTFITS.map(o => `<div class="row"><span>${o.label}</span>${owned(o.id) ? `<button class="btn sm" data-wear="${o.id}">Wear</button>` : shop ? `<button class="btn sm" data-buyo="${o.id}">Buy ${fmtQAR(o.price)}</button>` : `<i>${fmtQAR(o.price)} at tailor</i>`}</div>`).join('')}</div></div>`;
   }
   openCharacter(shop) {
@@ -353,8 +351,7 @@ export class UI {
     const G = this.G, S = G.state;
     const refresh = () => { G.player.rebuild(S.look); if (G.net?.online) { clearTimeout(this._lookT); this._lookT = setTimeout(() => G.net.sendLook(), 600); } if (shop) this.openCharacter(true); };
     m.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => { S.look.skin = b.dataset.skin; refresh(); });
-    const bd = m.querySelector('[data-beard]'); if (bd) bd.onchange = () => { S.look.beard = bd.checked; refresh(); };
-    const ht = m.querySelector('[data-height]'); if (ht) ht.onchange = () => { S.look.height = parseFloat(ht.value); refresh(); };
+    const sb = m.querySelector('[data-studio]'); if (sb) sb.onclick = () => openStudio(G, { tab: 'clothes' });
     m.querySelectorAll('[data-wear]').forEach(b => b.onclick = () => { const o = OUTFITS.find(q => q.id === b.dataset.wear); this.wear(o); refresh(); });
     m.querySelectorAll('[data-buyo]').forEach(b => b.onclick = async () => { const o = OUTFITS.find(q => q.id === b.dataset.buyo); const r = await G.eco.buy('outfit', o.id); if (r.ok) { if (!S.wardrobe.includes(o.id)) S.wardrobe.push(o.id); this.wear(o); refresh(); } });
   }

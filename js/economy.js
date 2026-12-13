@@ -15,7 +15,7 @@ export function defaultState() {
     time: 8 * 60 + 30, day: 1,
     look: { outfit: 'thobe', skin: '#d6a77e', cloth: '#f7f7f2', pants: '#2b2f3a', head: 'ghutra', beard: true, height: 1, hairColor: '#1b1410', female: false },
     wardrobe: ['thobe:#f7f7f2', 'head:ghutra'],
-    pos: null, mapv: 0, presets: [],
+    pos: null, mapv: 0, presets: [], outfits: [],
     vehicles: [{ id: 'car1', model: 'oryx_sedra', color: '#f4f4f2', damage: 0 }],
     carPos: null,
     activeCar: 'car1',
@@ -44,7 +44,7 @@ export function mergeState(s) {
   merged.stats = Object.assign(defaultState().stats, (s && s.stats) || {});
   merged.missions = Object.assign({ done: {}, progress: {} }, (s && s.missions) || {});
   for (const k of ['q', 'bizData', 'furniture', 'homes', 'goods', 'inventory', 'prayed', 'deedCounts']) if (!merged[k] || typeof merged[k] !== 'object') merged[k] = {};
-  for (const k of ['presets', 'visited', 'hidden', 'photos', 'deeds', 'transactions', 'properties', 'businesses', 'wardrobe', 'vehicles']) if (!Array.isArray(merged[k])) merged[k] = [];
+  for (const k of ['presets', 'outfits', 'visited', 'hidden', 'photos', 'deeds', 'transactions', 'properties', 'businesses', 'wardrobe', 'vehicles']) if (!Array.isArray(merged[k])) merged[k] = [];
   delete merged._t;
   return merged;
 }
@@ -281,7 +281,7 @@ export class Economy {
   softState() {
     const S = this.S, P = this.G.player;
     const out = {};
-    for (const k of ['phone', 'look', 'presets', 'mapv', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial', 'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'created', 'health', 'stamina']) out[k] = S[k];
+    for (const k of ['phone', 'look', 'presets', 'outfits', 'mapv', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial', 'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'created', 'health', 'stamina']) out[k] = S[k];
     out.pos = S.pos; out.settings = settingsToSave(this.G);
     void P; return out;
   }

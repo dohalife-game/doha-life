@@ -77,7 +77,7 @@ QUIET_DEEDS = {'greeting', 'cleaning', 'prayer', 'quran', 'mission'}  # not coun
 PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture',
              'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes']
 LAZY = {'homes', 'vehicles', 'bizData'}  # bigger parts the browser never changes by itself: only sent when they changed
-SOFT = {'phone', 'look', 'presets', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
+SOFT = {'phone', 'look', 'presets', 'outfits', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
         'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
 
 def new_state():
@@ -1102,6 +1102,14 @@ def clean_soft(p, s):
                     lk = clean_look(e.get('look')) if isinstance(e, dict) else None
                     if lk:
                         out.append({'name': clean_text(e.get('name') or 'Character', 24), 'look': lk})
+                st[k] = out
+        elif k == 'outfits':
+            if isinstance(v, list):
+                out = []
+                for e in v[:8]:
+                    lk = clean_look(e.get('look')) if isinstance(e, dict) else None
+                    if lk:
+                        out.append({'name': clean_text(e.get('name') or 'Outfit', 24), 'f': bool(e.get('f')), 'look': lk})
                 st[k] = out
         elif k == 'inventory':
             if isinstance(v, dict):
