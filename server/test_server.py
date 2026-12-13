@@ -27,6 +27,26 @@ class Rules(unittest.TestCase):
         with self.assertRaises(s.Fail): s.act(p, m)
         self.assertEqual(before, json.dumps([p.st['money'], p.st['bank'], p.st['hasanat'], p.st['q']]))
 
+    def test_device_copy_is_complete(self):
+        """sw.js names every file the game loads, and the packed map is exactly the current map"""
+        import gzip, hashlib, re, struct
+        body = s.service_worker().decode()
+        files = json.loads(re.search(r'const FILES = (\{.*?\});', body)[1])
+        self.assertIn("const VERSION = '%s';" % s.SW['version'], body); self.assertRegex(s.SW['version'], '^[0-9a-f]{16}$')
+        page = s.page().decode()
+        need = ['/' + p.lstrip('/') for p in re.findall(r'(?:src|href)="((?:js|css|/assets)[^"]+)"', page)] + ['/', '/data/catalog.json', '/data/missions.json', '/data/map/offline.json', '/js/main.js', '/js/install.js']
+        for f in (s.ROOT / 'js').glob('[a-z]*.js'):
+            need += ['/js/' + m for m in re.findall(r"from '\./([\w.]+)'", f.read_text(encoding='utf-8'))]
+        for p in need: self.assertIn(p, files)
+        self.assertFalse([p for p in files if '/_' in p or p.endswith('sw.js')])
+        self.assertEqual(files['/js/main.js'], hashlib.sha256((s.ROOT / 'js/main.js').read_bytes()).hexdigest()[:16])
+        m = s.ROOT / 'data' / 'map'; info = json.loads((m / 'offline.json').read_text()); pack = (m / info['file']).read_bytes()
+        self.assertEqual([len(pack), hashlib.sha256(pack).hexdigest(), len(list(m.glob('offline-*')))], [info['size'], info['sha'], 1])
+        n = struct.unpack('<I', pack[:4])[0]; index = json.loads(pack[4:4 + n])
+        real = {f.relative_to(m).as_posix(): f for f in m.rglob('*') if f.is_file() and not f.name.startswith('offline')}
+        self.assertEqual(set(index), set(real))
+        for k, f in real.items(): self.assertEqual(gzip.decompress(pack[4 + n + index[k][0]:4 + n + sum(index[k])]), f.read_bytes(), 'run tools/pack_map.py again')
+
     def test_hundred_missions(self):
         self.assertEqual(sorted(s.MISSIONS), list(range(1, 101)))
         for m in s.MISSIONS.values():

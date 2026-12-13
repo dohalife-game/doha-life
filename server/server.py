@@ -1372,6 +1372,32 @@ def resolve_static(path):
         return None
     return f
 
+def page():
+    """index.html with the address of the public map copy filled in"""
+    return (ROOT / 'index.html').read_bytes().replace(b'name="map-base" content=""', b'name="map-base" content="%s"' % html.escape(MAP_BASE).encode())
+
+def game_files():
+    """What a device needs to open the game without internet (the map is saved separately, see js/offline.js)."""
+    out = {'/': None, '/data/map/offline.json': ROOT / 'data' / 'map' / 'offline.json'}
+    for d in ('js', 'css', 'assets', 'data'):
+        for f in sorted((ROOT / d).iterdir()):
+            if f.is_file() and f.suffix in MIME and f.name[0] not in '_.' and f.name != 'sw.js':
+                out['/%s/%s' % (d, f.name)] = f
+    return out
+
+SW = {'key': None, 'body': b'', 'version': ''}
+
+def service_worker():
+    """js/sw.js with the fingerprint of every game file, so browsers notice a new version by themselves."""
+    files = game_files()
+    key = [(p, f.stat().st_mtime_ns, f.stat().st_size) for p, f in files.items() if f] + [(ROOT / 'js' / 'sw.js').stat().st_mtime_ns, (ROOT / 'index.html').stat().st_mtime_ns]
+    if SW['key'] != key:
+        mark = lambda b: hashlib.sha256(b).hexdigest()[:16]
+        lst = json.dumps({p: mark(f.read_bytes() if f else page()) for p, f in files.items()}, separators=(',', ':')).encode()
+        SW['body'] = (ROOT / 'js' / 'sw.js').read_bytes().replace(b'const FILES = {};', b'const FILES = ' + lst + b';').replace(b"const VERSION = '';", b"const VERSION = '%s';" % mark(lst).encode())
+        SW['key'], SW['version'] = key, mark(lst)
+    return SW['body']
+
 def response(writer, code, body=b'', ctype='application/json; charset=utf-8', extra=None, keep=True):
     reason = {200: 'OK', 204: 'No Content', 304: 'Not Modified', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden',
               404: 'Not Found', 405: 'Method Not Allowed', 409: 'Conflict', 413: 'Payload Too Large', 429: 'Too Many Requests', 500: 'Server Error', 503: 'Service Unavailable'}.get(code, 'OK')
@@ -1502,7 +1528,12 @@ async def handle(reader, writer):
                 await api(method, path, headers, body, writer, ip)
             elif method in ('GET', 'HEAD'):
                 f = resolve_static(path)
-                if not f:
+                if path == '/sw.js':
+                    response(writer, 200, b'' if method == 'HEAD' else service_worker(), MIME['.js'], {'Cache-Control': 'no-cache'})
+                elif path == '/version':
+                    service_worker()
+                    response(writer, 200, SW['version'].encode(), MIME['.txt'], {'Cache-Control': 'no-store'})
+                elif not f:
                     response(writer, 404, b'Not found', 'text/plain; charset=utf-8')
                 else:
                     stt = f.stat()
@@ -1510,11 +1541,9 @@ async def handle(reader, writer):
                     if headers.get('if-none-match') == etag:
                         response(writer, 304, b'', MIME[f.suffix], {'ETag': etag, 'Cache-Control': 'no-cache'})
                     else:
-                        data = f.read_bytes()
-                        if f.name == 'index.html' and MAP_BASE:
-                            data = data.replace(b'name="map-base" content=""', b'name="map-base" content="%s"' % html.escape(MAP_BASE).encode())
+                        data = page() if f.name == 'index.html' else f.read_bytes()
                         extra = {'ETag': etag, 'Cache-Control': 'no-cache'}
-                        if 'gzip' in headers.get('accept-encoding', '') and f.suffix in ('.js', '.css', '.html', '.json', '.bin') and len(data) > 1024:
+                        if 'gzip' in headers.get('accept-encoding', '') and f.suffix in ('.js', '.css', '.html', '.json', '.bin') and len(data) > 1024 and not f.name.startswith('offline-'):  # already packed
                             ck = (str(f), etag)
                             gz = GZ_CACHE.get(ck)
                             if gz is None:

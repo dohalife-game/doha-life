@@ -18,7 +18,8 @@ import { Traffic } from './traffic.js';
 import { NPCManager } from './npcs.js';
 import { Economy, defaultState, mergeState } from './economy.js';
 import { Quests } from './quests.js';
-import { Net } from './net.js';
+import { Net, keepLook, lastLook } from './net.js';
+import { offlineTitle, titleNote } from './offline.js';
 import { openStudio } from './studio.js';
 import { applyQuality } from './quality.js';
 import { Deeds } from './deeds.js';
@@ -67,7 +68,7 @@ async function boot() {
   G.sky = new SkySystem(G);
   G.world = new World(G);
   scene.add(G.world.group);
-  try { await G.world.build(setLoad); } catch (e) { console.error(e); setLoad(1, 'Error building world: ' + e.message); throw e; }
+  try { await G.world.build(setLoad); } catch (e) { console.error(e); $('loading').onclick = () => location.reload(); throw Object.assign(new Error('The city could not be loaded. Connect to the internet, then tap here to try again.'), { plain: true }); }
   G.catalog = await (await fetch('data/catalog.json')).json();
   applyCatalog();
   G.vehicles = new VehicleManager(G);
@@ -126,27 +127,28 @@ function showAuth(mode, err = '') {
   $('authErr').textContent = err;
 }
 async function goOnline() {
-  $('authErr').textContent = ''; $('btnOnline').disabled = true; $('btnOnline').textContent = 'Connecting…';
-  try { const w = await G.net.connect(); enterOnline(w); }
-  catch (e) { if (!G.net.hasToken) showAuth('login', e.message); else { $('authErr').textContent = e.message; showAuth('login', e.message); } }
+  $('authErr').textContent = ''; titleNote(''); $('btnOnline').disabled = true; $('btnOnline').textContent = 'Connecting…';
+  try { await G.net.ready(t => { $('btnOnline').textContent = t; }); const w = await G.net.connect(); enterOnline(w); }
+  catch (e) { if (e.offline) titleNote('📴 ' + e.message); else if (!G.net.hasToken) showAuth('login', e.message); else { $('authErr').textContent = e.message; showAuth('login', e.message); } }
   $('btnOnline').disabled = false; $('btnOnline').textContent = '🌐 Play Online';
 }
 function bindAuth() {
-  $('btnOnline').onclick = () => G.net.hasToken ? goOnline() : showAuth('register');
+  $('btnOnline').onclick = () => G.net.hasToken || !navigator.onLine ? goOnline() : showAuth('register');
   $('tabLogin').onclick = () => showAuth('login'); $('tabReg').onclick = () => showAuth('register');
   $('authForgot').onclick = () => { $('authPass').value = ''; showAuth('reset'); };
   $('authBack').onclick = () => { if (authMode === 'reset') { showAuth('login'); return; } $('authBox').classList.add('hidden'); $('titlebtns').classList.remove('hidden'); };
   $('authName').value = G.net.savedName;
   $('authForm').onsubmit = async e => {
     e.preventDefault(); $('authErr').textContent = ''; $('authGo').disabled = true;
-    try { const d = await G.net.auth(authMode, $('authName').value.trim(), $('authPass').value, $('authCode').value); $('authPass').value = $('authCode').value = ''; if (d.recovery) await showCode(d.recovery, d.name, authMode === 'reset' ? 'Password changed. Here is your new recovery code' : undefined); const w = await G.net.connect(); enterOnline(w); }
-    catch (err) { $('authErr').textContent = err.message; }
+    const label = $('authGo').textContent;
+    try { await G.net.ready(t => { $('authGo').textContent = t; }); $('authGo').textContent = label; const d = await G.net.auth(authMode, $('authName').value.trim(), $('authPass').value, $('authCode').value); $('authPass').value = $('authCode').value = ''; if (d.recovery) await showCode(d.recovery, d.name, authMode === 'reset' ? 'Password changed. Here is your new recovery code' : undefined); const w = await G.net.connect(); enterOnline(w); }
+    catch (err) { $('authErr').textContent = err.message; $('authGo').textContent = label; }
     $('authGo').disabled = false;
   };
   const code = roomParam(); if (code) { $('inviteNote').textContent = '📨 You were invited to session ' + code.toUpperCase().slice(0, 8) + '. Choose Play Online to join.'; }
 }
 function enterOnline(w) {
-  const st = mergeState(w.st);
+  const st = mergeState(w.st); if (st.created) keepLook(st.look);
   const code = () => { if (!G.net.hasCode) setTimeout(() => { if (G.running && !G.ui.modalOpen) makeCode(G, true); }, 6000); };
   if (st.created) { start(st, false).then(() => { G.net.join(roomParam() || 'public'); code(); }); return; }
   G.state = st; homePos(st); $('title').classList.add('hidden');
@@ -159,7 +161,11 @@ function showTitle() {
   const has = Economy.hasSave();
   $('btnContinue').classList.toggle('hidden', !has);
   $('btnContinue').onclick = () => start(Economy.load());
-  $('btnNew').onclick = () => { if (has && !confirm('Start a new game? Your saved progress will be replaced.')) return; Economy.wipe(); start(defaultState(), true); };
+  $('btnNew').onclick = () => { if (has && !confirm('Start a new game? Your saved progress will be replaced.')) return; Economy.wipe();
+    const st = defaultState(); Object.assign(st.look, lastLook() || {}); G.state = st; homePos(st); $('title').classList.add('hidden');
+    openStudio(G, { first: true, done: () => { st.created = true; start(st, true).then(() => G.eco.save(true)); } });
+  };
+  offlineTitle();
 }
 
 async function start(state, fresh = false) {
@@ -309,7 +315,7 @@ function loop() {
     G.audio.update(dt);
     G.ui.update(dt);
     // stats
-    G.saveTimer += dt; if (G.saveTimer > 90) { G.saveTimer = 0; if (G.player.state === 'foot' || G.player.state === 'drive') G.eco.save(true); }
+    G.saveTimer += dt; if (G.saveTimer > (G.net.session ? 90 : 20)) { G.saveTimer = 0; if (G.player.state === 'foot' || G.player.state === 'drive') G.eco.save(true); }
   } else if (G.loadingArea) { return; } else {
     // title screen: slow orbit over the city
     const t = G.clock.total * 0.03;
@@ -336,5 +342,6 @@ function loop() {
 // keep the connection alive while the tab is in the background; save when leaving
 setInterval(() => { if (document.hidden && G.running && G.net?.online) G.net.sendState(); }, 5000);
 addEventListener('pagehide', () => { if (G.running) G.eco.save(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.running) G.eco.save(true); }); // phones close apps without asking
 
-boot().catch(e => { console.error(e); $('loadtext').textContent = 'Failed to start: ' + e.message; });
+boot().catch(e => { console.error(e); $('loadtext').textContent = e.plain ? e.message : 'Failed to start: ' + e.message; });

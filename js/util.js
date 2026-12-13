@@ -1,15 +1,5 @@
 // Small shared helpers
-// The city map is loaded from a public copy (index.html says where), then its backup address; the game server is the last resort.
-const mapBase = document.querySelector('meta[name="map-base"]')?.content || '';
-const mapSources = mapBase ? [...new Set([mapBase, mapBase.replace('//cdn.jsdelivr.net/', '//fastly.jsdelivr.net/')])].map(url => ({ url, fails: 0 })) : [];
-export async function mapFetch(path) {
-  for (const s of mapSources) {
-    if (s.fails >= 3) continue;
-    try { const r = await fetch(s.url + path, { signal: AbortSignal.timeout(12000) }); if (r.ok) { s.fails = 0; return r; } } catch (e) { }
-    s.fails++;
-  }
-  const r = await fetch('data/map/' + path); if (!r.ok) throw new Error('map ' + r.status); return r;
-}
+export { mapFetch } from './offline.js';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));

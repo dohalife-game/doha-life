@@ -128,7 +128,7 @@ h3 { margin: 12px 0 6px; font-size: 15px; color: var(--gold); } .card h3:first-c
 
 /* online */
 .titlebtns { flex-direction: column; align-items: center; }
-.offrow { display: flex; gap: 10px; }
+.offrow { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; } #offNote { max-width: min(460px, 88vw); text-align: center; font-size: 14px; color: #f0e2c0; text-shadow: 0 1px 4px rgba(0,0,0,.6); } #btnSave:disabled { opacity: .85; cursor: default; }
 button.lite, .btn.ghost { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 20px; padding: 8px 16px; cursor: pointer; font-family: inherit; font-size: 14px; }
 button.lite:hover, .btn.ghost:hover { background: rgba(255,255,255,.18); }
 .btn.ghost { border-radius: 8px; } .btn.sm.ghost { padding: 4px 10px; font-size: 13px; }

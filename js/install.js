@@ -1,6 +1,6 @@
 // "Install app" button on the title screen
 const btn = document.getElementById('btnInstall'), help = document.getElementById('installHelp');
-const installed = () => navigator.standalone === true || ['fullscreen', 'standalone', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches) && !document.fullscreenElement;
+export const installed = () => navigator.standalone === true || ['fullscreen', 'standalone', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches) && !document.fullscreenElement;
 let ask = null; // the browser's own install dialog, when it offers one
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; });
 addEventListener('appinstalled', () => { ask = null; btn.classList.add('hidden'); say('✅ Installed. Open Doha Life from your home screen or apps list.'); });

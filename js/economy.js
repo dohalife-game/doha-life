@@ -289,6 +289,7 @@ export class Economy {
     const P = this.G.player, S = this.S, G = this.G;
     if (P && G.mode !== 'inside' && P.state === 'foot') S.pos = { x: P.pos.x, z: P.pos.z, yaw: P.yaw };
     else if (G.mode === 'inside' && G.interiors.outside) S.pos = { ...G.interiors.outside };
+    else if (P && P.state === 'drive' && P.vehicle) { const v = P.vehicle, h = v.heading; S.pos = { x: v.pos.x + 2.2 * Math.cos(h), z: v.pos.z - 2.2 * Math.sin(h), yaw: h }; } // closed while driving: come back beside the car
     const car = G.vehicles.list.find(v => v.recId === S.activeCar);
     if (car) S.carPos = { x: car.pos.x, z: car.pos.z, h: car.heading };
     for (const rec of S.vehicles) { const v = G.vehicles.list.find(o => o.recId === rec.id); if (v) rec.damage = Math.round(v.damage); }

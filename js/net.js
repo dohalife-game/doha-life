@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Character } from './character.js';
 import { Vehicle, RIMS, TINTS } from './vehicles.js';
 import { clamp, angleDamp, fmtQAR } from './util.js';
+import { newest } from './offline.js';
 
 const TOKEN_KEY = 'dohalife_token';
 const NAME_KEY = 'dohalife_name';
@@ -108,6 +109,11 @@ function lerpVeh(a, b, k) {
   return [a[0], a[1], a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k, a[5] + wrap(b[5] - a[5]) * k, b[6], b[7], b[8], b[9]];
 }
 
+// the look of the online character is remembered here, so a new offline game starts with the same person
+const LOOK_KEY = 'dohalife_look';
+export function keepLook(look) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (e) { } }
+export function lastLook() { try { const l = JSON.parse(localStorage.getItem(LOOK_KEY)); return l && typeof l === 'object' ? l : null; } catch (e) { return null; } }
+
 export class Net {
   constructor(G) {
     this.G = G; this.online = false; this.ws = null; this.me = null; this.rid = 0; this.pending = new Map(); this.inflight = 0; this.snap = null;
@@ -136,6 +142,20 @@ export class Net {
     try { this.ws && this.ws.close(); } catch (e) { }
   }
 
+  // The game can open without the server. Before playing online: wait for the server (free hosting sleeps when nobody
+  // plays and needs about a minute), then switch to a newer version of the game if there is one.
+  async ready(say) {
+    const gone = () => Object.assign(new Error('No internet connection. You can play the offline game, or try again when you are connected.'), { offline: true });
+    const slow = setTimeout(() => say('Waking up the server… up to a minute'), 3500), end = Date.now() + 120000;
+    try {
+      for (let bad = 0; ;) {
+        if (!navigator.onLine) throw gone();
+        try { const r = await fetch('api/health', { cache: 'no-store', signal: AbortSignal.timeout(80000) }); if (r.ok && (await r.json()).ok) break; } catch (e) { if (++bad > 2) throw gone(); }
+        if (Date.now() > end) throw gone(); await new Promise(r => setTimeout(r, 2000));
+      }
+      if (await newest(true, () => { clearTimeout(slow); say('Updating the game…'); })) await new Promise(r => setTimeout(r, 15000));
+    } finally { clearTimeout(slow); }
+  }
   connect() {
     return new Promise((resolve, reject) => {
       const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
@@ -295,7 +315,7 @@ export class Net {
     void force;
   }
   saveSoft() { if (!this.online) return; this.G.eco.capturePositions(); this.send({ t: 'save', s: this.G.eco.softState() }); }
-  sendLook() { this.send({ t: 'save', s: { look: this.G.state.look, created: true }, look: true }); }
+  sendLook() { keepLook(this.G.state.look); this.send({ t: 'save', s: { look: this.G.state.look, created: true }, look: true }); }
 
   update(dt) {
     const G = this.G;

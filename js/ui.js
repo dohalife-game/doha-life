@@ -241,7 +241,7 @@ export class UI {
       }
       case 'online': {
         const net = G.net;
-        if (!net || !net.online) return `<div class="card"><h3>🌐 Playing offline</h3><p class="sub">You are playing on this device only. To play with friends in the same Doha, return to the title screen (reload the page) and choose <b>Play Online</b>, then create an account.</p></div>`;
+        if (!net || !net.online) return `<div class="card"><h3>🌐 Playing offline</h3><p class="sub">This game is saved on this device only and is separate from your online account. It also works without internet. To play with friends in the same Doha, return to the title screen (reload the page) and choose <b>Play Online</b>, then create an account.</p></div>`;
         const r = net.room || {}, link = net.inviteLink(), esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         const players = [...net.players.values()];
         return `<div class="grid2"><div class="card"><h3>🌐 Your session</h3>
