@@ -281,8 +281,7 @@ export class UI {
         return G.homes.page();
       }
       case 'business': {
-        const biz = W.pois.filter(p => p.business);
-        return biz.map(p => { const own = S.businesses.includes(p.id); return `<div class="mission"><div><b>${own ? '✅ ' : ''}${p.name}</b><small>${p.type} · price ${fmtQAR(p.business.price)} · ~${fmtQAR(p.business.income)}/day</small></div><button class="btn" data-wp="${p.x},${p.z}">Locate</button></div>`; }).join('') + '<p class="sub">Walk into a business and use the "Business for sale" point to buy it. Profits are paid to your bank at midnight.</p>';
+        return G.shops.page();
       }
       case 'character': return `<div class="card"><h3>👤 Character studio</h3><p class="sub">Change your face, hair, beard, body, clothes and accessories on a rotating 3D preview. Save up to 8 characters and outfits.</p><div class="btns"><button class="btn" data-studio>Open the character studio</button></div></div>`;
       case 'settings': {
@@ -345,7 +344,7 @@ export class UI {
     const gq = m.querySelector('[data-gfx]'); if (gq) gq.onchange = () => { S.settings.quality = gq.value; S.settings.gfxUser = true; G.applyQuality(true); this.openPhone('settings'); };
     const ws = m.querySelector('[data-weather]'); if (ws) ws.onchange = () => G.sky.setWeather(ws.value);
     const sk = m.querySelector('[data-skip]'); if (sk) sk.onchange = () => { const v = sk.value; let add = 0; const t = S.time % 1440; if (v === 'sunset') add = (17 * 60 - t + 1440) % 1440; else if (v === 'night') add = (20 * 60 - t + 1440) % 1440; else if (v === 'morning') add = (7 * 60 - t + 1440) % 1440; else add = +v; S.time += add; this.toast('⏩ Time skipped to ' + fmtTime(S.time)); };
-    if (this.tab === 'properties') G.homes.bind(m); if (this.tab === 'vehicles') G.cars.bind(m);
+    if (this.tab === 'properties') G.homes.bind(m); if (this.tab === 'vehicles') G.cars.bind(m); if (this.tab === 'business') G.shops.bind(m);
     const sb = m.querySelector('[data-studio]'); if (sb) sb.onclick = () => openStudio(G);
   }
 

@@ -52,6 +52,7 @@ for q in CAT.get('more', []):  # homes, shops and fuel stations added later (too
     POIS[q['id']] = dict(q)
 life.setup(globals())
 import cars  # vehicle ownership; adds its actions to life.ACTIONS
+import biz as shops  # businesses
 LANDMARKS = {r[0]: dict(id=r[0], name=r[1], x=r[2], z=r[3]) for r in CAT['landmarks']}
 HIDDEN = [dict(name=r[0], x=r[1], z=r[2]) for r in CAT['hidden']]
 CARS, CAR_TYPES, OUTFITS, FURN, GOODS, BIZ = CAT['cars'], CAT['carTypes'], CAT['outfits'], CAT['furniture'], CAT['goods'], CAT['business']
@@ -74,7 +75,7 @@ SPEND_DEED_CATS = {'charity', 'mosque', 'fairness', 'neighbours', 'feeding', 'ki
 QUIET_DEEDS = {'greeting', 'cleaning', 'prayer', 'quran', 'mission'}  # not counted for "10 good deeds"
 PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture',
              'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes']
-LAZY = {'homes', 'vehicles'}  # bigger parts the browser never changes by itself: only sent when they changed
+LAZY = {'homes', 'vehicles', 'bizData'}  # bigger parts the browser never changes by itself: only sent when they changed
 SOFT = {'look', 'presets', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
         'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
 
@@ -543,7 +544,7 @@ class Player:
         self.seen, self.seen_room = {}, None
         self.place, self.sent = None, {}  # place: the building, for homes with the owner (poi7#12)
         self.grants, self.invites, self.knocks, self.rang = {}, {}, {}, {}
-        self.drove, self.car_offers = now(), {}
+        self.drove, self.car_offers, self.served = now(), {}, 0
         for c in st.get('vehicles', []):
             cars.fill_in(c, name)
 
@@ -780,7 +781,8 @@ def act(p, m):
             need(p.inside == iid or dist(ex, ez, pr['x'], pr['z']) < 40, 'Visit the business to buy it')
             need(pay_from_funds(st, pr['biz'][0]), 'not enough funds (cash + bank)')
             st['businesses'].append(iid)
-            st['bizData'][iid] = {'staff': 0, 'level': 1}
+            st['bizData'].pop(iid, None)
+            shops.fill_in(st, iid)
             tx(st, -pr['biz'][0], 'Business: ' + pr.get('bizName', pr['name']))
         elif kind == 'outfit':
             need(iid in OUTFITS, 'unknown outfit')
@@ -830,11 +832,12 @@ def act(p, m):
             tx(st, -price, 'Car customisation')
         elif kind in ('hire', 'expand'):
             need(iid in st['businesses'], 'not your business')
-            d = st['bizData'].setdefault(iid, {'staff': 0, 'level': 1})
+            d = shops.settle(st, iid)
             if kind == 'hire':
                 need(d['staff'] < BIZ['maxStaff'], 'fully staffed')
                 need(pay_from_funds(st, BIZ['hire']), 'not enough funds')
-                d['staff'] += 1
+                d['crew'].append(shops.person(iid))
+                d['staff'] = len(d['crew'])
                 tx(st, -BIZ['hire'], 'Hired staff')
             else:
                 need(d['level'] < BIZ['maxLevel'], 'already at maximum size')
@@ -883,12 +886,11 @@ def act(p, m):
         need(t - T.get('daily', 0) > 1080, 'too early')
         T['daily'] = t
         rent = sum(life.rent_of(st, x) for x in st['properties'] if x in POIS and x != st.get('home'))
-        biz = sum(biz_income(b, st['bizData'].get(b)) for b in st['businesses'] if b in POIS)
-        share = 0
+        biz, share = shops.daily(st), 0
         for row in db.q('SELECT biz FROM partners WHERE uid=?', p.uid):
             if row[0] in POIS:
                 share += POIS[row[0]]['biz'][1] * BIZ['partnerStake']
-        biz = round((biz + share) * random.uniform(0.85, 1.15))
+        biz = round(biz + share * random.uniform(0.85, 1.15))
         st['bank'] += rent + biz
         S['earned'] += rent + biz
         if rent + biz:

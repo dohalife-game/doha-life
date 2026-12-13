@@ -153,6 +153,25 @@ class Rules(unittest.TestCase):
         key = 'h1#%dg' % a.uid; self.assertEqual(life.place(a, key), ('h1', key)); self.assertEqual(life.place(b, key), (None, None))
         do(a, a='psell', prop='h1'); self.assertFalse([c for c in st['vehicles'] if c.get('at')])
 
+    def test_businesses(self):
+        """Goods, prices, staff, till, serving and selling a shop follow the server's rules"""
+        import biz
+        a, b = self.a, self.b; st = a.st; do = lambda p, **m: s.act(p, m) or p.ws.out[-1]; funds = lambda p: p.st['money'] + p.st['bank']
+        pid = 'poi43'; real = s.now; clock = [real()]; s.now = lambda: clock[0]; self.addCleanup(setattr, s, 'now', real)
+        self.no(a, a='bget', prop=pid); a.inside = pid; m0 = funds(a); do(a, a='buy', kind='business', id=pid); self.assertEqual(funds(a), m0 - s.POIS[pid]['biz'][0]); d = st['bizData'][pid]
+        do(a, a='bget', prop=pid); self.assertEqual(len(d['cand']), 4); self.assertLess(biz.resale(pid, d), s.POIS[pid]['biz'][0])
+        for k in (0, 1): self.no(b, a='bprice', prop=pid, i=0, pct=100 + k)
+        do(a, a='bprice', prop=pid, i=0, pct=120); self.assertEqual(d['pr'][0], 120); self.no(a, a='bprice', prop=pid, i=9, pct=100)
+        m0 = funds(a); do(a, a='bhire', prop=pid, k=0); self.assertEqual([funds(a), d['staff'], len(d['crew'])], [m0 - s.BIZ['hire'], 1, 1]); do(a, a='bfire', prop=pid, k=0); self.assertEqual(d['staff'], 0); self.no(a, a='bfire', prop=pid, k=0)
+        m0 = funds(a); do(a, a='border', prop=pid, i='all'); self.assertLess(funds(a), m0); self.assertEqual(d['st'], [biz.cap(pid, d, i) for i in range(5)]); self.no(a, a='border', prop=pid, i='all')
+        do(a, a='bup', prop=pid, what='sign'); self.no(a, a='bup', prop=pid, what='sign'); self.no(a, a='bup', prop=pid, what='casino'); do(a, a='bpromo', prop=pid); self.no(a, a='bpromo', prop=pid)
+        # one day passes: sales fill the till, and a long absence does not count for more than a day without a manager
+        self.no(a, a='bcollect', prop=pid); clock[0] += 1440; do(a, a='bget', prop=pid); day = d['till']; self.assertGreater(day, 500); m0 = funds(a); do(a, a='bcollect', prop=pid); self.assertEqual(funds(a), m0 + int(day))
+        clock[0] += 1440 * 30; do(a, a='bget', prop=pid); self.assertLess(d['till'], day * 2)
+        # serving: one customer at a time, only inside the shop
+        n = d['st'][1]; m0 = st['money']; a.served = 0; do(a, a='bserve', prop=pid, i=1, ok=1, q=1); self.assertEqual(d['st'][1], n - 1); self.assertGreater(st['money'], m0); self.no(a, a='bserve', prop=pid, i=1, ok=1, q=1); self.no(b, a='bserve', prop=pid, i=1, ok=1, q=1)
+        m0 = funds(a); worth = biz.resale(pid, d) + int(d['till']); do(a, a='bsell', prop=pid); self.assertEqual(funds(a), m0 + worth); self.assertNotIn(pid, st['businesses']); self.no(a, a='bsell', prop=pid)
+
     def test_progress_survives_restart(self):
         s.act(self.b, {'a': 'spend', 'amt': 100, 'why': 'x'}); s.flush(self.b)
         self.assertEqual(s.load_user(self.b.uid)[2]['money'], 499_900)

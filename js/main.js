@@ -15,6 +15,7 @@ import { Player } from './player.js';
 import { CameraRig } from './camera.js';
 import { VehicleManager } from './vehicles.js';
 import { Cars } from './garage.js';
+import { Shops } from './business.js';
 import { Traffic } from './traffic.js';
 import { NPCManager } from './npcs.js';
 import { Economy, defaultState, mergeState } from './economy.js';
@@ -76,7 +77,7 @@ async function boot() {
   G.cam = new CameraRig(G);
   G.eco = new Economy(G);
   G.prayer = new Prayer(G);
-  G.interiors = new Interiors(G); G.homes = new Homes(G); G.cars = new Cars(G);
+  G.interiors = new Interiors(G); G.homes = new Homes(G); G.cars = new Cars(G); G.shops = new Shops(G);
   G.traffic = new Traffic(G);
   G.npcs = new NPCManager(G);
   G.deeds = new Deeds(G); G.deeds.buildLitter();
@@ -302,7 +303,7 @@ function loop() {
     G.net.update(dt);
     (G.blobs ||= new Blobs(G)).update();
     G.prayer.update();
-    G.interact.update(dt); G.homes.update(dt); G.cars.update(dt);
+    G.interact.update(dt); G.homes.update(dt); G.cars.update(dt); G.shops.update(dt);
     G.world.update(dt, G.env);
     G.cam.update(dt);
     G.audio.update(dt);

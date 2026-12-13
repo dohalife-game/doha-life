@@ -4,7 +4,7 @@ import { GeoAccum, Colliders } from './geo.js';
 import * as T from './textures.js';
 import { Character, randomLook } from './character.js';
 import { Vehicle, CATALOG, PAINTS, catalog, RIMS, RIMCOL, CABIN } from './vehicles.js';
-import { FOOD, GOODS, OUTFITS, BIZ_RULES } from './economy.js';
+import { FOOD, GOODS, OUTFITS } from './economy.js';
 import { fmtQAR, mulberry32 } from './util.js';
 import { SKIN } from './character.js';
 
@@ -234,7 +234,7 @@ export class Interiors {
       }
     }
     // business management spot
-    if (poi.business) this.spot(-w / 2 + 2, d / 2 - 2, 1.8, S.businesses.includes(poi.id) ? 'Manage your business' : (G.net?.partners || []).some(x => x.biz === poi.id) ? 'Partner business' : `Business for sale (${fmtQAR(poi.business.price)})`, () => this.businessMenu(poi));
+    if (poi.business) { this.spot(-w / 2 + 2, d / 2 - 2, 1.8, S.businesses.includes(poi.id) ? 'Manage your business' : (G.net?.partners || []).some(x => x.biz === poi.id) ? 'Partner business' : `Business for sale (${fmtQAR(poi.business.price)})`, () => this.businessMenu(poi)); G.shops.furnish(this, poi, w, d, h, A, plant); }
     // build meshes
     for (const [key, acc] of bins) {
       const mat = key.startsWith('prod') ? this.prod[+key.slice(4)] : M[key];
@@ -350,32 +350,8 @@ export class Interiors {
       ];
     }) });
   }
-  businessMenu(poi) {
-    const G = this.G, S = G.state, b = poi.business;
-    const partner = (G.net?.partners || []).find(x => x.biz === poi.id && x.uid === G.net.me?.id);
-    if (S.businesses.includes(poi.id)) {
-      const d = S.bizData[poi.id] || { staff: 0, level: 1 };
-      const income = Math.round(b.income * (1 + BIZ_RULES.staffBonus * d.staff) * (1 + BIZ_RULES.levelBonus * (d.level - 1)));
-      const expandCost = Math.round(b.price * BIZ_RULES.expandFactor * d.level);
-      const partners = (G.net?.partners || []).filter(x => x.biz === poi.id && x.owner === G.net.me?.id).map(x => x.partnerName);
-      G.ui.menu({ title: '🏪 ' + poi.name + ' (yours)', subtitle: `Level ${d.level} · ${d.staff} staff · about ${fmtQAR(income)}/day, paid to your bank at midnight.${partners.length ? ' Partners: ' + partners.join(', ') : ''} Treat your staff fairly and pay them on time.`, items: [
-        { label: 'Work a shift with your staff (2h)', sub: `+${fmtQAR(Math.round(b.income * 0.15))} extra`, action: () => this.workShift(poi, 2, Math.round(b.income * 0.15), 'Business shift') },
-        { label: `👔 Hire an employee (${d.staff}/${BIZ_RULES.maxStaff})`, sub: `${fmtQAR(BIZ_RULES.hire)} · +8% daily profit`, disabled: d.staff >= BIZ_RULES.maxStaff, action: async () => { G.ui.closeAll(); const r = await G.eco.buy('hire', poi.id); if (r.ok) { G.ui.toast('👔 New employee hired. Fair wages, paid on time!'); } } },
-        { label: `🏗 Expand to level ${d.level + 1}`, sub: d.level >= BIZ_RULES.maxLevel ? 'Maximum size' : `${fmtQAR(expandCost)} · +40% daily profit`, disabled: d.level >= BIZ_RULES.maxLevel, action: async () => { G.ui.closeAll(); const r = await G.eco.buy('expand', poi.id); if (r.ok) G.ui.missionBanner('🏗 ' + poi.name, `Expanded to level ${d.level + 1}!`, true); } },
-        { label: '🤝 Invite a nearby player as a 30% partner', sub: G.net?.online ? 'They pay 30% of the price to you and receive 30% of daily profit' : 'Online only', disabled: !G.net?.online, action: () => this.partnerInvite(poi) },
-        { label: 'Give staff a bonus', sub: `${fmtQAR(500)} · +40 Hasanat`, action: () => { G.eco.donate(500, 'Staff bonus', 40, 'Rewarded your staff generously', 'fairness'); } },
-        { label: 'Donate today\'s leftovers to workers', sub: '+25 Hasanat (once a day)', action: () => { if (S.leftDay === S.day) { G.ui.toast('Already donated today.'); return; } S.leftDay = S.day; G.eco.deed(25, 'Donated food leftovers to workers', 'feeding'); } },
-      ] });
-    } else if (partner) {
-      G.ui.menu({ title: '🤝 ' + poi.name, subtitle: `You are a 30% partner with ${partner.ownerName}. Your share of the profit is paid to your bank each day.`, items: [{ label: 'Work a shift with the team (2h)', sub: `+${fmtQAR(Math.round(b.income * 0.1))}`, action: () => this.workShift(poi, 2, Math.round(b.income * 0.1), 'Partner shift') }] });
-    } else {
-      G.ui.confirm(`Buy ${poi.name} for ${fmtQAR(b.price)}?`, `Expected profit ~${fmtQAR(b.income)} per day (paid at midnight). Halal business only.`, async () => {
-        G.ui.closeAll();
-        const r = await G.eco.buy('business', poi.id);
-        if (r.ok) { G.ui.missionBanner('🏪 ' + poi.name, 'Mabrouk! You are now the owner.', true); G.audio.success(); G.eco.save(true); }
-      });
-    }
-  }
+  businessMenu(poi) { this.G.shops.open(poi); }
+  sizeOf(type) { return SIZES[type]; }
   partnerInvite(poi) {
     const G = this.G;
     const near = G.net.nearby(25);

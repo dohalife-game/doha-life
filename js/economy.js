@@ -194,13 +194,13 @@ export class Economy {
     switch (kind) {
       case 'car': { const c = G.catalog.cars[id]; if (c === undefined) return fail('Unknown car'); if (!this._payFunds(c)) return fail('Not enough funds (cash + bank)'); const vid = 'car' + Date.now(); S.vehicles.push({ id: vid, model: id, color: extra.color, damage: 0 }); S.activeCar = vid; S.stats.carsBought++; this.log(-c, 'Car: ' + id); this.afterBuy(kind, id, extra, { id: vid }); return { ok: true, id: vid }; }
       case 'property': { if (S.properties.includes(id)) return fail('Already yours'); if (!this._payFunds(poi.price)) return fail('Not enough funds (cash + bank)'); S.properties.push(id); this.log(-poi.price, 'Property: ' + poi.name); break; }
-      case 'business': { if (S.businesses.includes(id)) return fail('Already yours'); if (!this._payFunds(poi.business.price)) return fail('Not enough funds (cash + bank)'); S.businesses.push(id); S.bizData[id] = { staff: 0, level: 1 }; this.log(-poi.business.price, 'Business: ' + poi.name); break; }
+      case 'business': { if (S.businesses.includes(id)) return fail('Already yours'); if (!this._payFunds(poi.business.price)) return fail('Not enough funds (cash + bank)'); S.businesses.push(id); delete S.bizData[id]; G.shops.fillIn(poi); this.log(-poi.business.price, 'Business: ' + poi.name); break; }
       case 'outfit': { const o = OUTFITS.find(q => q.id === id); if (S.money < o.price) return fail('Not enough cash'); S.money -= o.price; S.wardrobe.push(id); this.log(-o.price, o.label); break; }
       case 'furniture': { const f = S.furniture[extra.prop] || (S.furniture[extra.prop] = {}); if (f[id]) return fail('Already installed'); if (S.money < FURNITURE[id]) return fail('Not enough cash'); S.money -= FURNITURE[id]; f[id] = true; this.log(-FURNITURE[id], 'Home: ' + id); break; }
       case 'tune': { const car = S.vehicles.find(c => c.id === id); const price = extra.what === 'finish' ? G.life.cars.finish[extra.val] : TUNING[extra.what]; if (extra.what === 'perf' && car.tuned) return fail('Already upgraded'); if (!this._payFunds(price)) return fail('Not enough funds'); if (extra.what === 'perf') car.tuned = true; else if (extra.what === 'paint') car.color = extra.color; else { car.opt = car.opt || {}; if (extra.what === 'rims') [car.opt.rim, car.opt.rimCol] = extra.val.split('|'); else car.opt[extra.what] = extra.val; } S.stats.tuned = (S.stats.tuned || 0) + 1; if (extra.what !== 'plate') car.mods = (car.mods || 0) + price; (car.log ||= []).unshift([Math.floor(Date.now() / 1000), { perf: 'Performance upgrade', rims: 'New rims', tint: 'Window tint', cabin: 'New interior', plate: 'New number plate', finish: 'Paint finish' }[extra.what] || 'Repainted', -price]); this.log(-price, 'Car customisation'); break; }
       case 'hire': case 'expand': {
-        const d = S.bizData[id] || (S.bizData[id] = { staff: 0, level: 1 });
-        if (kind === 'hire') { if (d.staff >= BIZ_RULES.maxStaff) return fail('Fully staffed'); if (!this._payFunds(BIZ_RULES.hire)) return fail('Not enough funds'); d.staff++; this.log(-BIZ_RULES.hire, 'Hired staff'); }
+        const d = G.shops.settle(poi);
+        if (kind === 'hire') { if (d.staff >= BIZ_RULES.maxStaff) return fail('Fully staffed'); if (!this._payFunds(BIZ_RULES.hire)) return fail('Not enough funds'); d.crew.push(G.shops.person(poi)); d.staff = d.crew.length; this.log(-BIZ_RULES.hire, 'Hired staff'); }
         else { if (d.level >= BIZ_RULES.maxLevel) return fail('Already at maximum size'); const cost = Math.round(poi.business.price * BIZ_RULES.expandFactor * d.level); if (!this._payFunds(cost)) return fail('Not enough funds'); d.level++; this.log(-cost, 'Business expansion'); }
         break;
       }
@@ -270,7 +270,7 @@ export class Economy {
     }
     let rent = 0, biz = 0;
     for (const id of S.properties) { const p = W.pois.find(q => q.id === id); if (p && S.home !== id) rent += G.homes.rent(id); }
-    for (const id of S.businesses) { const p = W.pois.find(q => q.id === id); if (p && p.business) { const d = S.bizData[id] || {}; biz += Math.round(p.business.income * (1 + BIZ_RULES.staffBonus * (d.staff || 0)) * (1 + BIZ_RULES.levelBonus * ((d.level || 1) - 1)) * (0.85 + Math.random() * 0.3)); } }
+    biz = G.shops.daily();
     if (rent + biz > 0) {
       S.bank += rent + biz; S.stats.earned += rent + biz;
       this.log(rent + biz, 'Rent & business income');
