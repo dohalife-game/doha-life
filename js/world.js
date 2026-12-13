@@ -193,7 +193,7 @@ export class World {
       // lamps, street palms, parked cars
       if (c < 6 && !rb) { const gap = c < 4 ? 34 : 30; for (let s = 12 + h1(a, 3) * 8; s < L - 8; s += gap) { const q = at(p, e.s, s), k = c < 4 ? (Math.round(s / gap) % 2 ? 1 : -1) : 1, o = w / 2 + 0.55; lamps.push({ x: q.x - q.dz * k * o + ox, z: q.z + q.dx * k * o + oz, rot: Math.atan2(-q.dz * k, q.dx * k), big: c < 4 }); }
         if (urban && c > 0 && c < 5 && !br && h1(name + 1, 5) > 0.3) for (let s = 20; s < L - 12; s += 15) { const q = at(p, e.s, s), k = h1(name, 7) > 0.5 ? 1 : -1; if (!e.med?.[k]) palms.push({ x: q.x - q.dz * k * (w / 2 + 2) + ox, z: q.z + q.dx * k * (w / 2 + 2) + oz, s: 0.85 + h1(s, a) * 0.3 }); }
-        if (c === 5 && L > 40 && urban) for (let s = 14; s < L - 12; s += 7) if (h1(s, a) < 0.3) { const q = at(p, e.s, s), k = h1(s, b) > 0.5 ? 1 : -1; t.park.push({ x: q.x - q.dz * k * (w / 2 - 1.05) + ox, z: q.z + q.dx * k * (w / 2 - 1.05) + oz, rot: Math.atan2(q.dx, q.dz) + (k < 0 ? Math.PI : 0), kind: 'street', key: t.k + 's' + t.park.length }); } }
+        if (c === 5 && L > 46 && w > 6.4 && urban) for (let s = 21; s < L - 20; s += 7) if (h1(s, a) < 0.4) { const q = at(p, e.s, s), k = h1(a, b) > 0.5 ? 1 : -1; t.park.push({ x: q.x - q.dz * k * (w / 2 - 1.05) + ox, z: q.z + q.dx * k * (w / 2 - 1.05) + oz, rot: Math.atan2(q.dx, q.dz) + (k < 0 ? Math.PI : 0), kind: 'street', key: t.k + 's' + t.park.length }); } }
       if (++cnt % 24 === 0) yield;
     }
     for (const [x, z, w, c, y] of disc.values()) { const r = w / 2 + 0.6; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.2832, b = (k + 1) / 12 * 6.2832; A('asphalt').flatTri([x, z], [x + Math.cos(a) * r, z + Math.sin(a) * r], [x + Math.cos(b) * r, z + Math.sin(b) * r], y, c); } }
@@ -201,14 +201,14 @@ export class World {
     // mapped walls and fences
     for (const u of d.u || []) { const p = pts(u, 1), h = u[0] ? 1.6 : 2.4; for (const s of [-1, 1]) wall(A(u[0] ? 'steel' : 'conc'), p, s * (u[0] ? 0.02 : 0.1), 0, h, u[0] ? [0.5, 0.5, 0.52] : [1.1, 1.05, 0.96], s); for (let k = 1; k < p.length; k++) t.col.seg(p[k - 1][0] + ox, p[k - 1][1] + oz, p[k][0] + ox, p[k][1] + oz, 0.14, h); }
     cnt = 0; const pv = { stone: Math.floor(rnd() * 7), villa: Math.floor(rnd() * 5), glass: Math.floor(rnd() * 6), shop: Math.floor(rnd() * 4) };
-    for (const b of d.b || []) { const bp = pts(b, 3); this.building(t, b, bp, A, X, pv, ox, oz); groundShade(X('shade'), bp, b[1] / 10); if (b[0] !== 10 && !this.inSouq(bp[0][0] + ox, bp[0][1] + oz)) { if (b[0] === 1) yard(this, t, b, bp, { A, X, occ, ox, oz, trees, palms, bushes }); else if (b[0] !== 6 || b[1] > 80) apron(A(b[1] > 420 ? 'plaza' : 'walk'), bp, b[1] > 420 ? 9 : b[0] === 5 ? 4 : 2.8); } if (++cnt % 14 === 0) yield; }
+    for (const b of d.b || []) { const bp = pts(b, 3); this.building(t, b, bp, A, X, pv, ox, oz); groundShade(X('shade'), bp, b[1] / 10); let yd; if (b[0] !== 10 && !this.inSouq(bp[0][0] + ox, bp[0][1] + oz)) { if (b[0] === 1) yd = yard(this, t, b, bp, { A, X, occ, ox, oz, trees, palms, bushes }); else if (b[0] !== 6 || b[1] > 80) apron(A(b[1] > 420 ? 'plaza' : 'walk'), bp, b[1] > 420 ? 9 : b[0] === 5 ? 4 : 2.8); } this.doorFor(t, b, bp, X, occ, ox, oz, yd); if (++cnt % 14 === 0) yield; }
     yield; // dry desert tufts on empty plots
     for (let k = 0; k < 70; k++) { const x = (rnd() - 0.5) * 396, z = (rnd() - 0.5) * 396; if (!this.desertH(x + ox, z + oz) && !occ(x, z) && !occ(x + 2, z) && !occ(x - 2, z) && !occ(x, z + 2) && !occ(x, z - 2) && this.landAt(x + ox, z + oz) > 0.95 && !this.inSouq(x + ox, z + oz) && !(d.a || []).some(a => inPoly(pts(a, 1), x, z))) bushes.push({ x: x + ox, z: z + oz, s: 0.22 + rnd() * rnd() * 0.75, c: ['#e8cf96', '#cdb882', '#d8d09a', '#b5b07a'][k % 4] }); }
     for (const [k, x, z] of d.t || []) (k ? trees : palms).push({ x: x / 10, z: z / 10, s: 0.8 + h1(x, z) * 0.4 });
     const clear = l => l.filter(p => !occ(p.x - ox, p.z - oz, 1) && !this.roadLocal(t, p.x - ox, p.z - oz));
     yield; this.registerRoads(t); yield;
     for (const [src, dst] of [[bins, t.group], [det, t.detail]]) for (const k in src) { if (!src[k].p.length) continue; const m = new THREE.Mesh(src[k].geo(), M[k]), l = M[k].userData.layer; m.position.set(ox, 0, oz); m.matrixAutoUpdate = false; m.updateMatrix(); m.receiveShadow = true; m.castShadow = !l && k !== 'ground'; if (k === 'shade') m.receiveShadow = false; if (l) m.renderOrder = l * 0.1; dst.add(m); yield; }
-    t.group.add(t.detail); for (const o of t.extra || []) t.detail.add(o); t.props = new TileProps(this, t, { palms: clear(palms), trees: clear(trees), lamps, sigs, furn: clear(furn), bushes: clear(bushes) }); yield;
+    t.group.add(t.detail); for (const o of t.extra || []) t.detail.add(o); const fu = clear(furn); t.benches = fu.filter(e => e.k === 'bench'); t.props = new TileProps(this, t, { palms: clear(palms), trees: clear(trees), lamps, sigs, furn: fu, bushes: clear(bushes) }); yield;
     this.col.sets.push(t.col); const B = t.col.bounds(); t.col.x0 = B[0]; t.col.z0 = B[1]; t.col.x1 = B[2]; t.col.z1 = B[3];
     this.group.add(t.group); this.skyFor(t, false);
   }
@@ -231,6 +231,15 @@ export class World {
       for (let q = 2; q < poly.length; q++) g.flatTri(poly[0], poly[q - 1], poly[q], 0, tone);
       if (edge.length === 2) { const [a, b] = edge, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; let n = [dz / l, 0, -dx / l]; const out = this.landAt(mx + ox + n[0] * 4, mz + oz + n[2] * 4) < this.landAt(mx + ox - n[0] * 4, mz + oz - n[2] * 4); if (!out) n = [-n[0], 0, -n[2]]; const [p, q] = (b[0] - a[0]) * n[2] - (b[1] - a[1]) * n[0] > 0 ? [a, b] : [b, a]; A('conc').quad([p[0], -2, p[1]], [q[0], -2, q[1]], [q[0], 0.02, q[1]], [p[0], 0.02, p[1]], n, [[0, 0], [l, 0], [l, 2], [0, 2]], [0.85, 0.82, 0.76]); }
     }
+  }
+  // the entrance people use: on the wall facing the nearest street, or behind the gate of a villa
+  doorFor(t, b, p, X, occ, ox, oz, yd) {
+    const ty = b[0], n = p.length; if (ty > 8 || b[1] < 26 || yd?.closed) return; const KIND = ['home', 'home', 'home', 'office', 'shop', 'mosque', 'ind', 'civic', 'home'][ty]; let best = null;
+    if (yd?.gate) { const g = yd.gate; for (let r = 0.6; r < 14 && !best; r += 0.4) if (occ(g.x - g.nx * r, g.z - g.nz * r) === 1) best = { x: g.x - g.nx * (r - 0.45), z: g.z - g.nz * (r - 0.45), nx: g.nx, nz: g.nz, d: 1, via: { x: g.x + ox, z: g.z + oz } }; }
+    else for (let k = 0; k < n; k++) { const a = p[k], c = p[(k + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz); if (l < 3) continue; const nx = dz / l, nz = -dx / l, x = (a[0] + c[0]) / 2, z = (a[1] + c[1]) / 2; for (let r = 1.5; r < 27; r += 1.5) { const o = occ(x + nx * r, z + nz * r); if (o === 1) break; if (o === 2) { const d = r - Math.min(6, l * 0.25); if (!best || d < best.d) best = { x, z, nx, nz, d }; break; } } }
+    if (!best) return; const rot = Math.atan2(best.nx, best.nz), D = (k, w, h, o, dd, c, y = 0) => X(k).box(best.x + best.nx * o, y, best.z + best.nz * o, w, h, dd, rot, c), m = ty === 5;
+    if (m) { D('trim', 2.9, 3.5, 0.06, 0.16, [0.95, 0.9, 0.8]); D('wood2', 2.2, 3.1, 0.1, 0.16, [0.8, 0.7, 0.6]); } else if (ty === 1 || yd?.gate) { D('trim', 1.5, 2.5, 0.05, 0.12, [0.9, 0.86, 0.78]); D('wood2', 1.15, 2.25, 0.08, 0.12, W3); } else { D('steel', 2.1, 2.8, 0.06, 0.16, [0.2, 0.21, 0.23]); D('glassBlueV', 1.8, 2.6, 0.1, 0.14, [0.6, 0.72, 0.8]); D('trim', 3, 0.16, 0.8, 1.7, [0.5, 0.48, 0.45], 2.95); }
+    (t.doors ||= []).push({ x: best.x + ox + best.nx * 0.12, z: best.z + oz + best.nz * 0.12, nx: best.nx, nz: best.nz, kind: KIND, via: best.via });
   }
   building(t, b, p, A, X, pv, ox, oz) {
     const [ty, h10, sd] = b, h = h10 / 10, n = p.length, r = k => h1(sd, k), B = bounds(p), cx = (B[0] + B[2]) / 2, cz = (B[1] + B[3]) / 2, size = Math.sqrt((B[2] - B[0]) * (B[3] - B[1]));

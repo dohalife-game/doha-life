@@ -503,9 +503,14 @@ export class Character {
       t.elL = -bend - Math.max(0, -c) * 0.38 * walk; t.elR = -bend - Math.max(0, c) * 0.38 * walk; t.shLz = 0.1 + run * 0.1; t.shRz = -t.shLz;
       if (!(walk > 0.2) && st.phone) { t.shRx = -0.55; t.elR = -1.75; t.shRz = 0.18; t.headX = 0.32; }
       if (st.air) { direct = false; t.hipsY = hy; t.hipsX = 0.1; foot('L', 0.16, aH + 0.34, 0.35); foot('R', -0.16, aH + 0.16, 0.75); t.shLx = -0.5; t.shRx = -0.2; t.shLz = 0.5; t.shRz = -0.5; t.elL = t.elR = -0.7; }
-    } else if (mode === 'sit' || mode === 'drive' || mode === 'ride') {
+      if (st.umb) { t.shRx = -0.35; t.elR = -1.5; t.shRz = -0.02; } if (st.shield) { t.shLx = -1.75; t.elL = -1.75; t.shLz = -0.25; t.headX = 0.3; t.spineX += 0.12; }
+      if (st.broom) { hand('R', 0.02, 1.2, 0.3, -1, 0.1, 0.2, 0, 1, 0); hand('L', 0.02, 0.92, 0.4, -1, 0, 0.2, 0, 1, 0); t.aik = 1; }
+    } else if (mode === 'sweep') { const q = Math.sin(time * 3) * 0.09; t.spineX = 0.22; t.spineY = q * 1.6; hand('R', 0.02 - q, 1.17, 0.31, -1, 0.1, 0.2, 0, 1, 0); hand('L', 0.02 + q, 0.9, 0.41, -1, 0, 0.2, 0, 1, 0); t.aik = 1; t.headX = 0.3;
+    } else if (mode === 'shake') { const q = this._modeT < 1.7 ? Math.sin(time * 12) * 0.07 : 0; t.shRx = -0.74 + q; t.elR = -0.52 - q; t.shRz = 0.14; t.headX = 0.08; t.spineX = 0.06;
+    } else if (mode === 'heart') { hand('R', -0.04, hy + 0.31, 0.165 + fem * 0.02, -1, 0.1, 0, 0, 1, 0, 1, -0.7, -0.3); hand('L', 0.25, hy - 0.12, 0.04, 0, -1, 0.15, 0, 0, 1, 0.5, 0, -1); t.aik = 1; t.spineX = 0.1; t.headX = 0.16;
+    } else if (mode === 'sit' || mode === 'sittalk' || mode === 'sitwave' || mode === 'drive' || mode === 'ride') {
       t.ik = 0; t.hipsY = mode === 'ride' ? hy : hy - 0.48; t.hipLx = t.hipRx = -1.45; t.knL = t.knR = 1.4; t.hipLz = 0.08; t.hipRz = -0.08; t.ftL = t.ftR = 0.05;
-      const q = (st.steer || 0); if (mode !== 'sit') { t.shLx = -1.02 - q * 0.25; t.shRx = -1.02 + q * 0.25; t.elL = -0.62 + q * 0.2; t.elR = -0.62 - q * 0.2; t.shLz = -0.14 + q * 0.28; t.shRz = 0.14 + q * 0.28; t.spineX = -0.05; } else { t.shLx = t.shRx = -0.42; t.elL = t.elR = -0.75; }
+      const q = (st.steer || 0), sit = mode.startsWith('sit'); if (!sit) { t.shLx = -1.02 - q * 0.25; t.shRx = -1.02 + q * 0.25; t.elL = -0.62 + q * 0.2; t.elR = -0.62 - q * 0.2; t.shLz = -0.14 + q * 0.28; t.shRz = 0.14 + q * 0.28; t.spineX = -0.05; } else { t.shLx = t.shRx = -0.42; t.elL = t.elR = -0.75; if (st.phone) { t.shLx = t.shRx = -0.6; t.elL = t.elR = -1.5; t.shLz = -0.12; t.shRz = 0.12; t.headX = 0.34; } if (st.sip > 0.8 && mode === 'sit') { t.shRx = -0.95; t.elR = -2.1; t.shRz = 0.12; t.headX = -0.06; } if (mode === 'sittalk') { t.shRx = -0.6 + Math.sin(time * 3.1) * 0.2; t.elR = -1.2 + Math.sin(time * 2.3) * 0.3; t.headY = Math.sin(time * 0.8) * 0.4; } if (mode === 'sitwave') { t.shRx = -2.6; t.shRz = -0.3 + Math.sin(time * 9) * 0.25; t.elR = -0.5; } }
       if (mode === 'drive' && st.drop !== undefined) { // car seat: knees as high as the floor needs, shins forward
         const be = 0.95, up = Math.asin(clamp((ll * Math.cos(be) - st.drop / L.height) / lu, -0.2, 0.8)), th = Math.PI / 2 + up; t.hipLx = t.hipRx = -th; t.knL = t.knR = th - be; t.ftL = t.ftR = -0.35; t.hipLz = 0.1; t.hipRz = -0.06; t.spineX = -0.1; t.headX += 0.06;
         if (!st.wheel) { t.shLx = t.shRx = -0.5; t.elL = t.elR = -0.95; t.shLz = 0.05; t.shRz = -0.05; }
@@ -609,7 +614,7 @@ export class Character {
       R.mesh.geometry.attributes.position.needsUpdate = true;
     }
     this._n = (this._n || 0) + 1; if (first || this._n % (this.hi ? 2 : 5) === 0) { this.skirt.geometry.computeVertexNormals(); if (this.bisht) this.bisht.geometry.computeVertexNormals(); }
-    if (this.bisht) this.bisht.visible = !(this._mode === 'drive' || this._mode === 'ride' || this._mode === 'sit' || this._mode === 'cross');
+    if (this.bisht) this.bisht.visible = !(this._mode === 'drive' || this._mode === 'ride' || this._mode.startsWith('sit') || this._mode === 'cross');
   }
 }
 

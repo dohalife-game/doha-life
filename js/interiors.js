@@ -31,7 +31,7 @@ export class Interiors {
   floorAt() { return 0; }
 
   canEnter(poi) { return !!SIZES[poi.type] || poi.type === 'garage'; }
-  clear() { if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; }
+  clear() { this.G.crowd?.clear(); if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; }
   // the place other players share: in a home it also names the owner, so two owners of one address never meet inside
   key() {
     const p = this.poi, u = p?.type === 'garage' ? 'g' : ''; if (!p || this.G.mode !== 'inside') return null; if (p.type !== 'property' && !u) return p.id;
@@ -224,8 +224,7 @@ export class Interiors {
         A('wood').box(w / 2 - 1.2, 0.5, d / 2 - 3, 0.6, 1.0, 0.6); A('gold').box(w / 2 - 1.2, 1.02, d / 2 - 3, 0.3, 0.04, 0.05);
         this.col.box(w / 2 - 1.5, d / 2 - 3.3, w / 2 - 0.9, d / 2 - 2.7, 1.2);
         const imam = staff(0, -d / 2 + 2.6, 0, 'thobe');
-        for (let k = 0; k < 5; k++) { const c = staff(-6 + k * 3, -d / 2 + 5, Math.PI, 'thobe'); c.update(0.1, { mode: k % 2 ? 'julus' : 'qiyam' }); c.update(1, { mode: k % 2 ? 'julus' : 'qiyam' }); }
-        void imam;
+        this.imam = imam;
         this.spot(0, -d / 2 + 6.5, 3, 'Pray (salah)', () => this.G.prayer.pray(true, poi.name));
         this.spot(w / 2 - 2.2, d / 2 - 3, 1.8, 'Donate to the mosque', () => this.mosqueDonate(poi));
         this.spot(-w / 2 + 1.8, 0, 2, 'Read Qur\'an', () => this.readQuran());
@@ -240,6 +239,7 @@ export class Interiors {
       const mat = key.startsWith('prod') ? this.prod[+key.slice(4)] : M[key];
       const mesh = new THREE.Mesh(acc.toGeometry(), mat); mesh.receiveShadow = true; g.add(mesh);
     }
+    G.crowd.build(this, poi, w, d); if (type === 'mosque') G.crowd.imam = this.imam;
   }
 
   spot(x, z, r, label, action) { const s = { x, z, r, label, action }; if (typeof label === 'function') Object.defineProperty(s, 'label', { get: label }); this.spots.push(s); }

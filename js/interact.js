@@ -15,7 +15,7 @@ export class Interact {
 
   candidates() {
     const G = this.G, P = G.player, out = [];
-    if (G.mode === 'inside') return [...G.interiors.interactables(), ...G.quests.interactables(), ...this.remoteCandidates()];
+    if (G.mode === 'inside') return [...G.interiors.interactables(), ...G.quests.interactables(), ...this.remoteCandidates(), ...this.greetings(G.crowd.near(P.pos, 2.2))];
     const S = G.state;
     for (const p of G.world.pois) {
       if (Math.abs(p.x - P.pos.x) > 4 || Math.abs(p.z - P.pos.z) > 4 || p.type === 'fuel') continue;
@@ -27,16 +27,21 @@ export class Interact {
       } else out.push({ x: p.x, z: p.z, r: 2.4, label: `Enter ${p.name}`, action: () => G.interiors.enter(p) });
     }
     out.push(...G.deeds.interactables(), ...G.missions.interactables(), ...G.quests.interactables(), ...this.remoteCandidates());
-    // greet nearby pedestrians
-    let best = null, bd = 2.4;
-    for (const n of G.npcs.near(P.pos, 3)) {
-      if (n.special || n.state === 'down') continue;
+    out.push(...this.greetings(G.npcs.near(P.pos, 3))); return out;
+  }
+
+  // greet people near you, then talk to them
+  greetings(list) {
+    const G = this.G, P = G.player, S = G.state, out = []; let best = null, bd = 2.4;
+    for (const n of list) {
+      if (n.special || n.state === 'down' || n.state === 'flee' || n.from) continue;
       const d = Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z); if (d < bd) { bd = d; best = n; }
     }
-    if (best) out.push({ x: best.pos.x, z: best.pos.z, r: 2.4, label: 'Greet: "As-salamu alaykum"', action: () => {
+    if (best && best.known && best.who) out.push({ x: best.pos.x, z: best.pos.z, r: 2.4, label: `Talk to ${best.name}`, action: () => G.npcs.talk(best) });
+    else if (best) out.push({ x: best.pos.x, z: best.pos.z, r: 2.4, label: 'Greet: "As-salamu alaykum"', action: () => {
       G.npcs.greet(best); G.missions.onEvent('greet');
       if (S.greetDay !== S.day) { S.greetDay = S.day; S.greetN = 0; }
-      if (!this.greeted.has(best) && S.greetN < 20) { this.greeted.add(best); S.greetN++; G.eco.deed(1, 'Greeted someone with salam', 'greeting'); }
+      const key = best.who || best; if (!this.greeted.has(key) && S.greetN < 20) { this.greeted.add(key); S.greetN++; G.eco.deed(1, 'Greeted someone with salam', 'greeting'); }
     } });
     return out;
   }

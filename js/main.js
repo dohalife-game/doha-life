@@ -18,6 +18,7 @@ import { Cars } from './garage.js';
 import { Shops } from './business.js';
 import { Traffic } from './traffic.js';
 import { NPCManager } from './npcs.js';
+import { Crowd } from './crowd.js';
 import { Economy, defaultState, mergeState } from './economy.js';
 import { Quests } from './quests.js';
 import { Net, keepLook, lastLook } from './net.js';
@@ -79,7 +80,7 @@ async function boot() {
   G.prayer = new Prayer(G);
   G.interiors = new Interiors(G); G.homes = new Homes(G); G.cars = new Cars(G); G.shops = new Shops(G);
   G.traffic = new Traffic(G);
-  G.npcs = new NPCManager(G);
+  G.npcs = new NPCManager(G); G.crowd = new Crowd(G);
   G.deeds = new Deeds(G); G.deeds.buildLitter();
   G.missions = new Missions(G);
   G.quests = new Quests(G); await G.quests.load();
@@ -296,7 +297,7 @@ function loop() {
     G.player.update(dt);
     G.traffic.update(dt);
     G.vehicles.update(dt);
-    G.npcs.update(dt);
+    G.npcs.update(dt); G.crowd.update(dt);
     G.deeds.update(dt);
     G.missions.update(dt);
     G.quests.update(dt);

@@ -67,10 +67,11 @@ export class TileProps {
     for (const e of L.palms) t.col.circle(e.x, e.z, 0.28, 7); for (const e of L.trees) t.col.circle(e.x, e.z, 0.25, 4); for (const e of [...L.lamps, ...L.sigs]) t.col.circle(e.x, e.z, 0.16, 8);
   }
   lod(d) { const k = TileProps.dist || 1; for (const [m, D] of this.sets) m.visible = d < D * k; }
+  static clock() { return Date.now() / 1000 % 5000; } // same lights for all players
   static lightState(axis, t) { const c = t % 50, a = axis === 0 ? c : (c + 25) % 50; return a < 20 ? 'G' : a < 23 ? 'Y' : 'R'; }
   static update(W, dt, env) {
     const K = shared(); uni.uTime.value += dt; uni.uWind.value = env.wind; K.headM.emissiveIntensity = env.night * 5; K.poolM.opacity = env.night * 0.3; K.poolM.visible = env.night > 0.05;
-    for (const ax of [0, 1]) { const st = TileProps.lightState(ax, W.G.clock.total), [r, y, g] = K.tlMats[ax]; r.emissiveIntensity = st === 'R' ? 4 : 0.05; y.emissiveIntensity = st === 'Y' ? 4 : 0.05; g.emissiveIntensity = st === 'G' ? 4 : 0.05; }
+    for (const ax of [0, 1]) { const st = TileProps.lightState(ax, TileProps.clock()), [r, y, g] = K.tlMats[ax]; r.emissiveIntensity = st === 'R' ? 4 : 0.05; y.emissiveIntensity = st === 'Y' ? 4 : 0.05; g.emissiveIntensity = st === 'G' ? 4 : 0.05; }
   }
 }
 const last2 = (sets, g) => sets.find(s => s[0].geometry === g)?.[0];

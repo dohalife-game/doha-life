@@ -20,6 +20,7 @@ export class Blobs {
       for (const k of G.npcs.list) if (k.root.visible) who(k.pos, 0, k.mode);
       for (const v of G.vehicles.list) if (v.group.visible) put(v.pos.x, G.world.heightAt(v.pos.x, v.pos.z), v.pos.z, v.spec.w * 1.35, v.spec.len * 1.16, v.heading);
     }
+    else for (const k of G.crowd.list) who(k.pos, k.yaw, k.mode);
     M.count = n; M.instanceMatrix.needsUpdate = true;
   }
 }
