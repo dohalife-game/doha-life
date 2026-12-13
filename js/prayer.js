@@ -2,7 +2,7 @@
 import { PRAYERS } from './config.js';
 import { fmtTime } from './util.js';
 
-const QIBLA = Math.atan2(Math.sin(253.6 * Math.PI / 180), -Math.cos(253.6 * Math.PI / 180)); // direction of Makkah from Doha
+export const QIBLA = Math.atan2(Math.sin(253.6 * Math.PI / 180), -Math.cos(253.6 * Math.PI / 180)); // direction of Makkah from Doha
 // one rak'ah with the closing greeting: [posture, seconds]
 export const RAKAH = [['takbir', 1.3], ['qiyam', 2.4], ['ruku', 1.9], ['itidal', 1.3], ['sujud', 2.1], ['julus', 1.5], ['sujud', 2.1], ['julus', 2], ['salamR', 1.4], ['salamL', 1.4], ['julus', 0.8]];
 

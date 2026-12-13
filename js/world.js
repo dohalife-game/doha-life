@@ -208,7 +208,7 @@ export class World {
     const clear = l => l.filter(p => !occ(p.x - ox, p.z - oz, 1) && !this.roadLocal(t, p.x - ox, p.z - oz));
     yield; this.registerRoads(t); yield;
     for (const [src, dst] of [[bins, t.group], [det, t.detail]]) for (const k in src) { if (!src[k].p.length) continue; const m = new THREE.Mesh(src[k].geo(), M[k]), l = M[k].userData.layer; m.position.set(ox, 0, oz); m.matrixAutoUpdate = false; m.updateMatrix(); m.receiveShadow = true; m.castShadow = !l && k !== 'ground'; if (k === 'shade') m.receiveShadow = false; if (l) m.renderOrder = l * 0.1; dst.add(m); yield; }
-    t.group.add(t.detail); for (const o of t.extra || []) t.detail.add(o); const fu = clear(furn); t.benches = fu.filter(e => e.k === 'bench'); t.props = new TileProps(this, t, { palms: clear(palms), trees: clear(trees), lamps, sigs, furn: fu, bushes: clear(bushes) }); yield;
+    t.group.add(t.detail); for (const o of t.extra || []) t.detail.add(o); const pl = clear(palms), tr = clear(trees), stems = [...pl, ...tr], fu = clear(furn).filter(e => e.k !== 'bench' || !stems.some(o => Math.abs(o.x - e.x) < 1.6 && Math.abs(o.z - e.z) < 1.6)); t.benches = fu.filter(e => e.k === 'bench'); t.props = new TileProps(this, t, { palms: pl, trees: tr, lamps, sigs, furn: fu, bushes: clear(bushes) }); yield;
     this.col.sets.push(t.col); const B = t.col.bounds(); t.col.x0 = B[0]; t.col.z0 = B[1]; t.col.x1 = B[2]; t.col.z1 = B[3];
     this.group.add(t.group); this.skyFor(t, false);
   }

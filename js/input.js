@@ -4,7 +4,7 @@ export class Input {
     this.canvas = canvas;
     this.keys = new Set(); this.pressedSet = new Set();
     this.mdx = 0; this.mdy = 0; this.wheel = 0; this.mouseDown = false;
-    this.locked = false; this.enabled = true;
+    this.locked = false; this.enabled = true; this.free = false; this.drag = false; // free: the phone is open, so the mouse pointer stays visible and dragging looks around
     this.gp = null; this.gpPrev = [];
     this.lastLookTime = 0; this.touch = { on: false, drive: false, x: 0, y: 0, run: false, gas: 0, brake: 0 }; // filled in by touch.js
     addEventListener('keydown', e => {
@@ -14,16 +14,16 @@ export class Input {
       this.keys.add(e.code);
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
-    addEventListener('mousemove', e => { if (this.locked) { this.mdx += e.movementX; this.mdy += e.movementY; this.lastLookTime = performance.now(); } });
-    canvas.addEventListener('mousedown', e => { this.mouseDown = true; if (!this.locked && this.enabled) this.lock(); if (e.button === 0) this.pressedSet.add('Mouse0'); if (e.button === 2) this.pressedSet.add('Mouse2'); });
-    addEventListener('mouseup', () => this.mouseDown = false);
+    addEventListener('blur', () => { this.keys.clear(); this.drag = false; });
+    addEventListener('mousemove', e => { if (this.locked || this.drag) { this.mdx += e.movementX; this.mdy += e.movementY; this.lastLookTime = performance.now(); } });
+    canvas.addEventListener('mousedown', e => { this.mouseDown = true; if (this.free) this.drag = true; else if (!this.locked && this.enabled) this.lock(); if (e.button === 0) this.pressedSet.add('Mouse0'); if (e.button === 2) this.pressedSet.add('Mouse2'); });
+    addEventListener('mouseup', () => this.mouseDown = this.drag = false);
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('wheel', e => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
+    addEventListener('wheel', e => { if (this.locked || this.free && e.target === canvas) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; });
     addEventListener('gamepadconnected', e => { this.gp = e.gamepad.index; window.G?.ui?.toast('🎮 Controller connected'); });
   }
-  lock() { if (this.touch.on) return; try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
+  lock() { if (this.touch.on || this.free) return; try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
   down(code) { return this.enabled && this.keys.has(code); }
   pressed(code) { return this.enabled && this.pressedSet.has(code); }

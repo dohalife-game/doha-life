@@ -15,7 +15,7 @@ export class Interact {
 
   candidates() {
     const G = this.G, P = G.player, out = [];
-    if (G.mode === 'inside') return [...G.interiors.interactables(), ...G.quests.interactables(), ...this.remoteCandidates(), ...this.greetings(G.crowd.near(P.pos, 2.2))];
+    if (G.mode === 'inside') return [...G.interiors.interactables(), ...G.quests.interactables(), ...this.remoteCandidates(), ...this.greetings(G.crowd.near(P.pos, 2.2)), ...G.social.seats()];
     const S = G.state;
     for (const p of G.world.pois) {
       if (Math.abs(p.x - P.pos.x) > 4 || Math.abs(p.z - P.pos.z) > 4 || p.type === 'fuel') continue;
@@ -27,7 +27,7 @@ export class Interact {
       } else out.push({ x: p.x, z: p.z, r: 2.4, label: `Enter ${p.name}`, action: () => G.interiors.enter(p) });
     }
     out.push(...G.deeds.interactables(), ...G.missions.interactables(), ...G.quests.interactables(), ...this.remoteCandidates());
-    out.push(...this.greetings(G.npcs.near(P.pos, 3))); return out;
+    out.push(...this.greetings(G.npcs.near(P.pos, 3)), ...G.social.seats(), ...G.social.interactables()); return out;
   }
 
   // greet people near you, then talk to them
@@ -62,7 +62,8 @@ export class Interact {
     const G = this.G, net = G.net, S = G.state;
     const help = (kind, after) => net.act('help', { to: r.id, kind }).then(res => { if (res.ok) { G.quests?.emit('mp:help'); after && after(); } else G.ui.toast('⚠ ' + res.err); });
     const items = [
-      { label: '👋 Greet: "As-salamu alaykum"', action: () => { G.ui.closeAll(); help('greet'); G.ui.bubble({ pos: G.player.pos, root: G.player.char.root }, 'As-salamu alaykum!', 2.5); net.send({ t: 'emote', e: 'wave' }); } },
+      { label: '👋 Greet: "As-salamu alaykum"', action: () => { G.ui.closeAll(); help('greet'); G.social.gesture('salam'); } },
+      { label: '🤝 Shake hands', action: () => { G.ui.closeAll(); G.social.askShake(r); } },
       { label: '💧 Give a bottle of water', sub: S.inventory.water ? `You have ${S.inventory.water}` : 'You have none — buy at a grocery', disabled: !S.inventory.water, action: () => { G.ui.closeAll(); S.inventory.water--; if (!S.inventory.water) delete S.inventory.water; help('water', () => G.ui.toast(`💧 You gave ${r.name} water.`)); } },
       ...[100, 500, 1000].map(a => ({ label: `🎁 Gift ${fmtQAR(a)}`, disabled: S.money < a, action: () => { G.ui.closeAll(); net.act('gift', { to: r.id, amt: a }).then(res => { if (res.ok) { G.ui.toast(`🎁 You gave ${r.name} ${fmtQAR(a)}.`); G.quests?.emit('mp:help'); } else G.ui.toast('⚠ ' + res.err); }); } })),
       { label: '🤲 Help them up', sub: r.anim === 'down' ? 'They are hurt' : 'Only when someone is hurt', disabled: r.anim !== 'down', action: () => { G.ui.closeAll(); help('up', () => G.ui.toast(`🤲 You helped ${r.name} up.`)); } },
@@ -129,7 +130,8 @@ export class Interact {
     if (G.mode !== 'inside') {
       marks.push(...G.missions.markers().map(m => ({ ...m, c: 0xffd34d })), ...G.quests.markers().map(m => ({ ...m, c: 0xffd34d })));
       marks.push(...G.deeds.markers().filter(m => m.beam || Math.hypot(m.x - P.x, m.z - P.z) < 400).map(m => ({ ...m, c: 0x3ddc84 })));
-      if (G.ui.waypoint) { marks.push({ ...G.ui.waypoint, c: 0x4da3ff }); if (Math.hypot(G.ui.waypoint.x - P.x, G.ui.waypoint.z - P.z) < 12) { G.ui.waypoint = null; G.ui.toast('📍 You have arrived.'); } }
+      if (G.ui.waypoint) marks.push({ ...G.ui.waypoint, c: 0x4da3ff }); // the GPS (nav.js) notices when you arrive
+      marks.push(...G.social.markers().map(m => ({ ...m, c: 0xff5fa8 })));
     }
     let b = 0;
     for (const m of marks) {

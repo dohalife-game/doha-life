@@ -172,6 +172,31 @@ class Rules(unittest.TestCase):
         n = d['st'][1]; m0 = st['money']; a.served = 0; do(a, a='bserve', prop=pid, i=1, ok=1, q=1); self.assertEqual(d['st'][1], n - 1); self.assertGreater(st['money'], m0); self.no(a, a='bserve', prop=pid, i=1, ok=1, q=1); self.no(b, a='bserve', prop=pid, i=1, ok=1, q=1)
         m0 = funds(a); worth = biz.resale(pid, d) + int(d['till']); do(a, a='bsell', prop=pid); self.assertEqual(funds(a), m0 + worth); self.assertNotIn(pid, st['businesses']); self.no(a, a='bsell', prop=pid)
 
+    def test_messages_groups_events(self):
+        """Only friends write to each other, groups and events follow their rules, transfers come from the bank"""
+        a, b = self.a, self.b; c = player('ccc'); s.join_room(c); do = lambda p, **m: s.act(p, m); real = s.now; clock = [real()]; s.now = lambda: clock[0]; self.addCleanup(setattr, s, 'now', real)
+        got = lambda p, k: [m for m in p.ws.out if m.get('kind') == k]
+        self.no(a, a='msgsend', to=b.uid, x='hi'); s.db.w("INSERT INTO friends (a,b,st) VALUES (?,?,'ok')", b.uid, a.uid)
+        r = do(a, a='msgsend', to=b.uid, x='Salam <b>'); self.assertEqual(r['c'], 'd:%d:%d' % (a.uid, b.uid)); self.assertEqual(len(got(b, 'msg')), 1)
+        o = do(b, a='social'); self.assertEqual([o['chats'][0]['new'], o['chats'][0]['name']], [1, 'aaa']); self.assertEqual(len(do(b, a='msgget', c=r['c'])['msgs']), 1); self.assertEqual(do(b, a='social')['chats'][0]['new'], 0)
+        self.no(c, a='msgget', c=r['c']); self.no(c, a='msgsend', c=r['c'], x='x'); self.no(a, a='msgget', c='d:%d:%d' % (b.uid, a.uid)); self.no(a, a='msgsend', to=b.uid, x='   ')
+        for i in range(140):
+            clock[0] += 5; do(a, a='msgsend', to=b.uid, x='n%d' % i)
+        self.assertLessEqual(s.db.one('SELECT COUNT(*) FROM msgs')[0], 121); self.assertEqual(do(a, a='msgget', c=r['c'])['msgs'][-1]['x'], 'n139')
+        # groups: only friends are invited, strangers cannot read, the leader passes on
+        g = do(a, a='groupnew', name='Car club', icon='x', ids=[b.uid, c.uid]); self.assertEqual(g['asked'], 1); g = g['g']; self.no(b, a='msgsend', c='g:%d' % g, x='early'); self.no(c, a='groupans', g=g, ok=True); do(b, a='groupans', g=g, ok=True)
+        clock[0] += 60; do(b, a='msgsend', c='g:%d' % g, x='hello all'); self.assertEqual(got(a, 'msg')[-1]['g'], 'Car club'); self.no(c, a='msgget', c='g:%d' % g); self.no(b, a='groupleave', g=g, id=a.uid)
+        do(a, a='groupleave', g=g); self.assertEqual(s.db.one('SELECT owner FROM groups WHERE id=?', g)[0], b.uid); do(b, a='groupleave', g=g); self.assertEqual(s.db.one('SELECT COUNT(*) FROM groups')[0] + s.db.one("SELECT COUNT(*) FROM msgs WHERE chat LIKE 'g:%'")[0], 0)
+        # events: place, time, people; the reward needs a second real person and is paid once
+        self.no(a, a='eventnew', kind='party', who='all', mins=0, x=0, z=0); self.no(a, a='eventnew', kind='meet', who='all', mins=7, x=0, z=0)
+        e = do(a, a='eventnew', kind='meet', who='friends', mins=30, x=a.x, z=a.z, name='', place='Corniche')['id']; self.assertEqual(len(do(b, a='social')['events']), 1); self.assertEqual(do(c, a='social')['events'], []); self.no(c, a='eventgo', id=e, ok=True); do(b, a='eventgo', id=e, ok=True)
+        self.no(a, a='eventhere', id=e); clock[0] += 25 * 60; h = a.st['hasanat']; do(a, a='eventhere', id=e); self.assertEqual(a.st['hasanat'], h); self.no(a, a='eventhere', id=e)
+        b.x, b.z = a.x + 500, a.z; b.inside = None; self.no(b, a='eventhere', id=e); b.x = a.x; hb = b.st['hasanat']; self.assertEqual(do(b, a='eventhere', id=e)['here'], 2); self.assertEqual([a.st['hasanat'] - h, b.st['hasanat'] - hb], [15, 15]); self.no(b, a='eventend', id=e)
+        clock[0] += 3 * 3600; self.assertEqual(do(a, a='social')['events'], []); self.assertEqual(s.db.one('SELECT COUNT(*) FROM going')[0], 0)
+        # transfer and handshake
+        a.st['bank'] = 3000; n = b.st['bank']; self.no(a, a='transfer', to=c.uid, amt=10); self.no(a, a='transfer', to=b.uid, amt=3001); self.no(a, a='transfer', to=b.uid, amt=-5); do(a, a='transfer', to=b.uid, amt=1000); self.assertEqual([a.st['bank'], b.st['bank']], [2000, n + 1000])
+        self.no(b, a='shake', to=a.uid, ok=True); do(a, a='shake', to=b.uid); do(b, a='shake', to=a.uid, ok=True); self.assertEqual(len(got(a, 'shakeGo')) + len(got(b, 'shakeGo')), 2); self.no(b, a='shake', to=a.uid, ok=True)
+
     def test_progress_survives_restart(self):
         s.act(self.b, {'a': 'spend', 'amt': 100, 'why': 'x'}); s.flush(self.b)
         self.assertEqual(s.load_user(self.b.uid)[2]['money'], 499_900)

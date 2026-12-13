@@ -1,6 +1,8 @@
 // Online multiplayer client: accounts, sessions (rooms), real-time remote players & cars, chat, friends,
 // server-validated actions. Talks to server/server.py over one WebSocket.
 import * as THREE from 'three';
+import { hold } from './npcs.js';
+import { GESTURES } from './social.js';
 import { Character } from './character.js';
 import { FINISHES, Vehicle, RIMS, TINTS } from './vehicles.js';
 import { clamp, angleDamp, fmtQAR } from './util.js';
@@ -25,7 +27,7 @@ function nameTag(name, friend) {
   return s;
 }
 
-const POSES = new Set(['drive', 'ride', 'sit', 'takbir', 'qiyam', 'ruku', 'itidal', 'sujud', 'julus', 'salamR', 'salamL', 'down', 'wave', 'help', 'talk', 'carry', 'door', 'cross']);
+const POSES = new Set(['drive', 'ride', 'sit', 'takbir', 'qiyam', 'ruku', 'itidal', 'sujud', 'julus', 'salamR', 'salamL', 'down', 'wave', 'help', 'talk', 'carry', 'door', 'cross', 'shake', 'heart', 'sittalk', 'sitwave', 'sitclap', 'clap', 'point', 'dua', 'beg']);
 
 class Remote {
   constructor(net, info) {
@@ -35,7 +37,7 @@ class Remote {
   }
   setLook(look) {
     const G = this.G;
-    if (this.char) { G.scene.remove(this.char.root); this.char.dispose(); }
+    if (this.char) { G.scene.remove(this.char.root); this.char.dispose(); this.held = this.prop = null; }
     this.look = look; this.char = new Character(look, { hi: true }); this.root = this.char.root;
     G.scene.add(this.char.root);
     if (this.tag) this.root.add(this.tag); else this.refreshTag();
@@ -95,8 +97,8 @@ class Remote {
     }
     this.root.visible = visible;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
-    const mode = POSES.has(this.anim) ? this.anim : 'move';
-    this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0, ...(mode !== 'drive' ? {} : this.vehicle ? this.vehicle.sit : this.guest ? { drop: this.guest.spec.drop } : {}) });
+    const cell = this.anim === 'phone' || this.anim === 'sitphone', mode = this.anim === 'sitphone' ? 'sit' : POSES.has(this.anim) ? this.anim : 'move'; hold(this, cell ? 'phone' : null);
+    this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0, phone: cell ? 2 : 0, ...(mode !== 'drive' ? {} : this.vehicle ? this.vehicle.sit : this.guest ? { drop: this.guest.spec.drop } : {}) });
     // keep name tags readable at distance
     const d = this.pos.distanceTo(G.camera.position);
     const k = clamp(d / 12, 0.45, 7); this.tag.scale.set(1.9 * k, 0.48 * k, 1);
@@ -238,7 +240,7 @@ export class Net {
         try { const u = new URL(location.href); u.searchParams.set('room', m.code); history.replaceState(null, '', u); } catch (e) { }
         G.ui.toast(`🌐 ${m.priv ? 'Private session' : 'Public session'}: ${m.name} · ${m.players.length + 1} player${m.players.length ? 's' : ''} online`, 5);
         this.chatSys(`You joined ${m.name} (code ${m.code}).`);
-        G.ui.refreshPhone?.('online');
+        G.ui.refreshPhone?.('online'); G.social.ready = false;
         break;
       }
       case 'pjoin': this.addPlayer(m); G.ui.refreshPhone?.('online'); break;
@@ -255,7 +257,7 @@ export class Net {
         break;
       }
       case 'chat': this.chatLine(m); break;
-      case 'emote': { const r = this.players.get(m.id); if (r) G.ui.bubble(r, m.e === 'wave' ? '👋' : '🙂', 2); break; }
+      case 'emote': { const r = this.players.get(m.id); if (r) G.ui.bubble(r, GESTURES[m.e]?.[5] || (m.e === 'wave' ? '👋' : '🙂'), 2.5); break; }
       case 'friends': this.friends = { list: m.list, reqs: m.reqs, sent: m.sent }; for (const r of this.players.values()) r.refreshTag(); G.ui.refreshPhone?.('online'); break;
       case 'ev': this.onEvent(m); break;
       case 'err': G.ui.toast('⚠ ' + m.msg, 5); break;
@@ -268,6 +270,7 @@ export class Net {
     switch (m.kind) {
       case 'home': case 'knock': case 'homeOpen': case 'homeNo': case 'homeInvite': case 'homeBye': G.homes.onEvent(m); break;
       case 'carOffer': case 'carSold': G.cars.onEvent(m); break;
+      case 'msg': case 'social': case 'groupInvite': case 'eventNew': case 'eventYes': case 'eventOff': case 'eventHere': case 'transfer': case 'shake': case 'shakeGo': case 'shakeNo': G.social.onEvent(m); break;
       case 'gift': G.ui.toast(`🎁 ${m.name} gave you ${fmtQAR(m.amt)}. Say JazakAllahu khayran!`, 5); G.ui.moneyPop(m.amt); G.audio.cash(); break;
       case 'greet': if (r) G.ui.bubble(r, 'As-salamu alaykum!', 3); G.ui.toast(`👋 ${m.name} greets you: "As-salamu alaykum!" — press E near them to reply.`, 4); break;
       case 'help': G.ui.toast(`🤝 ${m.name} ${m.what === 'water' ? 'gave you water' : m.what === 'up' ? 'helped you up' : m.what === 'repair' ? 'fixed your car' : 'helped you'}. Alhamdulillah!`, 5);
@@ -312,7 +315,7 @@ export class Net {
     const msg = { t: 's', p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], y: +P.yaw.toFixed(3), a: P.state === 'foot' ? (P.lastAnim?.mode || 'move') : P.state === 'drive' ? (v && v.type === 'moto' ? 'ride' : 'drive') : (P.lastAnim?.mode || P.busyMode || 'move'), sp: +(P.speedH || 0).toFixed(2),
       v: v ? [v.model.id, v.color, +v.pos.x.toFixed(2), +v.pos.y.toFixed(2), +v.pos.z.toFixed(2), +v.heading.toFixed(3), +v.speed.toFixed(2), +v.steer.toFixed(3), [v.opt.rim || '', v.opt.rimCol || '', v.opt.tint || '', v.opt.cabin || '', v.opt.plate || '', v.opt.finish || ''].join('|'), (v.braking ? 1 : 0) + (v.signal === 1 ? 2 : v.signal === -1 ? 4 : 0) + (v.hazard ? 8 : 0)] : 0,
       i: G.interiors.key(), rd: P.state === 'ride' ? P.rideId : 0 };
-    if (P.state === 'ride') msg.a = 'drive';
+    if (P.state === 'ride') msg.a = 'drive'; else if (P.texting) msg.a = msg.a === 'move' ? 'phone' : msg.a === 'sit' ? 'sitphone' : msg.a;
     this.send(msg);
     void force;
   }

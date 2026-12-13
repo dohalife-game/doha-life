@@ -50,6 +50,7 @@ export class Audio {
   success() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.5, 'triangle', 0.12, i * 0.11)); }
   error() { this.tone(220, 0.25, 'square', 0.08); this.tone(180, 0.3, 'square', 0.08, 0.12); }
   click() { this.tone(1200, 0.04, 'square', 0.04); }
+  clap() { for (let k = 0; k < 7; k++) this.burst(0.05, 2600, 0.1, 'bandpass', 0.15 + k * 0.39); }
   shutter() { this.burst(0.05, 3000, 0.3, 'highpass'); this.burst(0.06, 2000, 0.25, 'highpass', 0.08); }
   thunder() { this.burst(2.5, 200, 0.5, 'lowpass'); }
   // gentle notification for prayer time (not a recitation)

@@ -31,6 +31,9 @@ import { Prayer } from './prayer.js';
 import { Interiors } from './interiors.js';
 import { Homes } from './homes.js';
 import { UI } from './ui.js';
+import { Nav } from './nav.js';
+import { Social } from './social.js';
+import { Cell } from './cell.js';
 import { Interact } from './interact.js';
 import { Audio } from './audio.js';
 import { setAnisotropy } from './textures.js';
@@ -68,7 +71,7 @@ async function boot() {
 
   G.input = new Input(renderer.domElement); G.input.enabled = false;
   G.audio = new Audio(G);
-  G.ui = new UI(G);
+  G.ui = new UI(G); G.nav = new Nav(G); G.social = new Social(G); G.cell = new Cell(G);
   G.sky = new SkySystem(G);
   G.world = new World(G);
   scene.add(G.world.group);
@@ -251,7 +254,7 @@ function globalKeys() {
   const inp = G.input, ui = G.ui; if (G.homes.keys()) return;
   if (inp.pressed('Escape')) {
     if (photo) { photo = false; document.body.classList.remove('photo'); }
-    else if (ui.modalOpen) ui.closeAll(); else ui.openPhone('status');
+    else if (ui.modalOpen) ui.closeAll(); else if (G.cell.on) G.cell.close(); else G.cell.open('home');
     inp.consume('Escape');
   }
   if (ui.modalOpen === 'map' && inp.pressed('KeyM')) { ui.closeAll(); return; }
@@ -260,13 +263,13 @@ function globalKeys() {
   if (note && inp.pressed('KeyY')) note.querySelectorAll('button')[0]?.click();
   if (note && inp.pressed('KeyN')) note.querySelectorAll('button')[1]?.click();
   if (inp.pressed('KeyT') || inp.pressed('Enter')) { G.net.openChat(); return; }
-  if (inp.pressed('KeyO')) ui.openPhone('online');
+  ui.byKey = true; if (inp.pressed('KeyO')) ui.openPhone('online'); if (inp.pressed('KeyB')) ui.openPhone('gestures');
   if (inp.pressed('Tab')) ui.openPhone();
   if (inp.pressed('KeyM')) ui.openMap();
   if (inp.pressed('KeyJ')) ui.openPhone('missions');
   if (inp.pressed('KeyG')) ui.openPhone('deeds');
   if (inp.pressed('KeyI')) ui.openPhone('inventory');
-  if (inp.pressed('KeyV')) ui.openPhone('vehicles');
+  if (inp.pressed('KeyV')) ui.openPhone('vehicles'); ui.byKey = false;
   if (inp.pressed('KeyP') || (photo && inp.pressed('Mouse0'))) {
     if (!photo) { photo = true; document.body.classList.add('photo'); }
     else { G.missions.takePhoto(); photo = false; setTimeout(() => document.body.classList.remove('photo'), 150); }
@@ -304,11 +307,11 @@ function loop() {
     G.net.update(dt);
     (G.blobs ||= new Blobs(G)).update();
     G.prayer.update();
-    G.interact.update(dt); G.homes.update(dt); G.cars.update(dt); G.shops.update(dt);
+    G.interact.update(dt); G.social.update(dt); G.homes.update(dt); G.cars.update(dt); G.shops.update(dt);
     G.world.update(dt, G.env);
     G.cam.update(dt);
     G.audio.update(dt);
-    G.ui.update(dt);
+    G.nav.update(dt); G.ui.update(dt); G.cell.update(dt);
     // stats
     G.saveTimer += dt; if (G.saveTimer > (G.net.session ? 90 : 20)) { G.saveTimer = 0; if (G.player.state === 'foot' || G.player.state === 'drive') G.eco.save(true); }
   } else if (G.loadingArea) { return; } else {

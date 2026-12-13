@@ -23,7 +23,7 @@ export function touchText(s) {
 export const keyIcon = k => ICON[k] || k;
 export const TOUCH_HELP = `<div class="grid2"><div class="card"><h3>On foot</h3><div class="keys"><div>🕹 Drag on the left side to walk</div><div>👆 Drag on the right side to look around</div><div>🏃 Run on / off</div><div>⤴ Jump</div><div>✋ Talk, enter a building, pick up (hold for longer actions)</div><div>🚗 Get in a car</div></div></div>
   <div class="card"><h3>Driving</h3><div class="keys"><div>🕹 Drag left or right on the left side to steer</div><div>▲ Accelerate · ▼ Brake and reverse</div><div>🅿 Handbrake · 📯 Horn</div><div>◀ ▶ Indicators · ⚠ Hazard lights · 💡 Headlights</div><div>🚪 Get out (slow down first)</div></div>
-  <h3>Menus</h3><div class="keys"><div>🗺 Map: tap to set a waypoint, pinch to zoom</div><div>📱 Phone menu · 💬 Chat (online)</div><div>📷 Photo mode · 🎥 Change camera</div></div></div></div>`;
+  <h3>Menus</h3><div class="keys"><div>🗺 Map: tap to set a waypoint, pinch to zoom</div><div>📱 Smartphone with all apps · 💬 Chat (online)</div><div>📷 Photo mode · 🎥 Change camera</div></div></div></div>`;
 
 export class Touch {
   constructor(G) {

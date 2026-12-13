@@ -15,7 +15,7 @@ export class Player {
     this.lastStepPhase = 0; this.downT = 0; this.carry = false;
   }
   rebuild(look) {
-    if (this.char) { this.G.scene.remove(this.char.root); this.char.dispose(); }
+    if (this.char) { this.G.scene.remove(this.char.root); this.char.dispose(); this.held = this.prop = null; }
     this.char = new Character(look, { hi: true });
     this.G.scene.add(this.char.root);
     this.char.root.position.copy(this.pos);
@@ -166,7 +166,7 @@ export class Player {
     else ch.root.rotation.z = 0;
     // head looks toward camera direction while idle on foot
     if (this.state === 'foot') { const rel = wrapAngle(G.cam.yaw - this.yaw); anim.lookYaw = Math.abs(rel) < 1.9 ? clamp(rel, -1, 1) * 0.8 : 0; anim.lookPitch = G.cam.pitch * -0.4; }
-    anim.carry = this.carry;
+    anim.carry = this.carry; if (this.texting) anim.phone = 2;
     this.lastAnim = anim;
     ch.update(dt, anim);
   }
@@ -213,7 +213,7 @@ export class Player {
     // interactions
     if (!modal && inp.pressed('KeyF') && G.mode !== 'inside') { this.tryEnter(); }
     const turn = 0;
-    return { speed: this.speedH, mode: 'move', air: !this.grounded, accel: 0, turn };
+    return { speed: this.speedH, mode: this.gesture ? this.gesture.mode : 'move', air: !this.grounded, accel: 0, turn };
   }
 
   collideVehicles() {

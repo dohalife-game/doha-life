@@ -7,11 +7,12 @@ import { fmtQAR, fmtTime, clamp, mapFetch } from './util.js';
 import { FOOD, GOODS, OUTFITS, Economy } from './economy.js';
 import { CATALOG, catalog } from './vehicles.js';
 import { SKIN } from './character.js';
+import { esc } from './net.js';
 import { WEATHERS } from './sky.js';
 import { touchText, keyIcon, TOUCH_HELP } from './touch.js';
 
 const $ = id => document.getElementById(id);
-const ICON = { mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕', workshop: '🔧', fuel: '⛽' };
+export const ICON = { mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕', workshop: '🔧', fuel: '⛽' };
 
 export class UI {
   constructor(G) {
@@ -96,6 +97,7 @@ export class UI {
     c.translate(Wd / 2, Hd / 2); c.rotate(rot - Math.PI); c.scale(zoom, zoom);
     c.fillStyle = '#e4d9c3'; if (G.world.landAt(pos.x, pos.z) > 0.2 || G.world.roadAt(pos.x, pos.z, 4)) { } this.paintTiles(c, pos, 330);
     const toM = (x, z) => [x - pos.x, z - pos.z];
+    G.nav.paint(c, x => x - pos.x, z => z - pos.z, 5.5 / zoom, 420);
     // POIs
     c.font = '12px Segoe UI Emoji'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const p of G.world.pois) {
@@ -104,7 +106,7 @@ export class UI {
       c.save(); c.translate(mx, mz); c.rotate(-(rot - Math.PI)); c.scale(1 / zoom, 1 / zoom); c.fillText(ICON[p.type] || '•', 0, 0); c.restore();
     }
     const dot = (x, z, color, r = 4, glyph) => { const [mx, mz] = toM(x, z); let dx = mx, dz = mz; const L = Math.hypot(dx, dz), lim = (Wd / 2 - 8) / zoom; if (L > lim) { dx *= lim / L; dz *= lim / L; } c.save(); c.translate(dx, dz); c.rotate(-(rot - Math.PI)); c.scale(1 / zoom, 1 / zoom); if (glyph) { c.fillStyle = color; c.font = '14px Segoe UI Emoji'; c.fillText(glyph, 0, 0); } else { c.fillStyle = color; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke(); } c.restore(); };
-    for (const m of G.deeds.markers()) dot(m.x, m.z, '#3ddc84', 5, m.heart ? '💚' : null);
+    for (const m of G.deeds.markers()) dot(m.x, m.z, '#3ddc84', 5, m.heart ? '💚' : null); for (const e of G.social.markers()) dot(e.x, e.z, '#ff8ac0', 6);
     for (const m of G.missions.markers()) dot(m.x, m.z, '#ffd34d', 6);
     if (this.waypoint) dot(this.waypoint.x, this.waypoint.z, '#4da3ff', 6);
     for (const m of G.quests.markers()) dot(m.x, m.z, '#ffd34d', 6);
@@ -139,7 +141,7 @@ export class UI {
     const G = this.G, cv = $('mapCanvas'), c = cv.getContext('2d');
     const z = this.mapZoom; this.paintCity(c, cv.width, cv.height, this.mapCX, this.mapCZ, z);
     const toS = (x, zz) => [cv.width / 2 + (x - this.mapCX) * z, cv.height / 2 + (zz - this.mapCZ) * z];
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `${z > 0.3 ? 18 : 14}px Segoe UI Emoji`;
+    G.nav.paint(c, x => toS(x, 0)[0], zz => toS(0, zz)[1], 5); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `${z > 0.3 ? 18 : 14}px Segoe UI Emoji`;
     for (const p of G.world.pois) { if (z < 0.07 && p.type !== 'hospital' && p.type !== 'dealer' || (p.type === 'mosque' && z < 0.14)) continue; const [sx, sy] = toS(p.x, p.z); c.fillText(ICON[p.type] || '•', sx, sy); }
     for (const l of G.world.landmarks) { const [sx, sy] = toS(l.x, l.z); c.fillText(G.state.photos.includes(l.id) ? '✅' : '📷', sx, sy - 14); if (z > 0.05) { c.save(); c.font = 'bold 12px Segoe UI'; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.strokeText(l.name, sx, sy + 4); c.fillStyle = '#5a1030'; c.fillText(l.name, sx, sy + 4); c.restore(); } }
     const P = G.player.vehicle ? G.player.vehicle.pos : (G.mode === 'inside' ? G.interiors.outside : G.player.pos);
@@ -159,13 +161,17 @@ export class UI {
     if (this._dragMoved) { this._dragMoved = false; return; }
     const p = this.mapToWorld(e.clientX, e.clientY);
     if (this.waypoint && Math.hypot(this.waypoint.x - p.x, this.waypoint.z - p.z) < 14 / this.mapZoom) this.waypoint = null;
-    else this.setWaypoint(p.x, p.z);
+    else { const q = this.G.world.pois.map(o => [Math.hypot(o.x - p.x, o.z - p.z), o]).sort((a, b) => a[0] - b[0])[0], hit = q && this.mapZoom > 0.1 && q[0] < 12 / this.mapZoom && q[1]; this.setWaypoint(hit ? hit.x : p.x, hit ? hit.z : p.z, hit ? hit.name : ''); }
     this.drawFullMap();
   }
-  setWaypoint(x, z) { this.waypoint = { x, z }; this.taxiButton(); if (this.modalOpen !== 'map') this.toast('📍 Waypoint set — open the map (M) to take a taxi there'); }
+  setWaypoint(x, z, name) { this.waypoint = { x, z, name: name || '' }; this.taxiButton(); if (this.modalOpen !== 'map') this.toast(`🧭 The GPS shows you the way${name ? ' to ' + name : ''}.`, 2.5); }
+  fare() { const w = this.waypoint, P = this.G.nav.here, d = Math.hypot(w.x - P.x, w.z - P.z); return [d, Math.round(10 + d / 1000 * 2.2)]; }
   taxiButton() { // fast travel by taxi to the waypoint: the real city is big
-    const b = $('mapTaxi'); if (!b) return; const G = this.G, w = this.waypoint; if (!w) { b.classList.add('hidden'); return; } const P = G.player.vehicle ? G.player.vehicle.pos : G.player.pos, d = Math.hypot(w.x - P.x, w.z - P.z), fare = Math.round(10 + d / 1000 * 2.2); b.classList.remove('hidden'); b.textContent = `🚕 Taxi to waypoint · ${(d / 1000).toFixed(1)} km · ${fmtQAR(fare)}`;
-    b.onclick = () => { if (G.mode === 'inside') { this.toast('Step outside first.'); return; } if (G.player.vehicle || G.player.state !== 'foot') { this.toast('Get out of your vehicle first.'); return; } if (G.quests.active && G.quests.active.steps[G.quests.active.i]?.noTaxi) { this.toast('You cannot take a taxi during this mission step.'); return; } if (!G.eco.spend(fare, 'Taxi ride')) return; this.closeAll(); G.travel(w.x, w.z); this.waypoint = null; };
+    const b = $('mapTaxi'); if (!b) return; if (!this.waypoint) { b.classList.add('hidden'); return; } const [d, fare] = this.fare(); b.classList.remove('hidden'); b.textContent = `🚕 Taxi to waypoint · ${(d / 1000).toFixed(1)} km · ${fmtQAR(fare)}`; b.onclick = () => this.ride();
+  }
+  taxi() { if (!this.waypoint) return; const [d, fare] = this.fare(), n = this.waypoint.name; this.confirm('🚕 Rawa Taxi', `${n ? esc(n) + ' · ' : ''}${(d / 1000).toFixed(1)} km · ${fmtQAR(fare)}`, () => { this.closeAll(); this.ride(); }); }
+  ride() {
+    const G = this.G, w = this.waypoint; if (!w) return; if (G.mode === 'inside') { this.toast('Step outside first.'); return; } if (G.player.vehicle || G.player.state !== 'foot') { this.toast('Get out of your vehicle first.'); return; } if (G.quests.active && G.quests.active.steps[G.quests.active.i]?.noTaxi) { this.toast('You cannot take a taxi during this mission step.'); return; } if (!G.eco.spend(this.fare()[1], 'Taxi ride')) return; this.closeAll(); G.cell.close(); G.travel(w.x, w.z); this.waypoint = null;
   }
 
   // ---------- generic menus ----------
@@ -178,8 +184,8 @@ export class UI {
     return m;
   }
   closeAll() {
-    $('modal').classList.add('hidden'); $('mapScreen').classList.add('hidden');
-    this.modalOpen = false;
+    const open = this.modalOpen; $('modal').classList.add('hidden'); $('mapScreen').classList.add('hidden');
+    this.modalOpen = false; if (!open) this.G.cell?.close(); // a menu opened from the phone leads back to the phone
     if (this.G.running) this.G.input.lock();
   }
   menu({ title, subtitle, items, swatches }) {
@@ -195,27 +201,14 @@ export class UI {
   }
 
   // ---------- phone / main menu ----------
-  openPhone(tab) {
-    if (tab) this.tab = tab;
-    const tabs = [['status', '📊 Status'], ['missions', '🎯 Missions'], ['online', '🌐 Online'], ['deeds', '💚 Good Deeds'], ['inventory', '🎒 Inventory'], ['vehicles', '🚗 Vehicles'], ['properties', '🏠 Properties'], ['business', '🏪 Businesses'], ['character', '👤 Character'], ['settings', '⚙ Settings'], ['help', '❔ Controls']];
-    const body = this.renderTab(this.tab);
-    const html = `<div class="panel phone"><div class="ph"><h2>Doha Life</h2><button class="x" data-close>✕</button></div>
-      <div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === this.tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
-      <div class="tabbody">${body}</div></div>`;
-    this.modalOpen = 'phone';
-    const m = this.showModal(html, 'wide');
-    m.querySelectorAll('.tab').forEach(b => b.onclick = () => { this.G.audio.click(); this.openPhone(b.dataset.tab); });
-    this.bindTab(m); if (this.touch) { const t = m.querySelector('.tab.on'), r = t?.parentElement; if (r) r.scrollLeft = t.offsetLeft - r.offsetLeft - r.clientWidth / 2 + t.offsetWidth / 2; }
-  }
+  openPhone(tab) { const C = this.G.cell; if (tab && C.on && C.app === tab && !this.modalOpen && this.byKey) { C.close(); return; } if (tab) C.open(tab, ''); else C.toggle(); } // the pages below are apps of the smartphone (cell.js)
   renderTab(tab) {
     const G = this.G, S = G.state, W = G.world;
     switch (tab) {
       case 'status': {
-        const pr = PRAYERS.map(p => `<div class="row"><span>${p.name} <span class="ar">${p.ar}</span></span><b>${fmtTime(p.t)} ${G.prayer.prayedToday(p.name) ? '✅' : ''}</b></div>`).join('');
-        return `<div class="grid2"><div class="card"><h3>💰 Finances</h3><div class="row"><span>Cash</span><b>${fmtQAR(S.money)}</b></div><div class="row"><span>Bank</span><b>${fmtQAR(S.bank)}</b></div><div class="row"><span>Total earned</span><b>${fmtQAR(S.stats.earned)}</b></div><div class="row"><span>Given in charity</span><b>${fmtQAR(S.stats.charity)}</b></div><div class="row"><span>Deliveries · Taxi fares</span><b>${S.stats.deliveries} · ${S.stats.fares}</b></div>
-          <h3>Recent transactions</h3><div class="scroll">${S.transactions.slice(0, 12).map(t => `<div class="row"><span>${t.r}</span><b class="${t.a < 0 ? 'neg' : 'pos'}">${t.a < 0 ? '-' : '+'}${fmtQAR(Math.abs(t.a))}</b></div>`).join('') || '<i>None yet</i>'}</div></div>
-          <div class="card"><h3>🕌 Prayer times (Doha)</h3>${pr}<h3>Health</h3><div class="row"><span>Health</span><b>${Math.round(S.health)}%</b></div><div class="row"><span>Stamina</span><b>${Math.round(S.stamina)}%</b></div>
-          <div class="btns"><button class="btn" data-act="save">💾 Save game</button><button class="btn" data-act="prayhere">🧎 Pray here</button></div></div></div>`;
+        const r = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
+        return `<div class="grid2"><div class="card"><h3>❤ Health</h3>${r('Health', Math.round(S.health) + '%')}${r('Stamina', Math.round(S.stamina) + '%')}${S.settings.ramadan ? r('Fasting', S.fasting ? 'Yes' : 'No') : ''}<h3>📈 Your life in Doha</h3>${r('Days', S.day)}${r('Cash and bank', fmtQAR(S.money + S.bank))}${r('Homes · cars · businesses', `${S.properties.length} · ${S.vehicles.length} · ${S.businesses.length}`)}${r('Missions completed', G.quests.totalDone())}${r('Deliveries · taxi fares', `${S.stats.deliveries} · ${S.stats.fares}`)}${r('Driven with your cars', S.vehicles.reduce((s, v) => s + (v.odo || 0), 0).toFixed(1) + ' km')}${r('Photos of sights', `${S.photos.length} / ${W.landmarks.length}`)}</div>
+          <div class="btns"><button class="btn" data-act="save">💾 Save game</button><button class="btn ghost" data-go="bank">🏦 Bank</button><button class="btn ghost" data-go="prayer">🕌 Prayer times</button></div></div>`;
       }
       case 'missions': {
         const Q = G.quests, f = this.qFilter || 'all', fc = this.qCat || 'all';
@@ -253,11 +246,8 @@ export class UI {
             <div class="copyrow"><input placeholder="Session code" maxlength="8" data-code><button class="btn sm" data-joincode>Join</button></div>
             <h3>👥 Players in this session</h3>${players.length ? players.map(p => `<div class="row"><span>${net.isFriend(p.id) ? '★ ' : ''}${esc(p.name)}${p.inside ? ' <small>(inside a building)</small>' : p.vehicle ? ' <small>(driving)</small>' : ''}</span><span>${p.inside ? '' : `<button class="btn sm ghost" data-wp="${p.pos.x.toFixed(0)},${p.pos.z.toFixed(0)}">📍</button>`}${net.isFriend(p.id) ? '' : `<button class="btn sm" data-addf="${esc(p.name)}">Add friend</button>`}</span></div>`).join('') : '<i>Nobody else yet — share your invite link!</i>'}
             <h3>🌍 Public sessions</h3><div class="btns"><button class="btn sm ghost" data-rooms>Refresh list</button></div>${(net.roomList || []).map(x => `<div class="row"><span>${esc(x.name)} <small>${x.n} online</small></span>${x.code === r.code ? '<b>here</b>' : `<button class="btn sm" data-join="${esc(x.code)}">Join</button>`}</div>`).join('')}</div>
-          <div class="card"><h3>★ Friends</h3><div class="copyrow"><input placeholder="Friend's username" maxlength="16" data-fname><button class="btn sm" data-fadd>Add friend</button></div>
-            ${net.friends.reqs.length ? `<h3>Friend requests</h3>${net.friends.reqs.map(q => `<div class="row"><span>${esc(q.name)}</span><span><button class="btn sm" data-facc="${q.id}">Accept</button><button class="btn sm ghost" data-fdec="${q.id}">Decline</button></span></div>`).join('')}` : ''}
-            ${net.friends.list.length ? net.friends.list.map(fr => `<div class="row"><span>${fr.online ? '🟢' : '⚪'} ${esc(fr.name)} ${fr.online && fr.room ? `<small>${fr.room === r.code ? 'in your session' : 'online'}</small>` : '<small>offline</small>'}</span><span>${fr.online && fr.room && fr.room !== r.code ? `<button class="btn sm" data-join="${esc(fr.room)}">Join</button>` : ''}${fr.online && fr.room !== r.code ? `<button class="btn sm ghost" data-finv="${fr.id}">Invite</button>` : ''}<button class="btn sm ghost" data-fdel="${fr.id}">✕</button></span></div>`).join('') : '<i>No friends yet. Add someone by username, or press E next to a player.</i>'}
-            ${net.friends.sent.length ? `<p class="sub">Waiting for: ${net.friends.sent.map(q => esc(q.name)).join(', ')}</p>` : ''}
-            <h3>💬 Chat</h3><p class="sub">Press <kbd>T</kbd> or <kbd>Enter</kbd> to chat with everyone in your session. Be kind — messages are filtered.</p>
+          <div class="card"><div class="btns"><button class="btn sm" data-go="friends">👥 My friends</button></div>
+            <h3>💬 Chat</h3><p class="sub">Press <kbd>T</kbd> or <kbd>Enter</kbd> to chat with everyone in your session. To write to one friend, use the Messages app. Be kind — messages are filtered.</p>
             <div class="btns"><button class="btn sm danger" data-act="logout">Log out (${esc(net.me?.name || '')})</button></div></div></div>`;
       }
       case 'deeds': {
@@ -298,7 +288,7 @@ export class UI {
       case 'help': if (this.touch) return TOUCH_HELP; return `<div class="grid2"><div class="card"><h3>On foot</h3><div class="keys">
         <div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Ctrl</kbd> slow walk</div><div><kbd>Space</kbd> jump</div><div><kbd>Mouse</kbd> look around</div><div><kbd>Wheel</kbd> zoom camera</div><div><kbd>C</kbd> switch shoulder</div><div><kbd>E</kbd> interact / enter buildings / greet</div><div><kbd>F</kbd> enter / exit vehicle</div><div><kbd>P</kbd> photo mode</div></div></div>
         <div class="card"><h3>Driving</h3><div class="keys"><div><kbd>W / S</kbd> accelerate / brake & reverse</div><div><kbd>A / D</kbd> steer</div><div><kbd>Space</kbd> handbrake</div><div><kbd>C</kbd> driver's view / outside view</div><div><kbd>Q / R</kbd> indicators</div><div><kbd>X</kbd> hazard lights</div><div><kbd>H</kbd> horn</div><div><kbd>L</kbd> headlights</div></div>
-        <h3>Menus</h3><div class="keys"><div><kbd>Tab</kbd> phone menu</div><div><kbd>M</kbd> map (click to set waypoint)</div><div><kbd>J</kbd> missions</div><div><kbd>G</kbd> good deeds</div><div><kbd>I</kbd> inventory</div><div><kbd>V</kbd> vehicles</div><div><kbd>T</kbd> / <kbd>Enter</kbd> chat (online)</div><div><kbd>O</kbd> online & friends</div><div><kbd>Esc</kbd> close / pause</div></div><p class="sub">🎮 Gamepad: left stick move, right stick camera, RT/LT drive, A jump, X interact, Y vehicle, Start menu.</p></div></div>`;
+        <h3>Menus</h3><div class="keys"><div><kbd>Tab</kbd> smartphone (drag the world with the mouse to look around)</div><div><kbd>B</kbd> gestures</div><div><kbd>M</kbd> map (click to set waypoint)</div><div><kbd>J</kbd> missions</div><div><kbd>G</kbd> good deeds</div><div><kbd>I</kbd> inventory</div><div><kbd>V</kbd> vehicles</div><div><kbd>T</kbd> / <kbd>Enter</kbd> chat (online)</div><div><kbd>O</kbd> online & friends</div><div><kbd>Esc</kbd> close / pause</div></div><p class="sub">🎮 Gamepad: left stick move, right stick camera, RT/LT drive, A jump, X interact, Y vehicle, Start menu.</p></div></div>`;
     }
     return '';
   }
@@ -319,11 +309,6 @@ export class UI {
       on('[data-join]', b => net.join(b.dataset.join));
       on('[data-rooms]', () => net.send({ t: 'rooms' }));
       on('[data-addf]', b => { net.send({ t: 'friendAdd', name: b.dataset.addf }); this.toast('Friend request sent.'); });
-      on('[data-fadd]', () => { const v = m.querySelector('[data-fname]').value.trim(); if (v) { net.send({ t: 'friendAdd', name: v }); this.toast('Friend request sent to ' + v + '.'); } });
-      on('[data-facc]', b => net.send({ t: 'friendAns', id: +b.dataset.facc, ok: true }));
-      on('[data-fdec]', b => net.send({ t: 'friendAns', id: +b.dataset.fdec, ok: false }));
-      on('[data-fdel]', b => net.send({ t: 'friendDel', id: +b.dataset.fdel }));
-      on('[data-finv]', b => { net.send({ t: 'invite', to: +b.dataset.finv }); this.toast('📨 Invitation sent.'); });
       m.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => e.stopPropagation()));
     }
     m.querySelectorAll('[data-eat]').forEach(b => b.onclick = () => { G.eco.eat(b.dataset.eat); this.openPhone('inventory'); });
@@ -366,7 +351,7 @@ export class UI {
   }
   bindCharacter(m, shop) {
     const G = this.G, S = G.state;
-    const refresh = () => { G.player.rebuild(S.look); if (G.net?.online) { clearTimeout(this._lookT); this._lookT = setTimeout(() => G.net.sendLook(), 600); } if (shop) this.openCharacter(true); else if (this.modalOpen === 'phone') this.openPhone('character'); };
+    const refresh = () => { G.player.rebuild(S.look); if (G.net?.online) { clearTimeout(this._lookT); this._lookT = setTimeout(() => G.net.sendLook(), 600); } if (shop) this.openCharacter(true); };
     m.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => { S.look.skin = b.dataset.skin; refresh(); });
     const bd = m.querySelector('[data-beard]'); if (bd) bd.onchange = () => { S.look.beard = bd.checked; refresh(); };
     const ht = m.querySelector('[data-height]'); if (ht) ht.onchange = () => { S.look.height = parseFloat(ht.value); refresh(); };
@@ -382,10 +367,10 @@ export class UI {
     if (o.set.head && L.outfit === 'abaya' && o.set.head !== 'shayla') { L.outfit = 'thobe'; L.cloth = '#f7f7f2'; L.female = false; }
   }
 
-  refreshPhone(tab) { if (this.modalOpen === 'phone' && this.tab === tab) { const sc = document.querySelector('#modal .tabbody')?.scrollTop || 0; this.openPhone(tab); const tb = document.querySelector('#modal .tabbody'); if (tb) tb.scrollTop = sc; } }
+  refreshPhone(tab) { const C = this.G.cell; if (!C) return; C.refresh(tab); if (tab === 'online') { for (const a of ['friends', 'friend', 'gestures']) C.refresh(a); C.badges(); } }
   notify(html, buttons = [], secs = 20) {
-    const box = $('notes'); if (!box) return;
-    const el = document.createElement('div'); el.className = 'note'; el.innerHTML = `<div>${html}</div><div class="nb"></div>`;
+    const box = $('notes'); if (!box) return; this.G.cell?.record(html.split(' ')[0], html.replace(/<[^>]*>/g, '').slice(html.indexOf(' ') + 1), '');
+    const el = document.createElement('div'); el.className = 'note'; el.innerHTML = `<div>${html}</div><div class="nb"></div>`; for (const o of [...box.children]) if (o.firstChild.innerHTML === el.firstChild.innerHTML) o.remove(); // the same news once only
     const nb = el.querySelector('.nb'); const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
     for (const [label, fn] of buttons) { const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = label + (this.touch ? '' : nb.children.length ? ' [N]' : ' [Y]'); b.onclick = () => { close(); fn && fn(); }; nb.appendChild(b); }
     box.appendChild(el); this.G.audio.chime(0.3); setTimeout(close, secs * 1000);
@@ -404,10 +389,11 @@ export class UI {
     const b = $('deedtoast'); b.innerHTML = `<b>💚 +${h} Hasanat</b><span>${text}</span>`; b.classList.add('show'); clearTimeout(this._dt); this._dt = setTimeout(() => b.classList.remove('show'), 3500);
   }
   missionBanner(title, text, good, bad) {
-    const b = $('banner'); b.innerHTML = `<h1>${title}</h1><p>${this.tt(text)}</p>`; b.className = 'banner show ' + (good ? 'good' : bad ? 'bad' : '');
+    this.G.cell?.record('📣', title, text || ''); const b = $('banner'); b.innerHTML = `<h1>${title}</h1><p>${this.tt(text)}</p>`; b.className = 'banner show ' + (good ? 'good' : bad ? 'bad' : '');
     clearTimeout(this._bt); this._bt = setTimeout(() => b.classList.remove('show'), 4200);
   }
   prayerBanner(p) {
+    this.G.cell?.record('🕌', p.name, 'It is time to pray.');
     const b = $('banner'); b.innerHTML = `<h1>🕌 ${p.name} <span class="ar">${p.ar}</span></h1><p>It is time for ${p.name} prayer. Visit a nearby mosque, or pray from the phone menu${this.touch ? '' : ' (Tab)'}.</p>`; b.className = 'banner show prayer';
     clearTimeout(this._bt); this._bt = setTimeout(() => b.classList.remove('show'), 6000);
   }
@@ -431,7 +417,7 @@ export class UI {
       const b = this.bubbles[i]; b.t -= dt;
       if (b.t <= 0 || !b.npc.root.parent) { b.el.remove(); this.bubbles.splice(i, 1); continue; }
       const p = this._v.set(b.npc.pos.x, b.npc.pos.y + 2.2, b.npc.pos.z).project(cam);
-      const vis = p.z < 1 && this.G.mode !== 'inside';
+      const vis = p.z < 1 && !(this.G.mode === 'inside' && this.G.npcs.list.includes(b.npc));
       b.el.style.display = vis ? 'block' : 'none';
       b.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
     }

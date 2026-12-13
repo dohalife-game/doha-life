@@ -15,6 +15,14 @@ SCHEMA = [
     'CREATE TABLE IF NOT EXISTS friends (a INTEGER NOT NULL, b INTEGER NOT NULL, st TEXT NOT NULL, PRIMARY KEY (a, b))',
     'CREATE TABLE IF NOT EXISTS recovery (uid INTEGER PRIMARY KEY, h TEXT NOT NULL, t INTEGER NOT NULL)',  # fingerprint of each player's recovery code
     'CREATE TABLE IF NOT EXISTS partners (biz TEXT NOT NULL, owner INTEGER NOT NULL, uid INTEGER NOT NULL, PRIMARY KEY (biz, owner, uid))',
+    # messages, groups and community events (social.py)
+    'CREATE TABLE IF NOT EXISTS msgs (id INTEGER PRIMARY KEY, chat TEXT NOT NULL, uid INTEGER NOT NULL, text TEXT NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS msgs_chat ON msgs (chat, id)',
+    'CREATE TABLE IF NOT EXISTS seen (uid INTEGER NOT NULL, chat TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (uid, chat))',
+    'CREATE TABLE IF NOT EXISTS groups (id INTEGER PRIMARY KEY, name TEXT NOT NULL, owner INTEGER NOT NULL, icon TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS gmembers (gid INTEGER NOT NULL, uid INTEGER NOT NULL, st TEXT NOT NULL, PRIMARY KEY (gid, uid))',
+    'CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL, t INTEGER NOT NULL, data TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS going (eid INTEGER NOT NULL, uid INTEGER NOT NULL, st TEXT NOT NULL, PRIMARY KEY (eid, uid))',
 ]
 
 class CloudError(Exception):

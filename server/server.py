@@ -53,6 +53,7 @@ for q in CAT.get('more', []):  # homes, shops and fuel stations added later (too
 life.setup(globals())
 import cars  # vehicle ownership; adds its actions to life.ACTIONS
 import biz as shops  # businesses
+import social  # messages, groups, events
 LANDMARKS = {r[0]: dict(id=r[0], name=r[1], x=r[2], z=r[3]) for r in CAT['landmarks']}
 HIDDEN = [dict(name=r[0], x=r[1], z=r[2]) for r in CAT['hidden']]
 CARS, CAR_TYPES, OUTFITS, FURN, GOODS, BIZ = CAT['cars'], CAT['carTypes'], CAT['outfits'], CAT['furniture'], CAT['goods'], CAT['business']
@@ -76,7 +77,7 @@ QUIET_DEEDS = {'greeting', 'cleaning', 'prayer', 'quran', 'mission'}  # not coun
 PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture',
              'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes']
 LAZY = {'homes', 'vehicles', 'bizData'}  # bigger parts the browser never changes by itself: only sent when they changed
-SOFT = {'look', 'presets', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
+SOFT = {'phone', 'look', 'presets', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
         'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
 
 def new_state():
@@ -124,7 +125,8 @@ cloud = None
 STOPPING = False
 SAVES = {}  # uid -> number of local saves, to notice a save that happened while the online copy was being read
 
-TABLES = [('users', 'id, name, pw, salt, created, state'), ('sessions', 'th, uid, exp'), ('friends', 'a, b, st'), ('partners', 'biz, owner, uid'), ('recovery', 'uid, h, t')]
+TABLES = [('users', 'id, name, pw, salt, created, state'), ('sessions', 'th, uid, exp'), ('friends', 'a, b, st'), ('partners', 'biz, owner, uid'), ('recovery', 'uid, h, t'),
+          ('msgs', 'id, chat, uid, text'), ('seen', 'uid, chat, t'), ('groups', 'id, name, owner, icon'), ('gmembers', 'gid, uid, st'), ('events', 'id, owner, t, data'), ('going', 'eid, uid, st')]
 
 def put_rows(table, cols, rows):
     db.c.executemany('INSERT OR REPLACE INTO %s (%s) VALUES (%s)' % (table, cols, ','.join('?' * len(cols.split(',')))), rows)
