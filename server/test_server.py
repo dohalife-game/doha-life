@@ -117,6 +117,42 @@ class Rules(unittest.TestCase):
         for q, x in s.POIS.items():
             if x['type'] == 'property': self.assertLess(life.resale({'homes': {}, 'furniture': {}}, q), x['price'], q)
 
+    def test_cars(self):
+        """Fuel, wear, repairs, insurance, garages and selling: prices and limits are the server's"""
+        import cars, life
+        a, b = self.a, self.b; st = a.st; C = cars.C(); do = lambda p, **m: s.act(p, m) or p.ws.out[-1]; funds = lambda p: p.st['money'] + p.st['bank']
+        dealer = next(q for q, x in s.POIS.items() if x['type'] == 'dealer'); shop = next(q for q, x in s.POIS.items() if x['type'] == 'workshop'); gas = next(x for x in s.POIS.values() if x['type'] == 'fuel')
+        car = st['vehicles'][0]; self.assertTrue(car['opt']['plate'] and car['reg'] and car['owners'] == ['aaa'] and 0 < car['fuel'] < cars.tank(car))
+        # driving: no more distance than possible in the time, dents never disappear by themselves
+        a.drove = s.time.time() - 60; f0 = car['fuel']; do(a, a='cuse', car='car1', km=900, dmg=40); self.assertLess(car['odo'], 7); self.assertGreater(car['odo'], 5); self.assertLess(car['fuel'], f0)
+        self.no(a, a='cuse', car='car1', km=-5, dmg=0); do(a, a='cuse', car='car1', km=0, dmg=0); self.assertEqual(car['damage'], 40); self.assertGreater(car['odo'], 5); self.no(a, a='cuse', car='nope', km=1)
+        # filling up
+        a.x = a.z = 0; self.no(a, a='cfuel', car='car1', l=10); a.x, a.z = gas['x'], gas['z']; m0, f0 = funds(a), car['fuel']; do(a, a='cfuel', car='car1', l=10); self.assertEqual([funds(a), car['fuel']], [m0 - 21, round(f0 + 10, 2)])
+        self.no(a, a='cfuel', car='car1', l=float('inf')); do(a, a='cfuel', car='car1'); self.assertEqual(car['fuel'], cars.tank(car)); self.no(a, a='cfuel', car='car1', l=5); self.no(a, a='chelp', car='car1', what='fuel'); car['fuel'] = 0; m0 = funds(a); do(a, a='chelp', car='car1', what='fuel'); self.assertEqual([car['fuel'], funds(a)], [C['can'], m0 - C['canPrice']])
+        # repairs and insurance
+        self.no(a, a='crepair', car='car1'); a.inside = shop; full, pay = cars.repair_price(car); self.assertEqual(full, pay); self.no(a, a='cins', car='car1', plan='gold'); do(a, a='cins', car='car1', plan='full'); car['damage'] = 90; full, pay = cars.repair_price(car); self.assertEqual(pay, 150); self.assertGreater(full, pay)
+        m0 = funds(a); do(a, a='crepair', car='car1'); self.assertEqual([car['damage'], funds(a)], [0, m0 - 150]); self.no(a, a='crepair', car='car1')
+        for k in range(6):
+            try: s.act(a, dict(a='cins', car='car1', plan='full'))
+            except s.Fail: pass
+        m0 = funds(a); self.no(a, a='cins', car='car1', plan='full'); self.assertEqual(funds(a), m0); self.assertLess(car['ins']['u'], s.time.time() + 40 * 86400)
+        # customising
+        m0 = funds(a); do(a, a='buy', kind='tune', id='car1', what='finish', val='pearl'); self.assertEqual([funds(a), car['opt']['finish']], [m0 - C['finish']['pearl'], 'pearl']); self.no(a, a='buy', kind='tune', id='car1', what='finish', val='gold'); self.no(a, a='buy', kind='tune', id='car1', what='finish', val='pearl')
+        do(a, a='buy', kind='tune', id='car1', what='rims', val='turbine|#5d6670'); self.assertEqual(car['opt']['rim'], 'turbine')
+        # dealer: buying and selling straight away loses money
+        self.no(a, a='csell', car='car1'); a.inside = dealer; m0 = funds(a); do(a, a='buy', kind='car', id='falcon_gt', color='#7a1018'); new = st['vehicles'][-1]; self.assertEqual([new['fuel'], new['paid']], [cars.tank(new), s.CARS['falcon_gt']])
+        self.assertLess(cars.value(new), s.CARS['falcon_gt']); v = cars.value(new); do(a, a='csell', car=new['id']); self.assertEqual(funds(a), m0 - s.CARS['falcon_gt'] + v); self.no(a, a='csell', car=new['id'])
+        # from player to player
+        do(a, a='buy', kind='car', id='oryx_sedra', color='#f4f4f2'); new = st['vehicles'][-1]; v = cars.value(new); self.no(a, a='coffer', to=b.uid, car=new['id'], price=1); self.no(a, a='coffer', to=b.uid, car=new['id'], price=v * 3); self.no(a, a='coffer', to=a.uid, car=new['id'], price=v); self.no(b, a='cbuy', **{'from': a.uid, 'car': new['id']})
+        do(a, a='coffer', to=b.uid, car=new['id'], price=v); new['damage'] = 60; self.no(b, a='cbuy', **{'from': a.uid, 'car': new['id']}); new['damage'] = 0; ma, mb, old = funds(a), funds(b), new['id']; do(b, a='cbuy', **{'from': a.uid, 'car': old})
+        self.assertEqual([funds(a), funds(b)], [ma + v, mb - v]); self.assertFalse([c for c in st['vehicles'] if c['id'] == old]); got = b.st['vehicles'][-1]; self.assertEqual([got['owners'], got['model']], [['aaa', 'bbb'], 'oryx_sedra']); self.no(b, a='cbuy', **{'from': a.uid, 'car': old})
+        # garages
+        st['properties'].append('h1'); home = s.POIS['h1']; a.inside = None; a.x = a.z = 0; self.no(a, a='cstore', car='car1', prop='h1'); a.x, a.z = home['x'], home['z']; self.no(a, a='cstore', car='car1', prop='h2'); do(a, a='cstore', car='car1', prop='h1'); self.assertEqual(car['at'], 'h1')
+        for k in range(life.kind_of('h1')['garage'] - 1): st['vehicles'].append(cars.fill_in({'id': 'x%d' % k, 'model': 'oryx_sedra', 'color': '#f4f4f2', 'at': 'h1'}, 'aaa'))
+        st['vehicles'].append(cars.fill_in({'id': 'y', 'model': 'oryx_sedra', 'color': '#f4f4f2'}, 'aaa')); self.no(a, a='cstore', car='y', prop='h1'); m0 = funds(a); do(a, a='ctake', car='car1'); self.assertEqual(funds(a), m0); do(a, a='ctake', car='y'); self.assertEqual(funds(a), m0 - C['valet']); do(a, a='cstore', car='y', prop='h1')
+        key = 'h1#%dg' % a.uid; self.assertEqual(life.place(a, key), ('h1', key)); self.assertEqual(life.place(b, key), (None, None))
+        do(a, a='psell', prop='h1'); self.assertFalse([c for c in st['vehicles'] if c.get('at')])
+
     def test_progress_survives_restart(self):
         s.act(self.b, {'a': 'spend', 'amt': 100, 'why': 'x'}); s.flush(self.b)
         self.assertEqual(s.load_user(self.b.uid)[2]['money'], 499_900)

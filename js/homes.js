@@ -69,7 +69,7 @@ export class Homes {
       case 'hlock': h.lock = m.lock ? 1 : 0; return;
       case 'hsave': h.ds[Math.min(m.slot, h.ds.length)] = { n: m.name, it: h.it.filter(i => i[1] !== null).map(i => i.slice(0, 4)), w: { ...h.w }, f: { ...h.f } }; return;
       case 'hload': { const d = h.ds[m.slot], left = d.it.map(i => [...i]); for (const i of h.it) { const k = left.findIndex(q => q[0] === i[0]); i.splice(1, 3, ...(k >= 0 ? left.splice(k, 1)[0].slice(1, 4) : [null, null, 0])); } h.w = { ...d.w }; h.f = { ...d.f }; return; }
-      case 'psell': { const n = this.resale(m.prop); S.properties = S.properties.filter(p => p !== m.prop); delete S.homes[m.prop]; delete S.furniture[m.prop]; if (S.home === m.prop) S.home = null; S.bank += n; this.G.eco.log(n, 'Sold property: ' + P.name); return { amt: n }; }
+      case 'psell': { const n = this.resale(m.prop); S.properties = S.properties.filter(p => p !== m.prop); delete S.homes[m.prop]; delete S.furniture[m.prop]; for (const c of S.vehicles) if (c.at === m.prop) delete c.at; if (S.home === m.prop) S.home = null; S.bank += n; this.G.eco.log(n, 'Sold property: ' + P.name); return { amt: n }; }
     }
   }
   resale(pid) { const C = this.C; return Math.floor(this.poiOf(pid).price * C.resale + this.data(pid).it.reduce((s, i) => s + (C.items[i[0]]?.[2] || 0), 0) * C.sellBack); }
@@ -118,6 +118,7 @@ export class Homes {
       const y = H - 0.004; q([a, y, c], [b, y, c], [b, y, c + w], [a, y, c + w]); q([b, y, d], [a, y, d], [a, y, d - w], [b, y, d - w]); q([a, y, d], [a, y, c], [a + w, y, c], [a + w, y, d]); q([b, y, c], [b, y, d], [b - w, y, d], [b - w, y, c]);
       const v = 0.4, o = 0.004; for (const [X, Z, sx, sz] of [[a, c, 1, 1], [b, c, -1, 1], [a, d, 1, -1], [b, d, -1, -1]]) { E.quad([X, 0, Z + sz * o], [X, H, Z + sz * o], [X + sx * v, H, Z + sz * o], [X + sx * v, 0, Z + sz * o], [0, 0], [1, 0], [1, 1], [0, 1]); E.quad([X + sx * o, 0, Z], [X + sx * o, H, Z], [X + sx * o, H, Z + sz * v], [X + sx * o, 0, Z + sz * v], [0, 0], [1, 0], [1, 1], [0, 1]); }
     }
+    { const x = -1.75, z = K.d / 2 - WT / 2; A('#ffffff').box(x, 1.06, z - 0.02, 1.06, 2.12, 0.04); A('#8b6f52').box(x, 1.02, z - 0.045, 0.92, 2.02, 0.03); for (const y of [0.6, 1.5]) A('#7b6148').box(x, y, z - 0.065, 0.66, 0.66, 0.012); A('metal').box(x + 0.36, 1.02, z - 0.085, 0.13, 0.025, 0.04); }
     this.kitchen(A); this.bath(A);
     this.sunMat ||= new THREE.MeshBasicMaterial({ color: 0xffe9bf, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, map: gradient() });
     for (const [k, b] of bins) { if (!b.count) continue; const m = new THREE.Mesh(b.toGeometry(), k[0] === 'W' ? this.wallMat(k.slice(1)) : k[0] === 'F' ? this.floorMat(k.slice(1)) : k === 'down' ? (this.downMat ||= std({ color: 0xffffff, emissive: 0xfff1d6, emissiveIntensity: 1.4 })) : k === 'sun' ? this.sunMat : k === 'edge' ? Homes.shade(1) : mat(k)); m.receiveShadow = k !== 'sun' && k !== 'edge'; if (k === 'edge') m.renderOrder = 1; if (k === 'sun') m.renderOrder = 3; if (k === 'glass') m.renderOrder = 4; sh.add(m); }
@@ -166,6 +167,7 @@ export class Homes {
     const G = this.G, I = G.interiors, K = this.K, own = this.mine, add = (x, z, r, label, action, quiet = true) => I.spots.push({ x, z, r, label, action, quiet });
     add(0, K.d / 2 - 0.85, 1.3, 'Go out to the street', () => I.exit(), false); const tour = !own && !this.guest;
     add(1.5, K.d / 2 - 0.75, 1, own ? 'Home control panel' : tour ? `For sale: ${fmtQAR(I.poi.price)}` : `Home of ${this.guest.ownerName}`, () => own ? this.panel() : tour ? I.buyProperty(I.poi) : this.guestPanel(), false);
+    if (!tour) add(-1.75, K.d / 2 - 0.75, 1, `Go to the garage (${own ? G.cars.inGarage(I.poi.id).length : (this.guest.cars || []).length} of ${K.garage} places used)`, () => { const p = I.poi, g = this.guest; if (this.sit) this.stand(); G.cars.enterGarage(p, g); }, false);
     add(this.hobAt[0], this.hobAt[1], 1, 'Cook a meal', () => this.cook()); add(this.washAt[0], this.washAt[1], 0.9, 'Wash (wudu)', () => this.wash());
     for (const o of this.items) {
       const [id, x, z, r] = o.it, f = o.f, use = f[8]; if (!use) continue; const q = this.local2(x, z, r), name = f[0];
@@ -219,19 +221,19 @@ export class Homes {
   // at the front door of a property
   async door(p) {
     const G = this.G, S = G.state, net = G.net, own = S.properties.includes(p.id); let ppl = []; if (net?.online) { const r = await net.act('hwho', { prop: p.id }); if (r.ok) ppl = r.d.list; }
-    const ring = o => ({ label: `${o.lock ? '🔔 Ring the bell' : '🚪 Walk in'}: ${esc(o.name)}`, sub: o.lock ? 'The owner decides' : 'The door is open', action: async () => { G.ui.closeAll(); const r = await net.act('hring', { to: o.id, prop: p.id }); if (!r.ok) G.ui.toast('⚠ ' + r.err); else if (r.d.home) this.visit(r.d.home); else G.ui.toast(`🔔 You rang the bell. ${o.name} was asked to open.`, 4); } });
-    const k = this.kind(p); if (own) { if (!ppl.length) { G.interiors.enter(p); return; } G.ui.menu({ title: '🏠 ' + p.name, items: [{ label: '🔑 Enter your home', action: () => { G.ui.closeAll(); G.interiors.enter(p); } }, ...ppl.map(ring)] }); return; }
+    const k = this.kind(p), ring = o => ({ label: `${o.lock ? '🔔 Ring the bell' : '🚪 Walk in'}: ${esc(o.name)}`, sub: o.lock ? 'The owner decides' : 'The door is open', action: async () => { G.ui.closeAll(); const r = await net.act('hring', { to: o.id, prop: p.id }); if (!r.ok) G.ui.toast('⚠ ' + r.err); else if (r.d.home) this.visit(r.d.home); else G.ui.toast(`🔔 You rang the bell. ${o.name} was asked to open.`, 4); } });
+    if (own) { const n = G.cars.inGarage(p.id).length; if (!ppl.length && !n) { G.interiors.enter(p); return; } G.ui.menu({ title: '🏠 ' + p.name, items: [{ label: '🔑 Enter your home', action: () => { G.ui.closeAll(); G.interiors.enter(p); } }, { label: '🚗 Open the garage', sub: `${n} of ${k.garage} places used`, action: () => { G.ui.closeAll(); G.cars.enterGarage(p); } }, ...ppl.map(ring)] }); return; }
     G.ui.menu({ title: `${KIND_ICON[p.kind] || '🏠'} ${p.name}`, subtitle: `${k.label} · ${k.rooms.length} rooms · ${Math.round(k.w * k.d)} m² · garage for ${k.garage} car${k.garage > 1 ? 's' : ''} · rent about ${fmtQAR(p.rent)} a day when you do not live there`, items: [
       { label: '👀 Look inside', sub: 'Free viewing with the estate agent', action: () => { G.ui.closeAll(); G.interiors.enter(p); } }, { label: `🔑 Buy for ${fmtQAR(p.price)}`, sub: 'Basic furniture included', action: () => G.interiors.buyProperty(p) }, ...ppl.map(ring)] });
   }
-  visit(d) { const p = this.poiOf(d.prop), G = this.G; if (G.mode === 'inside' && G.interiors.poi) { G.interiors.exit(); setTimeout(() => this.visit(d), 1300); return; } const far = Math.hypot(p.x - G.player.pos.x, p.z - G.player.pos.z) > 60, go = () => G.interiors.enter(p, d); if (far) G.travel(p.x, p.z, null).then?.(go); else go(); }
+  visit(d) { const p = this.poiOf(d.prop), G = this.G; if (G.mode === 'inside' && G.interiors.poi) { G.interiors.exit(() => this.visit(d)); return; } const far = Math.hypot(p.x - G.player.pos.x, p.z - G.player.pos.z) > 60, go = () => G.interiors.enter(p, d); if (far) G.travel(p.x, p.z, null).then?.(go); else go(); }
   onEvent(m) {
     const G = this.G, net = G.net, I = G.interiors;
     if (m.kind === 'knock') { G.audio.chime(); G.ui.notify(`🔔 ${esc(m.name)} is at the door of ${esc(m.place)}.`, [['Open', () => net.act('hanswer', { to: m.from, ok: true })], ['Not now', () => net.act('hanswer', { to: m.from, ok: false })]], 40); }
     else if (m.kind === 'homeOpen') { G.ui.toast(`🚪 ${m.name} opened the door. Tafaddal!`, 4); this.visit(m); }
     else if (m.kind === 'homeNo') G.ui.toast(`${m.name} cannot open the door right now.`, 4);
     else if (m.kind === 'homeInvite') G.ui.notify(`🏠 ${esc(m.name)} invites you to their home: ${esc(m.place)}.`, [['Visit', () => net.act('hvisit', { to: m.from, prop: m.prop }).then(r => r.ok ? this.visit(r.d.home) : G.ui.toast('⚠ ' + r.err))], ['Later', null]], 60);
-    else if (m.kind === 'homeBye') { if (this.inside() && I.key() === m.key) { G.ui.toast(`👋 ${m.name} said goodbye. Thank you for your visit!`, 4); if (this.sit) this.stand(); G.ui.closeAll(); I.exit(); } }
+    else if (m.kind === 'homeBye') { if (G.mode === 'inside' && I.key() === m.key) { G.ui.toast(`👋 ${m.name} said goodbye. Thank you for your visit!`, 4); if (this.sit) this.stand(); G.ui.closeAll(); I.exit(); } }
     else if (m.kind === 'home') { if (this.guest && I.key() === m.key) { const old = JSON.stringify([this.guest.h.w, this.guest.h.f]); this.guest.h = m.h; this.redo(old !== JSON.stringify([m.h.w, m.h.f])); } }
   }
 

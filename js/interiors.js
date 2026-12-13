@@ -11,7 +11,7 @@ import { SKIN } from './character.js';
 const std = o => new THREE.MeshStandardMaterial(o);
 function rep(tex, s) { const t = tex.clone(); t.repeat.set(s, s); t.needsUpdate = true; return t; }
 
-const SIZES = { grocery: [16, 12, 4], petrol: [12, 10, 3.6], cafe: [14, 11, 4], restaurant: [20, 15, 4.5], bank: [18, 14, 4.5], clothing: [18, 14, 4.5], jobs: [18, 14, 4.2], realty: [16, 12, 4.2], charity: [18, 14, 4.2], hotel: [26, 20, 7], office: [20, 16, 4], mall: [44, 32, 9], dealer: [36, 24, 8], hospital: [22, 16, 4.5], mosque: [28, 24, 8.5], property: [12, 10, 3], trader: [14, 11, 4] };
+const SIZES = { grocery: [16, 12, 4], petrol: [12, 10, 3.6], cafe: [14, 11, 4], restaurant: [20, 15, 4.5], bank: [18, 14, 4.5], clothing: [18, 14, 4.5], jobs: [18, 14, 4.2], realty: [16, 12, 4.2], charity: [18, 14, 4.2], hotel: [26, 20, 7], office: [20, 16, 4], mall: [44, 32, 9], dealer: [36, 24, 8], workshop: [22, 17, 5.4], hospital: [22, 16, 4.5], mosque: [28, 24, 8.5], property: [12, 10, 3], trader: [14, 11, 4] };
 
 export class Interiors {
   constructor(G) {
@@ -30,11 +30,12 @@ export class Interiors {
   }
   floorAt() { return 0; }
 
-  canEnter(poi) { return !!SIZES[poi.type]; }
+  canEnter(poi) { return !!SIZES[poi.type] || poi.type === 'garage'; }
+  clear() { if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; }
   // the place other players share: in a home it also names the owner, so two owners of one address never meet inside
   key() {
-    const p = this.poi; if (!p || this.G.mode !== 'inside') return null; if (p.type !== 'property') return p.id;
-    const g = this.G.homes.guest, me = this.G.net?.me; return g ? `${p.id}#${g.owner}` : me && this.G.state.properties.includes(p.id) ? `${p.id}#${me.id}` : p.id;
+    const p = this.poi, u = p?.type === 'garage' ? 'g' : ''; if (!p || this.G.mode !== 'inside') return null; if (p.type !== 'property' && !u) return p.id;
+    const g = this.G.homes.guest, me = this.G.net?.me; return g ? `${p.id}#${g.owner}${u}` : me && this.G.state.properties.includes(p.id) ? `${p.id}#${me.id}${u}` : p.id;
   }
 
   enter(poi, guest) { // guest: whose home it is, when you visit another player
@@ -42,26 +43,26 @@ export class Interiors {
     if (!this.canEnter(poi)) return false;
     G.ui.fade(() => {
       this.outside = { x: poi.x + Math.sin(poi.rot) * 1.5, z: poi.z + Math.cos(poi.rot) * 1.5, yaw: poi.rot };
-      const home = poi.type === 'property'; G.homes.guest = home && guest || null; this.poi = poi; this.spots = []; this.col.clear(); if (home) G.homes.build(this, poi); else this.build(poi);
+      const home = poi.type === 'property', gar = poi.type === 'garage'; if (this.group) { G.homes.leave(); this.clear(); } G.homes.guest = (home || gar) && guest || null; this.poi = poi; this.spots = []; this.col.clear(); if (home) G.homes.build(this, poi); else if (gar) G.cars.buildGarage(this, poi); else this.build(poi);
       G.mode = 'inside'; G.world.group.visible = false; G.vehicles.group.visible = false; G.deeds.group.visible = false;
-      const [w, d] = home ? G.homes.size(poi) : SIZES[poi.type]; void w;
-      P.teleport(0, 0, d / 2 - 1.6, Math.PI); P.state = 'foot';
-      G.cam.yaw = Math.PI; G.cam.pitch = 0.12;
+      const [w, d] = home ? G.homes.size(poi) : gar ? G.cars.size(poi) : SIZES[poi.type], gx = gar ? w / 2 - 1.3 : 0;
+      P.teleport(gx, 0, gar ? 3.4 : d / 2 - 1.6, gar ? -2.2 : Math.PI); P.state = 'foot';
+      G.cam.yaw = gar ? -2.2 : Math.PI; G.cam.pitch = 0.12;
       G.missions.onEvent('enter:' + poi.type);
       G.ui.toast(`${poi.name}${poi.ar ? ' · ' + poi.ar : ''}`, 2.5);
       G.audio.door();
     });
     return true;
   }
-  exit() {
+  exit(then) {
     const G = this.G, P = G.player;
     G.ui.fade(() => {
       if (!this.poi) return; G.homes.leave(); if (P.state === 'sit') P.state = 'foot';
-      if (this.group) { G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); }
-      this.group = null; this.spots = []; this.col.clear();
+      this.clear();
       G.mode = 'outside'; G.world.group.visible = true; G.vehicles.group.visible = true; G.deeds.group.visible = true;
       const o = this.outside; P.teleport(o.x, G.world.heightAt(o.x, o.z), o.z, o.yaw); G.cam.yaw = o.yaw;
       this.poi = null; G.audio.door();
+      if (then) setTimeout(then, 60);
     });
   }
 
@@ -140,7 +141,7 @@ export class Interiors {
           this.col.box(-4.6, d / 2 - 3.5, 3.6, d / 2 - 2.5, 1);
           this.spot(w / 2 - 4, d / 2 - 4, 2.2, 'Trade goods', () => this.tradeMenu(poi));
         } else this.spot(w / 2 - 4, d / 2 - 4, 2.2, 'Buy food & drinks', menuFor('🛒 ' + poi.name, () => foodItems(['water', 'dates', 'sandwich', 'juice', 'iftarbox'])));
-        if (type === 'petrol') this.spot(-w / 2 + 2, d / 2 - 2, 2, 'Repair my car (QAR 300)', () => this.repairCar());
+        if (type === 'petrol') this.spot(-w / 2 + 2, d / 2 - 2, 2, 'Car repairs and insurance', () => G.cars.workshop(poi));
         break;
       }
       case 'cafe': case 'restaurant': {
@@ -206,9 +207,10 @@ export class Interiors {
           A('marble').place(new THREE.CylinderGeometry(3.2, 3.2, 0.08, 32), x, 0.02, z);
         });
         counter(w / 2 - 4, d / 2 - 5, 4, Math.PI / 2); staff(w / 2 - 3, d / 2 - 5, -Math.PI / 2, 'thobe');
-        this.spot(w / 2 - 5.2, d / 2 - 5, 2.6, 'Buy a car', () => this.dealerMenu());
+        this.spot(w / 2 - 5.2, d / 2 - 5, 2.6, 'Buy, sell or customise a car', () => G.cars.dealer(poi)); models.slice(0, 6).forEach((c, k) => this.spot(-w / 2 + 5 + (k % 3) * 11 + 2.4, -4 + Math.floor(k / 3) * 8 + 1.2, 1.7, `${c.brand} ${c.name}: ${fmtQAR(c.price)}`, () => G.cars.model(c, poi)));
         break;
       }
+      case 'workshop': G.cars.buildWorkshop(this, A, w, d, h, staff, rng); break;
       case 'mosque': {
         // columns, mihrab, minbar, chandeliers, Quran shelves, donation box
         for (let x = -w / 2 + 5; x <= w / 2 - 5; x += 6) for (let z = -d / 2 + 6; z <= d / 2 - 6; z += 7) { A('cream').place(new THREE.CylinderGeometry(0.35, 0.4, h, 14), x, h / 2, z); A('gold').place(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 14), x, h - 0.4, z); this.col.circle(x, z, 0.4, h); }
@@ -240,7 +242,7 @@ export class Interiors {
     }
   }
 
-  spot(x, z, r, label, action) { this.spots.push({ x, z, r, label, action }); }
+  spot(x, z, r, label, action) { const s = { x, z, r, label, action }; if (typeof label === 'function') Object.defineProperty(s, 'label', { get: label }); this.spots.push(s); }
   interactables() { return this.spots; }
 
   // ---------- menus ----------
@@ -292,38 +294,6 @@ export class Interiors {
       if (r.ok) { G.ui.missionBanner('🏠 ' + p.name, 'Mabrouk! The property is yours. Use the control panel by the door to decorate it.', true); G.audio.success(); G.eco.save(true); if (this.poi === p) G.homes.redo(); }
     });
   }
-  dealerMenu() {
-    const G = this.G;
-    G.ui.menu({ title: '🚗 Falcon Motors', subtitle: 'New vehicles from fictional brands. Cash or bank payment.', items: [
-      ...CATALOG.filter(c => !c.hidden).map(c => ({ label: `${c.brand} ${c.name}`, sub: `${c.desc} · ${fmtQAR(c.price)}`, action: () => this.colorPick(c) })),
-      { label: '🎨 Customise one of my cars', sub: `Repaint ${fmtQAR(2500)} · performance upgrade ${fmtQAR(15000)}`, action: () => this.tuneMenu() },
-    ] });
-  }
-  colorPick(c) {
-    const G = this.G;
-    G.ui.menu({ title: `${c.brand} ${c.name}`, subtitle: 'Choose a colour', swatches: true, items: PAINTS.map(col => ({ label: col, swatch: col, action: async () => {
-      G.ui.closeAll();
-      const r = await G.eco.buy('car', c.id, { color: col });
-      if (!r.ok) return;
-      G.ui.missionBanner('🔑 ' + c.brand + ' ' + c.name, 'Mabrouk! It is parked outside the showroom.', true); G.audio.success();
-      this.exit(); setTimeout(() => G.callCar(r.id, true), 900);
-    } })) });
-  }
-  tuneMenu() {
-    const G = this.G, S = G.state;
-    G.ui.menu({ title: '🎨 Customise a car', subtitle: 'Choose one of your cars.', items: S.vehicles.map(v => { const c = catalog(v.model); return { label: `${c.brand} ${c.name}${v.tuned ? ' ⚡' : ''}`, sub: 'Repaint or upgrade', action: () => {
-      const fit = (what, val, msg) => async () => { G.ui.closeAll(); const r = await G.eco.buy('tune', v.id, { what, val }); if (r.ok) { G.ui.toast(msg + ' Call the car to see it (V).'); this.refreshOwned(v.id); } }, o = v.opt || {};
-      G.ui.menu({ title: `${c.brand} ${c.name}`, items: [
-        { label: '🛞 Wheels & rims', sub: fmtQAR(3500), action: () => G.ui.menu({ title: 'Choose rims', items: RIMS.map(k => ({ label: { classic: 'Classic 5-spoke', sport: 'Sport 10-spoke', mesh: 'Mesh', deep: 'Deep dish' }[k] + (o.rim === k ? ' ✅' : ''), action: () => G.ui.menu({ title: 'Rim colour', swatches: true, items: RIMCOL.map(col => ({ label: col, swatch: col, action: fit('rims', k + '|' + col, '🛞 New rims fitted.') })) }) })) }) },
-        { label: '🕶 Window tint', sub: fmtQAR(900), action: () => G.ui.menu({ title: 'Window tint', items: [['none', 'Clear'], ['light', 'Light'], ['dark', 'Dark'], ['black', 'Limo black']].map(([k, l]) => ({ label: l + ((o.tint || 'light') === k ? ' ✅' : ''), action: fit('tint', k, '🕶 Windows tinted.') })) }) },
-        { label: '💺 Interior colour', sub: fmtQAR(4000), action: () => G.ui.menu({ title: 'Interior colour', swatches: true, items: CABIN.map(col => ({ label: col, swatch: col, action: fit('cabin', col, '💺 Interior re-trimmed.') })) }) },
-        { label: '🔢 Number plate', sub: fmtQAR(500), action: () => { const m = G.ui.showModal(`<div class="panel"><div class="ph"><h2>Number plate</h2><button class="x" data-close>✕</button></div><p class="sub">Up to 6 digits.</p><div class="copyrow"><input id="plateIn" inputmode="numeric" maxlength="6" value="${o.plate || ''}" placeholder="e.g. 2022"><button class="btn" id="plateOk">Order plate</button></div></div>`), i = m.querySelector('#plateIn'); i.onkeydown = e => e.stopPropagation(); m.querySelector('#plateOk').onclick = () => { const t = i.value.replace(/\D/g, '').slice(0, 6); if (t) fit('plate', t, '🔢 New number plate fitted.')(); }; } },
-        { label: '⚡ Performance upgrade (+10% speed & acceleration)', sub: v.tuned ? 'Installed' : fmtQAR(15000), disabled: !!v.tuned, action: async () => { G.ui.closeAll(); const r = await G.eco.buy('tune', v.id, { what: 'perf' }); if (r.ok) { G.ui.toast('⚡ Performance upgrade installed. Call the car to drive it (V).'); this.refreshOwned(v.id); } } },
-        { label: '🎨 Repaint', sub: fmtQAR(2500), action: () => G.ui.menu({ title: 'Choose a new colour', swatches: true, items: PAINTS.map(col => ({ label: col, swatch: col, action: async () => { G.ui.closeAll(); const r = await G.eco.buy('tune', v.id, { what: 'paint', color: col }); if (r.ok) { G.ui.toast('🎨 Fresh paint! Call the car to see it (V).'); this.refreshOwned(v.id); } } })) }) },
-      ] });
-    } }; }) });
-  }
-  refreshOwned(id) { const G = this.G; const old = G.vehicles.list.find(o => o.recId === id); if (old && G.player.vehicle !== old) G.vehicles.remove(old); }
   hospitalMenu() {
     const G = this.G, S = G.state;
     G.ui.menu({ title: '🏥 Doha General Hospital', items: [{ label: 'Full check-up & treatment', sub: fmtQAR(100), action: () => { if (G.eco.spend(100, 'Hospital')) { S.health = 100; G.ui.toast('❤ You feel much better, Alhamdulillah.'); G.ui.closeAll(); } } }, { label: 'Visit patients (community service)', sub: '+20 Hasanat (once a day)', action: () => { if (S.visitDay === S.day) { G.ui.toast('You already visited patients today.'); return; } S.visitDay = S.day; G.eco.deed(20, 'Visited the sick at the hospital', 'kindness'); G.ui.closeAll(); } }] });
@@ -365,12 +335,6 @@ export class Interiors {
     const G = this.G, S = G.state;
     if (S.cleanDay === S.day) { G.ui.toast('The mosque is already spotless today. Jazak Allahu khayran!'); return; }
     G.ui.fade(() => { S.cleanDay = S.day; if (!G.net?.online) S.time += 30; G.eco.deed(15, 'Helped clean ' + poi.name, 'mosque'); }, 1.2);
-  }
-  repairCar() {
-    const G = this.G, S = G.state;
-    const v = G.vehicles.list.find(o => o.recId === S.activeCar);
-    if (!v || v.damage < 1) { G.ui.toast('Your car does not need repairs.'); return; }
-    if (G.eco.spend(300, 'Car repair')) { v.damage = 0; const r = S.vehicles.find(o => o.id === S.activeCar); if (r) r.damage = 0; G.ui.toast('🔧 Your car is fully repaired.'); }
   }
   async tradeMenu(poi) {
     const G = this.G, S = G.state;

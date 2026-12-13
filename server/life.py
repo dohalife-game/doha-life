@@ -226,12 +226,15 @@ def resale(st, pid):
 @action
 def psell(p, st, m, out):
     pid, h = my_home(p, m)
-    s.need(p.place != '%s#%d' % (pid, p.uid), 'Step outside first')
-    s.need(not (p.room and any(o.place == '%s#%d' % (pid, p.uid) for o in p.room.players.values())), 'You still have guests inside')
+    s.need(not (p.place or '').startswith('%s#%d' % (pid, p.uid)), 'Step outside first')
+    s.need(not (p.room and any(o.place in ('%s#%d' % (pid, p.uid), '%s#%dg' % (pid, p.uid)) for o in p.room.players.values())), 'You still have guests inside')
     amt = resale(st, pid)
     st['properties'].remove(pid)
     st['homes'].pop(pid, None)
     st['furniture'].pop(pid, None)
+    for c in st['vehicles']:
+        if c.get('at') == pid:
+            c.pop('at')
     if st.get('home') == pid:
         st['home'] = None
     st['bank'] += amt
@@ -257,6 +260,7 @@ def place(p, ins):
         return None, None
     if '#' in ins:
         pid, _, u = ins.partition('#')
+        u = u[:-1] if u.endswith('g') else u  # the garage of the home
         if pid in s.POIS and s.POIS[pid]['type'] == 'property' and u.isdigit() and len(u) < 12:
             if int(u) == p.uid and pid in p.st['properties'] or time.time() - p.grants.get((pid, int(u)), 0) < 7200:
                 return pid, ins
@@ -271,7 +275,8 @@ def mate(p, uid):
 
 
 def home_card(o, pid):
-    return {'prop': pid, 'owner': o.uid, 'ownerName': o.name, 'h': home_of(o.st, pid)}
+    import cars
+    return {'prop': pid, 'owner': o.uid, 'ownerName': o.name, 'h': home_of(o.st, pid), 'cars': cars.garage_cars(o.st, pid)}
 
 
 @action
@@ -336,7 +341,7 @@ def hbye(p, st, m, out):
     n = 0
     for o in p.room.players.values() if p.room else []:
         o.invites.pop((pid, p.uid), None)
-        if o.grants.pop((pid, p.uid), None) and o.place == '%s#%d' % (pid, p.uid):
+        if o.grants.pop((pid, p.uid), None) and o.place in ('%s#%d' % (pid, p.uid), '%s#%dg' % (pid, p.uid)):
             n += 1
-            o.ws.send({'t': 'ev', 'kind': 'homeBye', 'name': p.name, 'key': '%s#%d' % (pid, p.uid)})
+            o.ws.send({'t': 'ev', 'kind': 'homeBye', 'name': p.name, 'key': o.place})
     out['n'] = n

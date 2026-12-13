@@ -14,6 +14,7 @@ import { Input } from './input.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
 import { VehicleManager } from './vehicles.js';
+import { Cars } from './garage.js';
 import { Traffic } from './traffic.js';
 import { NPCManager } from './npcs.js';
 import { Economy, defaultState, mergeState } from './economy.js';
@@ -75,7 +76,7 @@ async function boot() {
   G.cam = new CameraRig(G);
   G.eco = new Economy(G);
   G.prayer = new Prayer(G);
-  G.interiors = new Interiors(G); G.homes = new Homes(G);
+  G.interiors = new Interiors(G); G.homes = new Homes(G); G.cars = new Cars(G);
   G.traffic = new Traffic(G);
   G.npcs = new NPCManager(G);
   G.deeds = new Deeds(G); G.deeds.buildLitter();
@@ -176,8 +177,8 @@ async function start(state, fresh = false) {
   G.player.rebuild(S.look); G.player.char.root.visible = true;
   G.player.teleport(S.pos.x, G.world.heightAt(S.pos.x, S.pos.z), S.pos.z, S.pos.yaw);
   G.cam.yaw = S.pos.yaw; G.cam.pitch = 0.15;
-  const rec = S.vehicles.find(v => v.id === S.activeCar);
-  if (rec) { const q = freeParking(S.carPos); G.vehicles.spawnOwned(rec, q.x, q.z, q.h); }
+  G.cars.start(); const rec = S.vehicles.find(v => v.id === S.activeCar);
+  if (rec && !rec.at) { const q = freeParking(S.carPos); G.vehicles.spawnOwned(rec, q.x, q.z, q.h); }
   G.applySettings();
   G.ui.initHUD();
   G.input.enabled = true; G.input.lock();
@@ -234,21 +235,13 @@ function freeParking(q) {
   return q;
 }
 // spawn the player's car on the closest road lane
-G.callCar = (id, free = false) => {
-  const S = G.state, rec = S.vehicles.find(v => v.id === id); if (!rec) return;
+G.callCar = async (id, free = false) => {
+  const rec = G.cars.rec(id); if (!rec) return;
   if (G.mode === 'inside') { G.ui.toast('Step outside first.'); return; }
   if (G.player.vehicle) { G.ui.toast('You are already in a vehicle.'); return; }
-  if (!free && !G.eco.spend(20, 'Valet delivery')) return;
-  const p = G.player.pos;
-  const l = G.world.lanePoint(p.x, p.z); if (!l) { G.ui.toast('No street nearby for the valet. Walk closer to a road.'); return; }
-  const { x, z, h } = l;
-  // remove old active car instance if it's a different one
-  for (const v of [...G.vehicles.list]) if (v.recId && v.recId !== id && v.owned && v !== G.player.vehicle) G.vehicles.remove(v);
-  const v = G.vehicles.spawnOwned(rec, x, z, h);
-  S.activeCar = id;
-  G.ui.closeAll();
-  G.ui.toast(`🔑 Your ${v.model.brand} ${v.model.name} has been delivered nearby.`);
-  void v;
+  const p = G.player.pos; if (!G.world.lanePoint(p.x, p.z)) { G.ui.toast('No street nearby for the valet. Walk closer to a road.'); return; }
+  const old = G.cars.live(id); if (old) await G.cars.report(old, true); const r = await G.cars.act('ctake', { car: id, free }); if (!r.ok) return;
+  const v = G.cars.deliver(id); G.ui.closeAll(); if (r.d.amt) G.ui.moneyPop(-r.d.amt); if (v) G.ui.toast(`🔑 Your ${v.model.brand} ${v.model.name} has been delivered nearby.`);
 };
 
 let photo = false;
@@ -309,7 +302,7 @@ function loop() {
     G.net.update(dt);
     (G.blobs ||= new Blobs(G)).update();
     G.prayer.update();
-    G.interact.update(dt); G.homes.update(dt);
+    G.interact.update(dt); G.homes.update(dt); G.cars.update(dt);
     G.world.update(dt, G.env);
     G.cam.update(dt);
     G.audio.update(dt);

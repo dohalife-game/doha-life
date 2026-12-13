@@ -51,11 +51,12 @@ for row in CAT['pois']:
 for q in CAT.get('more', []):  # homes, shops and fuel stations added later (tools/more_places.py)
     POIS[q['id']] = dict(q)
 life.setup(globals())
+import cars  # vehicle ownership; adds its actions to life.ACTIONS
 LANDMARKS = {r[0]: dict(id=r[0], name=r[1], x=r[2], z=r[3]) for r in CAT['landmarks']}
 HIDDEN = [dict(name=r[0], x=r[1], z=r[2]) for r in CAT['hidden']]
 CARS, CAR_TYPES, OUTFITS, FURN, GOODS, BIZ = CAT['cars'], CAT['carTypes'], CAT['outfits'], CAT['furniture'], CAT['goods'], CAT['business']
 MISSIONS = {m['id']: m for m in MIS['list']}
-TUNE_OPT = {'rims': r'(classic|sport|mesh|deep)\|#[0-9a-f]{6}', 'tint': r'none|light|dark|black', 'cabin': r'#[0-9a-f]{6}', 'plate': r'[0-9]{1,6}'}
+TUNE_OPT = {'rims': r'(classic|sport|mesh|deep|multi|turbine|cross)\|#[0-9a-f]{6}', 'tint': r'none|light|dark|black', 'cabin': r'#[0-9a-f]{6}', 'plate': r'[0-9]{1,6}', 'finish': r'[a-z]{4,9}'}
 ACTIVITIES = MIS['activities']
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
 NAME_RE = re.compile(r'^[A-Za-z0-9_]{3,16}$')
@@ -73,7 +74,7 @@ SPEND_DEED_CATS = {'charity', 'mosque', 'fairness', 'neighbours', 'feeding', 'ki
 QUIET_DEEDS = {'greeting', 'cleaning', 'prayer', 'quran', 'mission'}  # not counted for "10 good deeds"
 PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture',
              'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes']
-LAZY = {'homes'}  # bigger parts the browser never changes by itself: only sent when they changed
+LAZY = {'homes', 'vehicles'}  # bigger parts the browser never changes by itself: only sent when they changed
 SOFT = {'look', 'presets', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
         'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
 
@@ -542,6 +543,9 @@ class Player:
         self.seen, self.seen_room = {}, None
         self.place, self.sent = None, {}  # place: the building, for homes with the owner (poi7#12)
         self.grants, self.invites, self.knocks, self.rang = {}, {}, {}, {}
+        self.drove, self.car_offers = now(), {}
+        for c in st.get('vehicles', []):
+            cars.fill_in(c, name)
 
     def eff(self):
         if self.inside and self.inside in POIS:
@@ -751,11 +755,10 @@ def act(p, m):
             need(iid in CARS, 'unknown car')
             col = m.get('color') or '#f4f4f2'
             need(HEX.match(col), 'bad colour')
-            need(p.inside and POIS.get(p.inside, {}).get('type') == 'dealer', 'Visit Falcon Motors to buy cars')
-            need(len(st['vehicles']) < 30, 'garage full')
+            need(p.inside and POIS.get(p.inside, {}).get('type') == 'dealer', 'Visit a car dealer to buy cars')
+            need(len(st['vehicles']) < cars.C()['maxCars'], 'You own too many cars')
             need(pay_from_funds(st, CARS[iid]), 'not enough funds (cash + bank)')
-            vid = 'c' + secrets.token_hex(4)
-            st['vehicles'].append({'id': vid, 'model': iid, 'color': col.lower(), 'damage': 0})
+            vid = cars.new_car(p, iid, col.lower(), CARS[iid])['id']
             st['activeCar'] = vid
             S['carsBought'] += 1
             tx(st, -CARS[iid], 'Car: ' + iid)
@@ -802,11 +805,12 @@ def act(p, m):
         elif kind == 'tune':
             car = next((c for c in st['vehicles'] if c['id'] == iid), None)
             need(car, 'unknown car')
-            need(p.inside and POIS.get(p.inside, {}).get('type') == 'dealer', 'Visit Falcon Motors to customise')
+            need(cars.inside(p, ('dealer', 'workshop')), 'Visit a car dealer or a workshop to customise')
             what = m.get('what')
-            need(what in CAT['tuning'], 'bad option')
-            price = CAT['tuning'][what]
             val = str(m.get('val') or '')
+            cars.fill_in(car, p.name)
+            need(what in CAT['tuning'] or what == 'finish', 'bad option')
+            price = cars.tune_price(st, car, what, val) if what == 'finish' else CAT['tuning'][what]
             if what == 'perf':
                 need(not car.get('tuned'), 'already upgraded')
             elif what in TUNE_OPT:
@@ -821,6 +825,8 @@ def act(p, m):
             else:
                 car['color'] = m['color'].lower()
             S['tuned'] = S.get('tuned', 0) + 1
+            car['mods'] = car.get('mods', 0) + (price if what != 'plate' else 0)
+            cars.note(car, {'perf': 'Performance upgrade', 'rims': 'New rims', 'tint': 'Window tint', 'cabin': 'New interior', 'plate': 'New number plate', 'finish': 'Paint finish'}.get(what, 'Repainted'), -price)
             tx(st, -price, 'Car customisation')
         elif kind in ('hire', 'expand'):
             need(iid in st['businesses'], 'not your business')
@@ -1012,6 +1018,12 @@ def act(p, m):
                 if window_sum(st, 'deed:mp', 3600) < 20:
                     window_sum(st, 'deed:mp', 3600, 1)
                     add_deed(st, 10, 'Helped %s' % o.name, 'helping')
+            if kind == 'repair':
+                car = next((c for c in o.st['vehicles'] if c['id'] == o.st.get('activeCar')), None)
+                if car and car['damage'] > 30:  # gets the car going again, like roadside help
+                    car['damage'] = 30
+                    o.dirty = True
+                    o.push()
             if a == 'help':
                 o.ws.send({'t': 'ev', 'kind': 'help', 'what': kind, 'from': p.uid, 'name': p.name})
 

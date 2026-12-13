@@ -275,8 +275,7 @@ export class UI {
           <div class="card"><h3>🧺 Trade goods</h3>${goods.length ? goods.map(([k, g]) => `<div class="row"><span>${GOODS[k].name} ×${g.n}</span><b>avg ${fmtQAR(g.cost / g.n)}</b></div>`).join('') : '<i>None. Buy at Spice Route Traders (Souq), sell at Pearl market.</i>'}</div></div>`;
       }
       case 'vehicles': {
-        return `<p class="sub">Your garage. Call a car to be delivered next to you (QAR 20 valet).</p>${S.vehicles.map(v => { const c = catalog(v.model); return `<div class="mission"><div><b><span class="sw" style="background:${v.color}"></span>${c.brand} ${c.name}${S.activeCar === v.id ? ' · active' : ''}</b><small>${c.desc} · condition ${100 - Math.round(v.damage || 0)}%</small></div><button class="btn" data-call="${v.id}">Call car</button></div>`; }).join('')}
-          <div class="btns"><button class="btn" data-act="assist">🛠 Roadside assistance (QAR 250): repair active car</button><button class="btn" data-act="findcar">📍 Mark my car on map</button></div><p class="sub">Buy new cars at Falcon Motors (🚗 on the map).</p>`;
+        return G.cars.page();
       }
       case 'properties': {
         return G.homes.page();
@@ -329,15 +328,12 @@ export class UI {
       m.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => e.stopPropagation()));
     }
     m.querySelectorAll('[data-eat]').forEach(b => b.onclick = () => { G.eco.eat(b.dataset.eat); this.openPhone('inventory'); });
-    m.querySelectorAll('[data-call]').forEach(b => b.onclick = () => { G.callCar(b.dataset.call); });
     m.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const [x, z] = b.dataset.wp.split(',').map(Number); this.setWaypoint(x, z); });
     m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const a = b.dataset.act;
       if (a === 'save') G.eco.save();
       if (a === 'abort') { G.missions.abort(); this.openPhone('missions'); }
       if (a === 'prayhere') { if (G.player.state !== 'foot') { this.toast('Stop and stand on foot to pray.'); return; } this.closeAll(); G.prayer.pray(G.mode === 'inside' && G.interiors.poi?.type === 'mosque', G.interiors.poi?.name); }
-      if (a === 'assist') { const v = G.vehicles.list.find(o => o.recId === S.activeCar); if (v && G.eco.spend(250, 'Roadside assistance')) { v.damage = 0; this.toast('🛠 Your car has been repaired.'); } }
-      if (a === 'findcar') { const v = G.vehicles.list.find(o => o.recId === S.activeCar); const p = v ? v.pos : S.carPos; this.setWaypoint(p.x, p.z); }
       if (a === 'code') { this.closeAll(); makeCode(G, !G.net.hasCode); }
       if (a === 'logout') this.confirm('Log out?', 'Your progress is saved on the server.', () => { G.eco.save(true); G.net.logout(); location.href = location.pathname; });
       if (a === 'newgame') this.confirm('Start a new game?', 'Your current progress will be erased.', () => { Economy.wipe(); location.reload(); });
@@ -349,7 +345,7 @@ export class UI {
     const gq = m.querySelector('[data-gfx]'); if (gq) gq.onchange = () => { S.settings.quality = gq.value; S.settings.gfxUser = true; G.applyQuality(true); this.openPhone('settings'); };
     const ws = m.querySelector('[data-weather]'); if (ws) ws.onchange = () => G.sky.setWeather(ws.value);
     const sk = m.querySelector('[data-skip]'); if (sk) sk.onchange = () => { const v = sk.value; let add = 0; const t = S.time % 1440; if (v === 'sunset') add = (17 * 60 - t + 1440) % 1440; else if (v === 'night') add = (20 * 60 - t + 1440) % 1440; else if (v === 'morning') add = (7 * 60 - t + 1440) % 1440; else add = +v; S.time += add; this.toast('⏩ Time skipped to ' + fmtTime(S.time)); };
-    if (this.tab === 'properties') G.homes.bind(m);
+    if (this.tab === 'properties') G.homes.bind(m); if (this.tab === 'vehicles') G.cars.bind(m);
     const sb = m.querySelector('[data-studio]'); if (sb) sb.onclick = () => openStudio(G);
   }
 

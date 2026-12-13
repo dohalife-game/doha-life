@@ -59,7 +59,8 @@ export function carInterior(type, S, F, colour) {
   // pillars, rails and roof lining
   surf(patch(cabin, 0, 1, 0.86, 1.2, 40, 3, -0.014), LINER); surf(patch(cabin, F.s0 - 0.01, F.s1 + 0.01, 1.02, 2, 22, 8, -0.018), LINER);
   const sAt = f => (zf - f) / (zf - zr); surf(patch(cabin, sAt(d.bp) - 0.02, sAt(d.bp) + 0.024, 0, 1, 2, 6, -0.014), LINER); surf(patch(cabin, sAt(d.cp) - 0.014, sAt(d.cp) + 0.05, 0, 1, 2, 6, -0.014), LINER); if (!d.bed) surf(patch(cabin, Math.min(0.97, sAt(d.cp) + (big ? 0.24 : 0.16)), 1, 0, 1, 8, 6, -0.014), LINER);
-  const m = cabin(F.s0 - 0.02, 2, 1); put(pad(0, m[1] - 0.085, m[2] - 0.05, 0.22, 0.062, 0.025, 0.012, 0.1, 3), BLACK); box(0, m[1] - 0.085, m[2] - 0.0635, 0.2, 0.046, 0.002, '#7d8b95', 0.1); box(0, m[1] - 0.04, m[2] - 0.03, 0.02, 0.06, 0.02, BLACK);
+  let ms = F.s0 - 0.02, m = cabin(ms, 2, 1); while (m[2] < sz + 0.5 && m[1] > yd + 0.24 && ms > 0.02) { ms -= 0.004; m = cabin(ms, 2, 1); } // far enough in front of the driver's eyes
+  for (const [g, c] of [[pad(0, 0, 0, 0.22, 0.062, 0.025, 0.012, 0.1, 3), BLACK], [new THREE.BoxGeometry(0.2, 0.046, 0.002).translate(0, 0, -0.0135).rotateX(0.1), '#7d8b95']]) { g.rotateY(-0.3); g.translate(0, m[1] - 0.085, m[2] - 0.05); put(g, c); } box(0, m[1] - 0.04, m[2] - 0.03, 0.02, 0.06, 0.02, BLACK);
   { const v = cabin(F.s0 + 0.02, 1.9, 1); for (const k of [-1, 1]) put(pad(k * sx, v[1] - 0.035, v[2] - 0.12, 0.34, 0.016, 0.15, 0.007, -0.12, 2), LINER); }
 
   for (const k of [-1, 1]) { const g = pad(0, 0, 0, 0.158, 0.09, 0.01, 0.0045, 0, 6); g.translate(k * (hw + 0.1), curve(d.top, zf - 0.06) + 0.1, (zf - 0.065) * L - 0.058); put(g, '#8fa0ab'); } // door mirrors
@@ -73,7 +74,7 @@ export function carInterior(type, S, F, colour) {
   const scr = (x, y, z, w, h, rx, v0, v1, u1 = 1) => { const g = new THREE.PlaneGeometry(w, h), u = g.attributes.uv; for (let k = 0; k < 4; k++) u.setXY(k, u.getX(k) * u1, lerp(v0, v1, u.getY(k))); g.rotateY(Math.PI); g.rotateX(rx); g.translate(x, y, z); return g; };
   const s1 = scr(sx, yd + 0.022, zc - 0.278, 0.3, 0.112, 0, 0.5, 1), s2 = scr(0, yd + 0.047, zc - 0.3885, 0.288, 0.168, -0.16, 0, 0.5, 0.86), sp = [], su = [], sn = [], si = []; [s1, s2].forEach((g, k) => { sp.push(...g.attributes.position.array); su.push(...g.attributes.uv.array); sn.push(...g.attributes.normal.array); si.push(...[...g.index.array].map(q => q + k * 4)); });
   const screen = new THREE.BufferGeometry(); screen.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); screen.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); screen.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); screen.setIndex(si);
-  return { cabin: out, screen, wp, needle: [sx + 0.078, yd + 0.018, zc - 0.2795] };
+  return { cabin: out, screen, wp, needle: [sx + 0.078, yd + 0.018, zc - 0.2795], mirror: [0.005, m[1] - 0.085, m[2] - 0.067] };
 }
 
 let wheel = null;

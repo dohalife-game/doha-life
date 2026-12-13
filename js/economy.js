@@ -197,7 +197,7 @@ export class Economy {
       case 'business': { if (S.businesses.includes(id)) return fail('Already yours'); if (!this._payFunds(poi.business.price)) return fail('Not enough funds (cash + bank)'); S.businesses.push(id); S.bizData[id] = { staff: 0, level: 1 }; this.log(-poi.business.price, 'Business: ' + poi.name); break; }
       case 'outfit': { const o = OUTFITS.find(q => q.id === id); if (S.money < o.price) return fail('Not enough cash'); S.money -= o.price; S.wardrobe.push(id); this.log(-o.price, o.label); break; }
       case 'furniture': { const f = S.furniture[extra.prop] || (S.furniture[extra.prop] = {}); if (f[id]) return fail('Already installed'); if (S.money < FURNITURE[id]) return fail('Not enough cash'); S.money -= FURNITURE[id]; f[id] = true; this.log(-FURNITURE[id], 'Home: ' + id); break; }
-      case 'tune': { const car = S.vehicles.find(c => c.id === id); const price = TUNING[extra.what]; if (extra.what === 'perf' && car.tuned) return fail('Already upgraded'); if (!this._payFunds(price)) return fail('Not enough funds'); if (extra.what === 'perf') car.tuned = true; else if (extra.what === 'paint') car.color = extra.color; else { car.opt = car.opt || {}; if (extra.what === 'rims') [car.opt.rim, car.opt.rimCol] = extra.val.split('|'); else car.opt[extra.what] = extra.val; } S.stats.tuned = (S.stats.tuned || 0) + 1; this.log(-price, 'Car customisation'); break; }
+      case 'tune': { const car = S.vehicles.find(c => c.id === id); const price = extra.what === 'finish' ? G.life.cars.finish[extra.val] : TUNING[extra.what]; if (extra.what === 'perf' && car.tuned) return fail('Already upgraded'); if (!this._payFunds(price)) return fail('Not enough funds'); if (extra.what === 'perf') car.tuned = true; else if (extra.what === 'paint') car.color = extra.color; else { car.opt = car.opt || {}; if (extra.what === 'rims') [car.opt.rim, car.opt.rimCol] = extra.val.split('|'); else car.opt[extra.what] = extra.val; } S.stats.tuned = (S.stats.tuned || 0) + 1; if (extra.what !== 'plate') car.mods = (car.mods || 0) + price; (car.log ||= []).unshift([Math.floor(Date.now() / 1000), { perf: 'Performance upgrade', rims: 'New rims', tint: 'Window tint', cabin: 'New interior', plate: 'New number plate', finish: 'Paint finish' }[extra.what] || 'Repainted', -price]); this.log(-price, 'Car customisation'); break; }
       case 'hire': case 'expand': {
         const d = S.bizData[id] || (S.bizData[id] = { staff: 0, level: 1 });
         if (kind === 'hire') { if (d.staff >= BIZ_RULES.maxStaff) return fail('Fully staffed'); if (!this._payFunds(BIZ_RULES.hire)) return fail('Not enough funds'); d.staff++; this.log(-BIZ_RULES.hire, 'Hired staff'); }
@@ -292,7 +292,7 @@ export class Economy {
     else if (P && P.state === 'drive' && P.vehicle) { const v = P.vehicle, h = v.heading; S.pos = { x: v.pos.x + 2.2 * Math.cos(h), z: v.pos.z - 2.2 * Math.sin(h), yaw: h }; } // closed while driving: come back beside the car
     const car = G.vehicles.list.find(v => v.recId === S.activeCar);
     if (car) S.carPos = { x: car.pos.x, z: car.pos.z, h: car.heading };
-    for (const rec of S.vehicles) { const v = G.vehicles.list.find(o => o.recId === rec.id); if (v) rec.damage = Math.round(v.damage); }
+    if (!this.online && G.cars) { const v = G.vehicles.list.find(o => o.recId && o === P?.vehicle); if (v) G.cars.report(v); }
   }
   save(silent = false) {
     try {

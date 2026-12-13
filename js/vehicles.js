@@ -30,7 +30,7 @@ export const CATALOG = [
   { id: 'majd_coach', brand: 'Al Majd', name: 'City Bus', type: 'bus', price: 0, hidden: true },
 ];
 export const catalog = id => CATALOG.find(c => c.id === id);
-export const PAINTS = ['#f4f4f2', '#111214', '#8a8f96', '#c7cbd0', '#1d3557', '#7a1018', '#0f5c4a', '#b5893c', '#5a4a3a', '#2b5c8a', '#d9d2c3', '#4b0f2e', '#e6a817'];
+export const PAINTS = ['#f4f4f2', '#111214', '#8a8f96', '#c7cbd0', '#1d3557', '#7a1018', '#0f5c4a', '#b5893c', '#5a4a3a', '#2b5c8a', '#d9d2c3', '#4b0f2e', '#e6a817', '#c4471b', '#2e6f5e', '#5c2a6b', '#9db4c0', '#2f3b2a', '#e9dcc0', '#0b3c5d'];
 
 const PROFILES = {
   sedan: { lower: [[-2.38, 0.32], [-1.82, 0.32], 'A-1.38', [-0.94, 0.32], [0.94, 0.32], 'A1.42', [1.86, 0.32], [2.38, 0.33], [2.43, 0.55], [2.32, 0.78], [0.95, 0.9], [-1.35, 0.95], [-2.3, 0.92], [-2.42, 0.62]], cabin: [[1.0, 0.88], [0.0, 1.42], [-0.95, 1.43], [-1.82, 0.93]], cw: 0.86 },
@@ -70,9 +70,10 @@ const sharedMats = {
 };
 export { sharedMats };
 const paintCache = new Map();
-export function paintMat(hex) {
-  if (!paintCache.has(hex)) paintCache.set(hex, new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 }));
-  return paintCache.get(hex);
+export const FINISHES = { gloss: {}, metallic: { metalness: 0.85, roughness: 0.28, clearcoatRoughness: 0.04, envMapIntensity: 1.25 }, pearl: { metalness: 0.45, roughness: 0.22, iridescence: 0.35, iridescenceIOR: 1.5, iridescenceThicknessRange: [300, 380], sheen: 0.5, sheenColor: 0xffffff, sheenRoughness: 0.3 }, matte: { metalness: 0.35, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.65 }, chrome: { metalness: 1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.7 } };
+export function paintMat(hex, fin = 'gloss') {
+  const k = hex + fin; if (!paintCache.has(k)) paintCache.set(k, new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, ...(FINISHES[fin] || {}) }));
+  return paintCache.get(k);
 }
 
 function extrude(shape, depth, bevel = 0.06) {
@@ -89,7 +90,7 @@ function wheelGeo(r, width, rim0 = 'classic', rc = '#b8bcc2') {
   const tire = new THREE.CylinderGeometry(r, r, width, 20); tire.rotateZ(Math.PI / 2); add(tire, '#1a1a1a');
   const tread = new THREE.TorusGeometry(r - 0.03, 0.05, 6, 20); tread.rotateY(Math.PI / 2); add(tread, '#222');
   const rim = new THREE.CylinderGeometry(r * 0.64, r * 0.64, width + 0.01, 16); rim.rotateZ(Math.PI / 2); add(rim, '#3a3c40'); const lip = new THREE.TorusGeometry(r * 0.64, 0.016, 6, 24); lip.rotateY(Math.PI / 2); for (const e of [-1, 1]) { const l = lip.clone(); l.translate(e * width / 2, 0, 0); add(l, rc); }
-  const ns = { classic: 5, sport: 10, mesh: 9, deep: 4 }[rim0], wd = { classic: 0.06, sport: 0.026, mesh: 0.02, deep: 0.1 }[rim0]; for (let s = 0; s < ns; s++) { const sp = new THREE.BoxGeometry(width + (rim0 === 'deep' ? -0.04 : 0.03), r * 1.24, wd); if (rim0 === 'mesh') sp.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, 0.12)); sp.rotateX(s / ns * Math.PI); add(sp, rc); } const disc = new THREE.CylinderGeometry(r * 0.46, r * 0.46, width * 0.5, 18); disc.rotateZ(Math.PI / 2); add(disc, '#777b80');
+  const ns = { classic: 5, sport: 10, mesh: 9, deep: 4, multi: 15, turbine: 11, cross: 6 }[rim0], wd = { classic: 0.06, sport: 0.026, mesh: 0.02, deep: 0.1, multi: 0.013, turbine: 0.04, cross: 0.05 }[rim0]; for (let s = 0; s < ns; s++) { const sp = new THREE.BoxGeometry(width + (rim0 === 'deep' ? -0.04 : 0.03), r * 1.24, wd); if (rim0 === 'mesh' || rim0 === 'turbine' || rim0 === 'cross') sp.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, { mesh: 0.12, turbine: 0.42, cross: s % 2 ? 0.3 : -0.3 }[rim0])); sp.rotateX(s / ns * Math.PI); add(sp, rc); } const disc = new THREE.CylinderGeometry(r * 0.46, r * 0.46, width * 0.5, 18); disc.rotateZ(Math.PI / 2); add(disc, '#777b80');
   const hub = new THREE.CylinderGeometry(r * 0.16, r * 0.16, width + 0.05, 8); hub.rotateZ(Math.PI / 2); add(hub, '#888');
   const g = new THREE.BufferGeometry();
   const merge = (name, n) => { const arr = []; for (const p of parts) arr.push(...p.attributes[name].array); g.setAttribute(name, new THREE.Float32BufferAttribute(arr, n)); };
@@ -98,7 +99,7 @@ function wheelGeo(r, width, rim0 = 'classic', rc = '#b8bcc2') {
 }
 
 const tints = new Map();
-export const TINTS = { none: 0.28, light: 0.5, dark: 0.78, black: 0.94 }, RIMS = ['classic', 'sport', 'mesh', 'deep'], RIMCOL = ['#b8bcc2', '#1a1b1d', '#c79a3a', '#7a1018'], CABIN = ['#22201f', '#b79a72', '#6b2a22', '#d9d2c4'];
+export const TINTS = { none: 0.28, light: 0.5, dark: 0.78, black: 0.94 }, RIMS = ['classic', 'sport', 'mesh', 'deep', 'multi', 'turbine', 'cross'], RIMCOL = ['#b8bcc2', '#1a1b1d', '#c79a3a', '#7a1018', '#f0f0ee', '#5d6670', '#8a5a34', '#1d3557'], CABIN = ['#22201f', '#b79a72', '#6b2a22', '#d9d2c4', '#17243a', '#7a2230', '#4a4f55', '#3b4a3a'];
 const glassM = t => { if (!tints.has(t)) tints.set(t, new THREE.MeshPhysicalMaterial({ color: 0x10181d, metalness: 0.1, roughness: 0.03, transparent: true, opacity: TINTS[t] ?? 0.5, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false })); return tints.get(t); };
 const plates = new Map();
 function plateM(txt) { if (plates.size > 60) plates.clear(); if (!plates.has(txt)) { const c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d'); x.fillStyle = '#f6f6f2'; x.fillRect(0, 0, 256, 72); x.fillStyle = '#8a1538'; x.fillRect(0, 0, 58, 72); x.fillStyle = '#fff'; x.font = 'bold 19px Segoe UI, Arial'; x.textAlign = 'center'; x.fillText('قطر', 29, 30); x.font = 'bold 13px Segoe UI, Arial'; x.fillText('QATAR', 29, 54); x.fillStyle = '#151515'; x.font = 'bold 48px Segoe UI, Arial'; x.fillText(txt, 156, 53); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; plates.set(txt, new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); } return plates.get(txt); }
@@ -197,14 +198,14 @@ export class Vehicle {
     this.owned = !!opts.owned; this.ai = null; this.parked = !!opts.parked;
     this.pos = new THREE.Vector3(); this.heading = 0; this.speed = 0; this.vLat = 0; this.steer = 0;
     this.yv = 0; this.pitch = 0; this.roll = 0; this.damage = opts.damage || 0; this.health = 100;
-    this.lights = false; this.braking = 0; this.hazard = false; this.rpm = 0;
+    this.lights = null; this.braking = 0; this.hazard = false; this.rpm = 0;
     this.build();
   }
   build() {
     const S = this.spec, g = buildCarGeometry(this.type);
     this.group = new THREE.Group();
     this.body = new THREE.Group(); this.group.add(this.body);
-    const paint = this.type === 'taxi' ? paintMat('#1a9a9a') : paintMat(this.color);
+    const paint = this.type === 'taxi' ? paintMat('#1a9a9a') : paintMat(this.color, this.opt.finish);
     const mk = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; this.body.add(m); return m; };
     mk(this.lod && g.bodyL || g.body, paint); const gm = this.glass = mk(g.glass, g.fn && !this.lod ? glassM(this.opt.tint || 'light') : g.fn ? glassM('dark') : sharedMats.glass, false); gm.renderOrder = 3; mk(g.trim, this.type === 'bus' ? paintMat('#c9c3b5') : sharedMats.trim);
     this.headMesh = mk(g.head, sharedMats.head, false);
@@ -264,7 +265,7 @@ export class Vehicle {
   // ctl: {throttle, brake, steer(-1..1, +left), handbrake}
   drive(dt, ctl) {
     const S = this.spec, W = this.G.world;
-    const broken = this.damage >= 100;
+    const broken = this.damage >= 100 || this.fuel === 0;
     let thr = broken ? 0 : ctl.throttle, brk = ctl.brake;
     const desert = W.desertH(this.pos.x, this.pos.z) > 0.3;
     const maxV = S.max * (desert ? S.offroad : 1) * (this.G.mode === 'race' ? 1 : 1);
@@ -339,10 +340,10 @@ export class Vehicle {
     const dmg = Math.max(0, v - 3) * 2.2;
     this.damage = Math.min(100, this.damage + dmg);
     if (this.G.player.vehicle === this) {
-      this.G.audio.crash(Math.min(1, v / 20));
+      this.wreck = this.damage - dmg >= 100; this.G.audio.crash(Math.min(1, v / 20));
       this.G.cam.shake = Math.min(0.5, v * 0.02);
       if (v > 14) this.G.player.hurt((v - 14) * 2.5);
-      if (this.damage >= 100) this.G.ui.toast('🚗 Vehicle broken down — call roadside assistance from the Vehicles menu (V).');
+      if (this.damage >= 100 && !this.wreck) this.G.ui.notify('🚗 Your car broke down.', [['Order roadside help', () => { const r = this.recId && this.G.cars.rec(this.recId); r ? this.G.cars.help(r, 'road') : this.G.ui.toast('This is not your own car.'); }], ['Later', null]], 30);
     }
   }
 
@@ -364,7 +365,7 @@ export class VehicleManager {
     let v = this.list.find(o => o.recId === rec.id);
     if (v) { v.place(x, z, heading); v.speed = 0; return v; }
     v = new Vehicle(this.G, rec.model, rec.color, { owned: true, damage: rec.damage || 0, opt: { ...(rec.opt || {}), seed: rec.id.length * 31 + rec.id.charCodeAt(rec.id.length - 1) } });
-    v.recId = rec.id; v.place(x, z, heading);
+    v.recId = rec.id; v.fuel = rec.fuel; v.place(x, z, heading);
     if (rec.tuned) v.spec = { ...v.spec, max: v.spec.max * 1.1, accel: v.spec.accel * 1.12 };
     return this.add(v);
   }

@@ -2,7 +2,7 @@
 // server-validated actions. Talks to server/server.py over one WebSocket.
 import * as THREE from 'three';
 import { Character } from './character.js';
-import { Vehicle, RIMS, TINTS } from './vehicles.js';
+import { FINISHES, Vehicle, RIMS, TINTS } from './vehicles.js';
 import { clamp, angleDamp, fmtQAR } from './util.js';
 import { newest } from './offline.js';
 
@@ -77,7 +77,7 @@ class Remote {
       const key = v[0] + v[1] + (v[8] || '');
       if (!this.vehicle || this.vehKey !== key) {
         if (this.vehicle) G.vehicles.remove(this.vehicle);
-        const q = String(v[8] || '').split('|'), hx = c => /^#[0-9a-f]{6}$/.test(c || '') ? c : undefined; this.vehicle = new Vehicle(G, v[0], hx(v[1]) || '#f4f4f2', { opt: { rim: RIMS.includes(q[0]) ? q[0] : undefined, rimCol: hx(q[1]), tint: TINTS[q[2]] !== undefined ? q[2] : undefined, cabin: hx(q[3]), plate: /^\d{1,6}$/.test(q[4] || '') ? q[4] : undefined } }); this.vehicle.remote = this; this.vehicle.parked = false; this.vehKey = key;
+        const q = String(v[8] || '').split('|'), hx = c => /^#[0-9a-f]{6}$/.test(c || '') ? c : undefined; this.vehicle = new Vehicle(G, v[0], hx(v[1]) || '#f4f4f2', { opt: { rim: RIMS.includes(q[0]) ? q[0] : undefined, rimCol: hx(q[1]), tint: TINTS[q[2]] !== undefined ? q[2] : undefined, cabin: hx(q[3]), plate: /^\d{1,6}$/.test(q[4] || '') ? q[4] : undefined, finish: FINISHES[q[5]] ? q[5] : undefined } }); this.vehicle.remote = this; this.vehicle.parked = false; this.vehKey = key;
         G.vehicles.add(this.vehicle);
       }
       const car = this.vehicle;
@@ -267,10 +267,11 @@ export class Net {
     const G = this.G, r = this.players.get(m.from);
     switch (m.kind) {
       case 'home': case 'knock': case 'homeOpen': case 'homeNo': case 'homeInvite': case 'homeBye': G.homes.onEvent(m); break;
+      case 'carOffer': case 'carSold': G.cars.onEvent(m); break;
       case 'gift': G.ui.toast(`🎁 ${m.name} gave you ${fmtQAR(m.amt)}. Say JazakAllahu khayran!`, 5); G.ui.moneyPop(m.amt); G.audio.cash(); break;
       case 'greet': if (r) G.ui.bubble(r, 'As-salamu alaykum!', 3); G.ui.toast(`👋 ${m.name} greets you: "As-salamu alaykum!" — press E near them to reply.`, 4); break;
       case 'help': G.ui.toast(`🤝 ${m.name} ${m.what === 'water' ? 'gave you water' : m.what === 'up' ? 'helped you up' : m.what === 'repair' ? 'fixed your car' : 'helped you'}. Alhamdulillah!`, 5);
-        if (m.what === 'water') G.eco.addItem('water'); if (m.what === 'up') { G.state.health = Math.max(G.state.health, 60); } if (m.what === 'repair' && G.player.vehicle) G.player.vehicle.damage = 0; break;
+        if (m.what === 'water') G.eco.addItem('water'); if (m.what === 'up') { G.state.health = Math.max(G.state.health, 60); } if (m.what === 'repair' && G.player.vehicle) G.player.vehicle.damage = Math.min(30, G.player.vehicle.damage); break;
       case 'rideReq': G.ui.notify(`🚗 ${esc(m.name)} would like to ride in your car.`, [['Accept', () => { this.send({ t: 'rideAns', to: m.from, ok: true }); this.act('help', { to: m.from, kind: 'ride' }).then(r => { if (r.ok) G.quests?.emit('mp:help'); }); }], ['Decline', () => this.send({ t: 'rideAns', to: m.from, ok: false })]], 20); break;
       case 'rideAns': if (m.ok) G.player.startRide(m.from); else G.ui.toast(`${m.name} can't give you a ride right now.`); break;
       case 'friendReq': G.ui.notify(`👥 ${esc(m.name)} sent you a friend request.`, [['Accept', () => this.send({ t: 'friendAns', id: m.from, ok: true })], ['Decline', () => this.send({ t: 'friendAns', id: m.from, ok: false })]], 30); break;
@@ -309,7 +310,7 @@ export class Net {
     const G = this.G, P = G.player; if (!this.online || !P) return;
     const v = P.vehicle && P.state === 'drive' ? P.vehicle : null;
     const msg = { t: 's', p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], y: +P.yaw.toFixed(3), a: P.state === 'foot' ? (P.lastAnim?.mode || 'move') : P.state === 'drive' ? (v && v.type === 'moto' ? 'ride' : 'drive') : (P.lastAnim?.mode || P.busyMode || 'move'), sp: +(P.speedH || 0).toFixed(2),
-      v: v ? [v.model.id, v.color, +v.pos.x.toFixed(2), +v.pos.y.toFixed(2), +v.pos.z.toFixed(2), +v.heading.toFixed(3), +v.speed.toFixed(2), +v.steer.toFixed(3), [v.opt.rim || '', v.opt.rimCol || '', v.opt.tint || '', v.opt.cabin || '', v.opt.plate || ''].join('|'), (v.braking ? 1 : 0) + (v.signal === 1 ? 2 : v.signal === -1 ? 4 : 0) + (v.hazard ? 8 : 0)] : 0,
+      v: v ? [v.model.id, v.color, +v.pos.x.toFixed(2), +v.pos.y.toFixed(2), +v.pos.z.toFixed(2), +v.heading.toFixed(3), +v.speed.toFixed(2), +v.steer.toFixed(3), [v.opt.rim || '', v.opt.rimCol || '', v.opt.tint || '', v.opt.cabin || '', v.opt.plate || '', v.opt.finish || ''].join('|'), (v.braking ? 1 : 0) + (v.signal === 1 ? 2 : v.signal === -1 ? 4 : 0) + (v.hazard ? 8 : 0)] : 0,
       i: G.interiors.key(), rd: P.state === 'ride' ? P.rideId : 0 };
     if (P.state === 'ride') msg.a = 'drive';
     this.send(msg);

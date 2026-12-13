@@ -18,7 +18,7 @@ export class Interact {
     if (G.mode === 'inside') return [...G.interiors.interactables(), ...G.quests.interactables(), ...this.remoteCandidates()];
     const S = G.state;
     for (const p of G.world.pois) {
-      if (Math.abs(p.x - P.pos.x) > 4 || Math.abs(p.z - P.pos.z) > 4) continue;
+      if (Math.abs(p.x - P.pos.x) > 4 || Math.abs(p.z - P.pos.z) > 4 || p.type === 'fuel') continue;
       if (p.type === 'property') {
         const own = S.properties.includes(p.id);
         out.push({ x: p.x, z: p.z, r: 2.4, label: own ? `Your home: ${p.name}` : `${p.name} — look inside or buy (${fmtQAR(p.price)})`, action: () => G.homes.door(p) });
@@ -63,6 +63,7 @@ export class Interact {
       { label: '🤲 Help them up', sub: r.anim === 'down' ? 'They are hurt' : 'Only when someone is hurt', disabled: r.anim !== 'down', action: () => { G.ui.closeAll(); help('up', () => G.ui.toast(`🤲 You helped ${r.name} up.`)); } },
       { label: net.isFriend(r.id) ? '★ Already friends' : '👥 Add as friend', disabled: net.isFriend(r.id), action: () => { G.ui.closeAll(); net.send({ t: 'friendAdd', name: r.name }); G.ui.toast(`👥 Friend request sent to ${r.name}.`); } },
     ];
+    if (S.vehicles.length) items.push({ label: '🚗 Offer to sell a car', sub: 'Money and papers change hands safely', action: () => G.cars.offerTo(r) });
     if (S.businesses.length) items.push({ label: '🤝 Offer a business partnership', action: () => G.ui.menu({ title: 'Which business?', items: S.businesses.map(id => { const p = G.world.pois.find(q => q.id === id); return { label: p.name, action: () => { G.ui.closeAll(); net.act('bizinvite', { to: r.id, biz: id }).then(res => G.ui.toast(res.ok ? `📨 Offer sent to ${r.name}.` : '⚠ ' + res.err)); } }; }) }) });
     G.ui.menu({ title: `👤 ${r.name}`, subtitle: 'A real player in your session.', items });
   }
@@ -71,6 +72,7 @@ export class Interact {
     const G = this.G, P = G.player, inp = G.input;
     this.updateMarkers(dt);
     const helping = P.state === 'busy' && P.busyMode === 'help';
+    document.body.classList.toggle('atwheel', P.state === 'drive'); const wheel = P.state === 'drive' && !G.ui.modalOpen && !G.fading && G.cars.spotAtWheel(); if (wheel) { if (this.wl !== wheel.label) { this.wl = wheel.label; G.ui.prompt(wheel.label, 'E'); } if (inp.pressed('KeyE')) { this.wl = null; wheel.action(); } return; } this.wl = null;
     if (G.ui.modalOpen || G.fading || G.homes.deco || (P.state !== 'foot' && !helping)) { G.ui.prompt(null); this.holdT = 0; return; }
     let best = null, bd = 1e9;
     for (const c of this.candidates()) {
@@ -107,7 +109,7 @@ export class Interact {
     let k = 0;
     if (G.mode !== 'inside') {
       for (const p of G.world.pois) {
-        if (k >= this.rings.length) break;
+        if (k >= this.rings.length) break; if (p.type === 'fuel') continue;
         const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > 45) continue;
         const r = this.rings[k++]; r.visible = true; r.position.set(p.x, G.world.heightAt(p.x, p.z) + 0.05, p.z);
         r.scale.setScalar(1 + Math.sin(t * 3 + p.x) * 0.06);
