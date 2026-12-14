@@ -175,7 +175,7 @@ export class SkySystem {
     this.sun.color.copy(sunCol);
     this.sun.intensity = 4.5 * day * cloudDim * (1 - W.cloud * 0.45);
     this.sun.castShadow = day > 0.02 && G.state.settings.shadows;
-    this.hemi.intensity = lerp(0.22, 0.22, day) * (1 + W.cloud * 1.4);
+    this.hemi.intensity = lerp(G.useComposer ? 0.22 : 0.55, 0.22, day) * (1 + W.cloud * 1.4);
     this.hemi.color.setRGB(lerp(0.35, 0.8, day) * W.tint[0] + golden * 0.2, lerp(0.42, 0.88, day) * W.tint[1], lerp(0.65, 1.0, day) * W.tint[2]);
     this.hemi.groundColor.setRGB(lerp(0.12, 0.7, day), lerp(0.1, 0.6, day), lerp(0.12, 0.45, day));
     this.moonLight.intensity = night * 0.6;
@@ -214,11 +214,11 @@ export class SkySystem {
     for (const s of this.strikes) if ((s.t -= dt) <= 0) G.audio?.thunder(s.d); this.strikes = this.strikes.filter(s => s.t > 0);
     if (this.flash > 0.002) { this.hemi.intensity += this.flash * 1.8; this.flash *= Math.exp(-dt * 9); } else this.flash = 0;
     // exposure
-    G.renderer.toneMappingExposure = lerp(1.0, 0.6, day) * (1 + W.cloud * 0.12 + golden * 0.4);
+    G.renderer.toneMappingExposure = lerp(G.useComposer ? 1.0 : 1.5, 0.6, day) * (1 + W.cloud * 0.12 + golden * 0.4);
     // env map refresh
     this.envTimer += dt;
-    if (this.envTimer > 9) {
-      this.envTimer = 0; look(this.envSky.material); { const z = this.envSky.material.uniforms.uZen.value, l = (z.r + z.g + z.b) / 3; z.lerp(new THREE.Color(l, l, l), 0.45); } const up = Math.max(0, this.sunDir.y), g = (4.5 * day * cloudDim * up + 1.1 * day) / Math.PI;
+    if (this.envTimer > 9 || Math.abs(minutes - (this.envAt ?? minutes)) > 25) { // at once after a jump in time (sleeping)
+      this.envTimer = 0; this.envAt = minutes; look(this.envSky.material); { const z = this.envSky.material.uniforms.uZen.value, l = (z.r + z.g + z.b) / 3; z.lerp(new THREE.Color(l, l, l), 0.45); } const up = Math.max(0, this.sunDir.y), g = (4.5 * day * cloudDim * up + 1.1 * day) / Math.PI;
       this.envGround.material.color.setRGB(0.5 * g + 0.01, 0.43 * g + 0.009, 0.33 * g + 0.009); this.envCity.material.color.setRGB(1, 0.95, 0.88).multiplyScalar(g * 0.85 + 0.012);
       const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.5, 2000); G.scene.environment = this.envRT.texture; if (old) old.dispose();
     }

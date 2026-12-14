@@ -32,7 +32,7 @@ export class Interiors {
   floorAt() { return 0; }
 
   canEnter(poi) { return !!SIZES[poi.type] || poi.type === 'garage'; }
-  clear() { this.G.crowd?.clear(); if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; }
+  clear() { this.G.crowd?.clear(); if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); o.skeleton?.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; }
   // the place other players share: in a home it also names the owner, so two owners of one address never meet inside
   key() {
     const p = this.poi, u = p?.type === 'garage' ? 'g' : ''; if (!p || this.G.mode !== 'inside') return null; if (p.type !== 'property' && !u) return p.id;

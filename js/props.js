@@ -79,7 +79,7 @@ export class TileProps {
   static clock() { return Date.now() / 1000 % 5000; } // same lights for all players
   static lightState(axis, t) { const c = t % 50, a = axis === 0 ? c : (c + 25) % 50; return a < 20 ? 'G' : a < 23 ? 'Y' : 'R'; }
   static update(W, dt, env) {
-    const K = shared(); uni.uTime.value += dt; uni.uWind.value = env.wind; const dk = env.dark ?? env.night; K.headM.emissiveIntensity = dk * 5; K.moonM.emissiveIntensity = 0.12 + dk * 2.2; K.poolM.opacity = dk * 0.3 * (1 - env.wet * 0.5); K.poolM.visible = dk > 0.05; lampGlint().uniforms.uOn.value = dk * cityU.uMirror.value * Math.min(1, env.wet * 1.5);
+    const K = shared(); uni.uTime.value += dt; uni.uWind.value = env.wind; const dk = env.dark ?? env.night; K.headM.emissiveIntensity = dk * 5; K.moonM.emissiveIntensity = 0.12 + dk * 2.2; K.poolM.opacity = dk * (cityU.uMirror.value > 0.5 ? 0.3 * (1 - env.wet * 0.5) : 0.42 + env.wet * 0.2); /* without the mirror of the wet road (phones) the lamps light the ground more */ K.poolM.visible = dk > 0.05; lampGlint().uniforms.uOn.value = dk * cityU.uMirror.value * Math.min(1, env.wet * 1.5);
     for (const ax of [0, 1]) { const st = TileProps.lightState(ax, TileProps.clock()), [r, y, g] = K.tlMats[ax]; r.emissiveIntensity = st === 'R' ? 4 : 0.05; y.emissiveIntensity = st === 'Y' ? 4 : 0.05; g.emissiveIntensity = st === 'G' ? 4 : 0.05; }
   }
 }

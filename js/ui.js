@@ -416,7 +416,8 @@ export class UI {
       const p = this._v.set(b.npc.pos.x, b.npc.pos.y + 2.2, b.npc.pos.z).project(cam);
       const vis = p.z < 1 && !(this.G.mode === 'inside' && this.G.npcs.list.includes(b.npc));
       b.el.style.display = vis ? 'block' : 'none';
-      b.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
+      const sx = (p.x * 0.5 + 0.5) * innerWidth, hw = (b.w ||= b.el.offsetWidth) / 2 + 6, x = sx > 0 && sx < innerWidth ? Math.max(hw, Math.min(innerWidth - hw, sx)) : sx; // a bubble of somebody on the screen never sticks out
+      b.el.style.transform = `translate(${x}px, ${(-p.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
     }
   }
 }

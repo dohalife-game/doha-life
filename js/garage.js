@@ -252,7 +252,7 @@ export class Cars {
 
   // ---------- headlights that light the road, and the inside mirror ----------
   beam(v) {
-    const n = this.G.env.night, on = v && v.type !== undefined && this.G.mode !== 'inside' && (v.lights ?? n > 0.3), L = this.lamp, I = on ? 24 * clamp(n * 1.4, 0.12, 1) : 0; if (L.intensity !== I) L.intensity = I; if (!on) return;
+    const n = this.G.env.night, on = v && v.type !== undefined && this.G.mode !== 'inside' && (v.lights ?? n > 0.3), L = this.lamp, I = on ? (this.G.useComposer ? 24 : 60) * clamp(n * 1.4, 0.12, 1) : 0; if (L.intensity !== I) L.intensity = I; if (!on) return;
     const f = v.forward, y = v.pos.y + (v.type === 'suv' || v.type === 'pickup' ? 2 : 1.75) /* a little higher than the lamps, so the road is lit more than the car in front */; L.position.set(v.pos.x + f.x * v.spec.len * 0.48, y, v.pos.z + f.z * v.spec.len * 0.48); L.target.position.set(v.pos.x + f.x * 24, v.pos.y - 0.4, v.pos.z + f.z * 24);
   }
   mirror(dt, v) {

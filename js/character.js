@@ -102,7 +102,7 @@ const shade = (h, k) => C(h).multiplyScalar(k);
 
 // ---------------------------------------------------------------- materials & textures (cached)
 const cache = new Map();
-const memo = (k, f) => { let v = cache.get(k); if (!v) { v = f(); cache.set(k, v); if (cache.size > 420) { const o = cache.keys().next().value; cache.delete(o); } } return v; };
+const memo = (k, f) => { let v = cache.get(k); if (!v) { v = f(); cache.set(k, v); if (cache.size > 420) { const [o, w] = cache.entries().next().value; cache.delete(o); w?.dispose?.(); } } else { cache.delete(k); cache.set(k, v); } return v; }; // the one not used for the longest time goes first; if somebody still wears it, it is sent to the graphics card again
 const weave = () => memo('weave', () => { // soft wrinkles and a fine weave, as one normal map
   const S = 512, h = new Float32Array(S * S), c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), d = x.createImageData(S, S);
   const wrap = v => v - S * Math.round(v / S);
