@@ -40,6 +40,7 @@ import { UI } from './ui.js';
 import { Nav } from './nav.js';
 import { Social } from './social.js';
 import { Cell } from './cell.js';
+import { Admin } from './admin.js';
 import { Interact } from './interact.js';
 import { Audio } from './audio.js';
 import { setAnisotropy } from './textures.js';
@@ -77,7 +78,7 @@ async function boot() {
 
   G.input = new Input(renderer.domElement); G.input.enabled = false;
   G.audio = new Audio(G);
-  G.ui = new UI(G); G.nav = new Nav(G); G.social = new Social(G); G.cell = new Cell(G);
+  G.ui = new UI(G); G.nav = new Nav(G); G.social = new Social(G); G.cell = new Cell(G); G.admin = new Admin(G);
   G.sky = new SkySystem(G);
   G.world = new World(G);
   scene.add(G.world.group);

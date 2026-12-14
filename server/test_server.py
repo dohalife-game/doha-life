@@ -15,6 +15,8 @@ def player(name, **st):
     p = s.Player(FakeWS(), uid, nm, state); s.ONLINE[uid] = p
     return p
 
+def A_(uid): return s.admin.banned(uid)
+
 class Rules(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -241,6 +243,56 @@ class Rules(unittest.TestCase):
         self.no(a, a='goalget', id='w:camp'); do(b, a='campgive', amt=goal); self.assertEqual(do(a, a='goalget', id='w:camp')['pts'], 150); self.no(a, a='goalget', id='w:camp')
         c[0] += 7 * 86400; self.assertEqual([do(a, a='campinfo')['camp'][k] for k in ('sum', 'me')], [0, 0]); self.assertNotEqual(s.goals.camp()['id'], r['camp']['id']); self.no(a, a='goalget', id='w:camp')
         c[0] = 20860 * 86400.0; self.assertEqual(s.goals.camp()['id'], 'iftar')
+
+    def test_admin_is_one_account_only(self):
+        """Every admin request of anybody else is refused and changes nothing, whatever the browser sends"""
+        A = s.admin; a, b = self.a, self.b; old = s.ADMIN; self.addCleanup(setattr, s, 'ADMIN', old)
+        tries = [dict(do='money', k='money', amt=10 ** 6), dict(do='money', k='bank', amt=5, set=1), dict(do='power', k='car', on=1), dict(do='power', k='hide', on=1), dict(do='car', model='falcon_saqr'), dict(do='fix'), dict(do='place', id='homes'), dict(do='place', id='shops'),
+                 dict(do='clothes'), dict(do='mission', id='all', on=1), dict(do='clock', h=60), dict(do='weather', w='storm', hold=1), dict(do='who'), dict(do='see', id=a.uid), dict(do='give', id=a.uid, amt=5), dict(do='pull', id=a.uid), dict(do='say', text='hi', all=1),
+                 dict(do='kick', id=a.uid), dict(do='ban', name='aaa', days=0), dict(do='unban', id=a.uid), dict(do='bans')]
+        self.assertEqual({q['do'] for q in tries}, set(A.DO))
+        def refused(p):
+            room = p.room; before = json.dumps([p.st, a.st, room.weather, room.time0, sorted(s.ONLINE), s.db.q('SELECT * FROM bans')], default=str); n = len(a.ws.out)
+            for q in tries:
+                with self.assertRaises(s.Fail) as e: s.act(p, {'a': 'admin', **q})
+                self.assertEqual(str(e.exception), 'unknown action')
+            self.assertEqual(before, json.dumps([p.st, a.st, room.weather, room.time0, sorted(s.ONLINE), s.db.q('SELECT * FROM bans')], default=str)); self.assertEqual(n, len(a.ws.out))
+        s.ADMIN = ''; refused(a); refused(b)          # the variable is not set: nobody
+        a.name = ''; refused(a); a.name = 'aaa'
+        s.ADMIN = 'AAA'; refused(b)                   # somebody else is the admin
+        s.clean_soft(b, {'adm': {'car': 1, 'hide': 1}, 'admin': True}); self.assertNotIn('adm', b.st); refused(b)
+        b.st['adm'] = {'car': 1, 'hide': 1}; self.assertFalse(A.power(b, 'car') or A.hidden(b))   # powers of an account that is not admin (any more) do nothing
+        self.assertEqual([A.named(x) for x in ('aaa', 'Aaa', 'aaa ', 'aaab', '', None)], [True, True, False, False, False, False])
+
+    def test_admin_can_do_it(self):
+        s_ = s.ADMIN; self.addCleanup(setattr, s, 'ADMIN', s_); s.ADMIN = 'aaa'; a, b, st = self.a, self.b, self.a.st; do = lambda **m: s.act(a, {'a': 'admin', **m}); r = a.room
+        do(do='money', k='money', amt=10 ** 8); self.assertEqual(st['money'], 102_000_000); do(do='money', k='money', amt=7, set=1); self.assertEqual(st['money'], 7); do(do='money', k='bank', amt=-5); self.assertEqual(st['bank'], 0)
+        do(do='money', k='hasanat', amt=10 ** 12); do(do='money', k='hasanat', amt=10 ** 12); self.assertEqual(st['hasanat'], 10 ** 12); do(do='money', k='hasanat', amt=0, set=1); self.no(a, a='admin', do='money', k='stats', amt=1); self.no(a, a='admin', do='money', k='money', amt=float('inf'))
+        n = len(st['vehicles']); cid = do(do='car', model='falcon_saqr', color='#7A1018')['id']; c = st['vehicles'][-1]; self.assertEqual([len(st['vehicles']), c['id'], c['color'], c['paid'], c['fuel']], [n + 1, cid, '#7a1018', 0, s.cars.tank(c)]); self.no(a, a='admin', do='car', model='tank'); self.no(a, a='admin', do='car', model='oryx_sedra', color='red')
+        c['damage'] = 100; c['fuel'] = 0; do(do='fix'); self.assertEqual([c['damage'], c['fuel']], [0, s.cars.tank(c)])
+        a.drove -= 1000; s.act(a, {'a': 'cuse', 'car': cid, 'km': 20, 'dmg': 50}); self.assertEqual(c['damage'], 50); do(do='power', k='car', on=1); a.drove -= 1000; s.act(a, {'a': 'cuse', 'car': cid, 'km': 20, 'dmg': 90}); self.assertEqual([c['damage'], c['fuel'], c['odo']], [0, s.cars.tank(c), 40])
+        self.assertEqual(do(do='power', k='car', on=0)['adm'], {}); self.no(a, a='admin', do='power', k='everything', on=1)
+        for _ in range(40):
+            if len(st['vehicles']) >= s.cars.C()['maxCars']: break
+            do(do='car', model='gazelle_600')
+        self.no(a, a='admin', do='car', model='gazelle_600')
+        self.assertEqual([do(do='place', id='homes')['n'], do(do='place', id='homes')['n'], do(do='place', id='poi43')['n']], [24, 0, 1]); self.assertEqual(do(do='place', id='shops')['n'], 23); self.assertEqual([len(st['properties']), len(st['businesses'])], [24, 24]); s.shops.settle(st, 'poi43'); self.no(a, a='admin', do='place', id='poi0')
+        do(do='clothes'); self.assertEqual(set(st['wardrobe']) >= set(s.OUTFITS), True); self.assertEqual(do(do='clothes')['n'], 0)
+        m = st['money']; q = do(do='mission', id=111, on=1); self.assertEqual([q['n'], st['money'] - m, st['q']['111']], [1, s.MISSIONS[111].get('money', 0), 1]); self.assertEqual(do(do='mission', id='all', on=1)['n'], 111); self.assertEqual(do(do='mission', id='all', on=1)['money'], 0); do(do='mission', id=5, on=0); self.assertEqual(len(st['q']), 111); do(do='mission', id='all', on=0); self.assertEqual(st['q'], {}); self.no(a, a='admin', do='mission', id=999, on=1)
+        # clock and weather reach everybody in the session
+        d = r.day(); do(do='clock', h=1200); self.assertAlmostEqual(r.game_time(), 1200, delta=1); self.assertEqual(r.day(), d); w = b.ws.out[-1]; self.assertEqual([w['t'], round(w['tm'])], ['w', 1200]); do(do='clock', h=3); self.assertEqual(r.day(), d); self.no(a, a='admin', do='clock', h=1440)
+        do(do='weather', w='storm', hold=1); self.assertEqual([r.weather, b.ws.out[-1]['wx'], r.next_weather, do(do='who')['hold']], ['storm', 'storm', float('inf'), True]); do(do='weather'); self.assertEqual(r.weather, 'storm'); self.assertLess(r.next_weather, s.now() + 301); self.no(a, a='admin', do='weather', w='snow')
+        # invisible: the others are told that the admin left, and newcomers do not see the admin
+        k = len(b.ws.out); do(do='power', k='hide', on=1); self.assertEqual(b.ws.out[k:], [{'t': 'pleave', 'id': a.uid}]); c = player('ccc'); s.join_room(c); self.assertEqual([x['id'] for x in next(x for x in c.ws.out if x['t'] == 'room')['players']], [b.uid])
+        self.assertTrue(any(x['t'] == 'pjoin' and x['id'] == c.uid for x in a.ws.out)); sent = []; b.ws.send_text = c.ws.send_text = a.ws.send_text = sent.append; s.send_world(r, s.now(), ',"x":1'); self.assertEqual(len(sent), 3); self.assertFalse([x for x in sent[1:] if '[%d,' % a.uid in x])
+        do(do='power', k='hide', on=0); self.assertEqual([b.ws.out[-1]['t'], b.ws.out[-1]['id']], ['pjoin', a.uid])
+        # other players
+        self.assertEqual({x['name'] for x in do(do='who')['list']}, {'bbb', 'ccc'}); self.assertEqual([do(do='see', id=b.uid)[k] for k in ('name', 'money', 'here')], ['bbb', 500_000, True]); do(do='give', id=b.uid, amt=1000); self.assertEqual(b.st['money'], 501_000); self.no(a, a='admin', do='give', id=b.uid, amt=-1); self.no(a, a='admin', do='give', id=a.uid, amt=1)
+        a.x, a.z = 10, 20; do(do='pull', id=b.uid); self.assertEqual([b.ws.out[-1][k] for k in ('kind', 'x', 'z')], ['pull', 10, 20]); s.join_room(c, create=True); self.no(a, a='admin', do='pull', id=c.uid)
+        self.assertEqual(do(do='say', text=' <b>Salam</b> ', all=1)['n'], 3); self.assertEqual(c.ws.out[-1]['kind'], 'admin'); self.no(a, a='admin', do='say', text='  ')
+        do(do='kick', id=c.uid); self.assertEqual([c.ws.out[-1]['t'], c.room], ['kick', None]); self.no(a, a='admin', do='kick', id=a.uid)
+        do(do='ban', name='BBB', days=2, why='test'); self.assertEqual([b.ws.out[-1]['t'], b.room], ['kick', None]); self.assertIn('Reason: test', A_(b.uid)); self.assertEqual(A_(c.uid), ''); self.assertEqual([x['name'] for x in do(do='bans')['bans']], ['bbb']); self.no(a, a='admin', do='ban', name='aaa', days=0); self.no(a, a='admin', do='ban', name='nobody', days=0)
+        s.db.w('UPDATE bans SET until=5'); self.assertEqual([A_(b.uid), do(do='bans')['bans']], ['', []]); do(do='ban', name='bbb', days=0); self.assertIn('for ever', A_(b.uid)); self.assertEqual([do(do='unban', id=b.uid)['bans'], A_(b.uid)], [[], ''])
 
     def test_progress_survives_restart(self):
         s.act(self.b, {'a': 'spend', 'amt': 100, 'why': 'x'}); s.flush(self.b)

@@ -217,7 +217,7 @@ export class Net {
     const G = this.G;
     switch (m.t) {
       case 'welcome':
-        this.me = m.me; this.online = true; this.session = true; this.kicked = false; this.partners = m.partners || []; this.hasCode = m.rec !== false;
+        this.me = m.me; this.online = true; this.session = true; this.kicked = false; this.partners = m.partners || []; this.hasCode = m.rec !== false; this.admin = m.admin === true;
         if (this._resolve) { this._resolve(m); this._resolve = null; this._reject = null; }
         break;
       case 'autherr':
@@ -261,7 +261,7 @@ export class Net {
       case 'friends': this.friends = { list: m.list, reqs: m.reqs, sent: m.sent }; for (const r of this.players.values()) r.refreshTag(); G.ui.refreshPhone?.('online'); break;
       case 'ev': this.onEvent(m); break;
       case 'err': G.ui.toast('⚠ ' + m.msg, 5); break;
-      case 'kick': this.kicked = true; this.online = false; G.ui.missionBanner('Disconnected', m.reason || 'You were disconnected.', false, true); break;
+      case 'kick': if (this._reject) { this._reject(new Error(m.reason || 'You were disconnected.')); this._reject = null; break; } this.kicked = true; this.online = false; G.ui.missionBanner('Disconnected', m.reason || 'You were disconnected.', false, true); break;
       case 'rooms': this.roomList = m.list; G.ui.refreshPhone?.('online'); break;
     }
   }
@@ -270,6 +270,7 @@ export class Net {
     switch (m.kind) {
       case 'home': case 'knock': case 'homeOpen': case 'homeNo': case 'homeInvite': case 'homeBye': G.homes.onEvent(m); break;
       case 'camp': G.goals.onEvent(m); break;
+      case 'pull': case 'admin': G.admin.onEvent(m); break;
       case 'carOffer': case 'carSold': G.cars.onEvent(m); break;
       case 'msg': case 'social': case 'groupInvite': case 'eventNew': case 'eventYes': case 'eventOff': case 'eventHere': case 'transfer': case 'shake': case 'shakeGo': case 'shakeNo': G.social.onEvent(m); break;
       case 'gift': G.ui.toast(`🎁 ${m.name} gave you ${fmtQAR(m.amt)}. Say JazakAllahu khayran!`, 5); G.ui.moneyPop(m.amt); G.audio.cash(); break;
@@ -293,7 +294,7 @@ export class Net {
   clearPlayers() { for (const r of this.players.values()) r.dispose(); this.players.clear(); }
   syncTime(tm, day, wx, force) {
     const S = this.G.state;
-    if (typeof tm === 'number') { const d = tm - (S.time % 1440); if (force || Math.abs(d) > 3) S.time = tm; }
+    if (typeof tm === 'number') { const d = tm - (S.time % 1440); if (force || Math.abs(d) > 3) { if ((d % 1440 + 1440) % 1440 > 720 && this.G.prayer.lastMin !== null) this.G.prayer.lastMin = Math.floor(tm) - 1; S.time = tm; } } // the clock went back: do not call all the prayers in between
     if (wx && (force || this.G.sky.target !== wx)) this.G.sky.setWeather(wx, !!force);
   }
   nearby(r, opts = {}) {

@@ -79,7 +79,7 @@ export class Interact {
     this.updateMarkers(dt);
     const helping = P.state === 'busy' && P.busyMode === 'help';
     document.body.classList.toggle('atwheel', P.state === 'drive'); const wheel = P.state === 'drive' && !G.ui.modalOpen && !G.fading && G.cars.spotAtWheel(); if (wheel) { if (this.wl !== wheel.label) { this.wl = wheel.label; G.ui.prompt(wheel.label, 'E'); } if (inp.pressed('KeyE')) { this.wl = null; wheel.action(); } return; } this.wl = null;
-    if (G.ui.modalOpen || G.fading || G.homes.deco || (P.state !== 'foot' && !helping)) { G.ui.prompt(null); this.holdT = 0; return; }
+    if (G.ui.modalOpen || G.fading || G.homes.deco || P.flying || (P.state !== 'foot' && !helping)) { G.ui.prompt(null); this.holdT = 0; return; }
     let best = null, bd = 1e9;
     for (const c of this.candidates()) {
       const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z);

@@ -12,3 +12,5 @@ services:
         sync: false
       - key: TURSO_AUTH_TOKEN
         sync: false
+      - key: ADMIN  # name of the one game account that may do anything; empty = nobody
+        sync: false

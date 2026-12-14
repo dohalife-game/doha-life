@@ -63,7 +63,7 @@ export class Cars {
     if (this.was && this.was !== v) { this.report(this.was); this.fill = null; } this.was = r ? v : null;
     if (!r) { if (this.hudV !== 0) { this.hudV = 0; document.getElementById('fuelrow').classList.add('hidden'); } return; }
     if (v.fuel === undefined) v.fuel = r.fuel ?? 30;
-    const d = Math.abs(v.speed) * dt / 1000; this.km += d; v.fuel = Math.max(0, v.fuel - d * this.C.use[v.type] - (Math.abs(v.speed) < 1 ? dt * 0.0002 : 0)); this.repT += dt;
+    const d = Math.abs(v.speed) * dt / 1000; this.km += d; if (!G.admin.has('car')) v.fuel = Math.max(0, v.fuel - d * this.C.use[v.type] - (Math.abs(v.speed) < 1 ? dt * 0.0002 : 0)); this.repT += dt;
     if (this.repT > 15) this.report(v);
     if (this.fill) { const f = this.fill, cap = this.tank(r); f.l = Math.min(cap - v.fuel, f.l + this.C.flow * dt); if (Math.abs(v.speed) > 0.6 || f.l >= cap - v.fuel - 0.01) this.pumpStop(); }
     const q = clamp(v.fuel / this.tank(r), 0, 1), k = Math.round(q * 100) + (this.fill ? 1000 + Math.round(this.fill.l * 10) : 0);

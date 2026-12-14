@@ -16,6 +16,7 @@ SCHEMA = [
     'CREATE TABLE IF NOT EXISTS recovery (uid INTEGER PRIMARY KEY, h TEXT NOT NULL, t INTEGER NOT NULL)',  # fingerprint of each player's recovery code
     'CREATE TABLE IF NOT EXISTS partners (biz TEXT NOT NULL, owner INTEGER NOT NULL, uid INTEGER NOT NULL, PRIMARY KEY (biz, owner, uid))',
     'CREATE TABLE IF NOT EXISTS gives (w INTEGER NOT NULL, uid INTEGER NOT NULL, amt INTEGER NOT NULL, PRIMARY KEY (w, uid))',  # charity campaign of each week (goals.py)
+    'CREATE TABLE IF NOT EXISTS bans (uid INTEGER PRIMARY KEY, until INTEGER NOT NULL, why TEXT NOT NULL)',  # until 0 = for ever (admin.py)
     # messages, groups and community events (social.py)
     'CREATE TABLE IF NOT EXISTS msgs (id INTEGER PRIMARY KEY, chat TEXT NOT NULL, uid INTEGER NOT NULL, text TEXT NOT NULL)',
     'CREATE INDEX IF NOT EXISTS msgs_chat ON msgs (chat, id)',

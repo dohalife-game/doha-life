@@ -101,8 +101,9 @@ def cuse(p, st, m, out):
     km = min(num(m.get('km', 0), 0, 1000), max(0, t - p.drove) * 0.11 + 0.05)
     p.drove = t
     car['odo'] = round(car['odo'] + km, 2)
-    car['fuel'] = round(max(0, car['fuel'] - km * C()['use'][type_of(car)]), 2)
-    car['damage'] = round(max(car['damage'], num(m.get('dmg', 0), 0, 100)), 1)
+    if not s.admin.power(p, 'car'):
+        car['fuel'] = round(max(0, car['fuel'] - km * C()['use'][type_of(car)]), 2)
+        car['damage'] = round(max(car['damage'], num(m.get('dmg', 0), 0, 100)), 1)
     car.pop('at', None)
 
 

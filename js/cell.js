@@ -16,7 +16,7 @@ const APPS = [ // id, icon, name, colours
   ['missions', '🎯', 'Missions', '#ffc93c,#e08e10'], ['vehicles', '🚗', 'Vehicles', '#5b6b80,#333f50'], ['properties', '🏠', 'Property', '#3fc1b0,#1f8577'], ['business', '🏪', 'Business', '#b887ff,#7c4bd0'],
   ['prayer', '🕌', 'Prayer times', '#27a17c,#12634c'], ['deeds', '💚', 'Good deeds', '#5fd38a,#1f7d4b'], ['gestures', '🤝', 'Gestures', '#f2a65a,#c46a2b'], ['camera', '📷', 'Camera', '#6f7784,#3a404a'],
   ['inventory', '🎒', 'Bag', '#c98b55,#8a552c'], ['character', '👤', 'My look', '#e583b5,#b24583'], ['status', '📊', 'Status', '#5bbcd6,#2c7d99'], ['online', '🌐', 'Online', '#4f9dff,#2962c9'],
-  ['goals', '🏅', 'Challenges', '#ffb347,#d9612b'], ['camp', '🤲', 'Charity', '#4fc38a,#17684a'], ['settings', '⚙', 'Settings', '#8d949e,#565d68'], ['help', '❔', 'Controls', '#7d8bff,#4a55c4'],
+  ['goals', '🏅', 'Challenges', '#ffb347,#d9612b'], ['camp', '🤲', 'Charity', '#4fc38a,#17684a'], ['settings', '⚙', 'Settings', '#8d949e,#565d68'], ['help', '❔', 'Controls', '#7d8bff,#4a55c4'], ['admin', '👑', 'Admin', '#f0c244,#8a5a10'], // only shown to the admin
 ];
 const NAME = Object.fromEntries(APPS.map(a => [a[0], `${a[1]} ${a[2]}`])), OLD = ['missions', 'vehicles', 'properties', 'business', 'deeds', 'inventory', 'character', 'status', 'online', 'settings', 'help'];
 const WALL = ['linear-gradient(165deg,#5a1230,#1a1030 60%,#0d1a33)', 'linear-gradient(165deg,#0f5b63,#123a5c 55%,#0b1830)', 'linear-gradient(165deg,#d98a4a,#8a3a4a 55%,#2a1838)', 'linear-gradient(165deg,#1f6b4a,#10392f 55%,#081a18)', 'linear-gradient(165deg,#2b2f38,#14161b)'];
@@ -47,7 +47,7 @@ export class Cell {
     const G = this.G, ui = G.ui; if (!G.running) return; if (ui.modalOpen) { ui.closeAll(); if (ui.modalOpen) return; } if (app === 'camera') { this.close(); G.input.pressedSet.add('KeyP'); return; } if (app === 'look') app = 'character';
     if (this.on && (this.app !== app || this.arg !== arg)) { this.hist.push([this.app, this.arg, this.cb.scrollTop]); if (this.hist.length > 20) this.hist.shift(); } if (app === 'home') this.hist = []; const same = this.on && this.app === app && this.arg === arg; this.on = true; this.app = app; this.arg = arg; if (OLD.includes(app)) ui.tab = app;
     this.el.classList.remove('hidden'); document.body.classList.add('celling'); G.input.unlock(); G.input.free = true; this.hideNote(); this.render(same); this.enter?.(app, arg);
-    if ((app === 'chat' && /^[dg]:/.test(arg))) G.social.open(arg).then(ok => { if (ok) this.refresh('chat', true); else this.back(); }); if (['messages', 'friends', 'groups', 'events', 'group', 'friend'].includes(app)) G.social.soon(); if (app === 'online') G.net.send({ t: 'rooms' }); if (app === 'goals' || app === 'camp') G.goals.load();
+    if ((app === 'chat' && /^[dg]:/.test(arg))) G.social.open(arg).then(ok => { if (ok) this.refresh('chat', true); else this.back(); }); if (['messages', 'friends', 'groups', 'events', 'group', 'friend'].includes(app)) G.social.soon(); if (app === 'online') G.net.send({ t: 'rooms' }); if (app === 'goals' || app === 'camp') G.goals.load(); if (app === 'admin' && G.admin.ok) G.admin.enter(arg);
   }
   close() { if (!this.on) return; this.on = false; document.activeElement?.blur?.(); this.el.classList.add('hidden'); document.body.classList.remove('celling'); const I = this.G.input; I.free = false; if (this.G.running && !this.G.ui.modalOpen) I.lock(); }
   toggle() { if (this.pend && performance.now() < this.pend.t) { this.answer(); return; } if (this.on) this.close(); else this.open(this.last && performance.now() - this.last.t < 60000 ? this.last.app : 'home', this.last?.arg); }
@@ -65,6 +65,7 @@ export class Cell {
   status() { const G = this.G, S = G.state; this.el.querySelector('.ct').textContent = fmtTime(S.time); this.el.querySelector('.ci').textContent = (G.net?.online ? '📶 ' : '✈ ') + '🔋'; }
   count(app) { const G = this.G, O = G.social, n = G.net; return app === 'messages' ? O.unread + (this.fresh || 0) : app === 'friends' ? n?.friends.reqs.length || 0 : app === 'groups' ? O.invites : app === 'events' ? O.d.events.filter(e => !e.me).length : app === 'goals' ? G.goals.ready : 0; }
   page_goals() { return this.G.goals.page(); }
+  page_admin(arg) { return this.G.admin.page(arg); }
   page_camp() { return this.G.goals.campPage(); }
   badges() { if (this.on && this.app === 'home') this.render(true); const n = this.count('messages') + this.count('friends') + this.count('groups'); const b = document.querySelector('#tTop [data-k=Tab]'); if (b) b.dataset.n = n || ''; }
 
@@ -80,7 +81,7 @@ export class Cell {
   page_home() {
     const G = this.G, S = G.state, pr = G.prayer.next(), left = (pr.t - S.time + 1440) % 1440, w = G.nav.way, n = G.nav;
     return { t: 'Doha Life', cls: 'home', h: `<div class="hw"><div class="big">${fmtTime(S.time)}</div><small>Day ${S.day} · ${esc(document.getElementById('weather').textContent)}</small></div><div class="hc"><button data-go="prayer">🕌 <b>${pr.name}</b> ${fmtTime(pr.t)}<small>in ${this.dur(left)}</small></button>${w ? `<button data-go="gps">🧭 <b>${dText(Math.max(0, w.len - n.prog))}</b><small>${esc(n.goal?.name || 'to your destination')}</small></button>` : `<button data-go="bank">🏦 <b>${fmtQAR(S.bank)}</b><small>bank account</small></button>`}</div>
-      <div class="ha">${APPS.map(([id, ic, nm, c]) => { const k = this.count(id); return `<button data-go="${id}"><i style="background:linear-gradient(160deg,${c})">${ic}</i><span>${nm}</span>${k ? `<em>${k > 9 ? '9+' : k}</em>` : ''}</button>`; }).join('')}</div>` };
+      <div class="ha">${APPS.filter(a => a[0] !== 'admin' || G.admin.ok).map(([id, ic, nm, c]) => { const k = this.count(id); return `<button data-go="${id}"><i style="background:linear-gradient(160deg,${c})">${ic}</i><span>${nm}</span>${k ? `<em>${k > 9 ? '9+' : k}</em>` : ''}</button>`; }).join('')}</div>` };
   }
   dur(m) { m = Math.ceil(m); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${m % 60 ? m % 60 + ' min' : ''}`; }
 
@@ -211,7 +212,7 @@ export class Cell {
       case 'close': this.close(); break; case 'wide': this.el.classList.toggle('wide'); document.body.classList.toggle('cellwide', this.el.classList.contains('wide')); this.drawMap(); break;
       case 'wall': this.P.wall = +arg; this.render(true); net?.saveSoft?.(); break;
       case 'taxi': if (!ui.waypoint) { ui.toast('🧭 Choose a destination first.'); this.open('gps'); } else ui.taxi(); break;
-      case 'valet': G.callCar(S.activeCar); break; case 'road': case 'fuel': { const r = G.cars.rec(S.activeCar); if (r) G.cars.help(r, a); break; }
+      case 'adm': await G.admin.todo(A); break; case 'valet': G.callCar(S.activeCar); break; case 'road': case 'fuel': { const r = G.cars.rec(S.activeCar); if (r) G.cars.help(r, a); break; }
       case 'goal': G.goals.get(arg); break; case 'camp': G.goals.give(+(arg || this.val('ca').replace(/\D/g, ''))); break; case 'fast': S.fasting = false; ui.toast('🤍 Get well soon and have a safe journey. You can make up the day later.', 4); this.render(true); break;
       case 'give': { const p = { 50: 20, 100: 40, 1000: 180, 10000: 900 }[arg]; if (G.eco.donate(+arg, 'Charity donation', p, `Donated ${fmtQAR(+arg)} to Al Khair Charity`, 'charity')) this.render(true); break; }
       case 'find': { const c = G.npcs.cast[arg], [t, w] = this.reply(c, 'where'); if (w) ui.setWaypoint(w.x, w.z, c.name); else ui.toast(`${c.name}: “${t}”`, 4); break; }

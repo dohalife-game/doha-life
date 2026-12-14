@@ -17,6 +17,7 @@ Environment variables:
                 or the name of the header the host sets, such as fly-client-ip
   TURSO_DATABASE_URL, TURSO_AUTH_TOKEN   keep accounts in this online database (for hosts that erase
                 their disk). DATA_DIR then only holds a working copy.
+  ADMIN         name of the one game account that may do anything (admin.py). Empty = nobody.
   MAP_BASE      address the browser loads data/map from. On Render the public GitHub copy is used.
 """
 import asyncio, base64, gzip, hashlib, hmac, html, json, math, os, random, re, secrets, signal, sqlite3, struct, sys, time, zlib
@@ -31,6 +32,7 @@ PORT = int(os.environ.get('PORT', '8765'))
 HOST = os.environ.get('HOST', '127.0.0.1')
 TRUST_PROXY = os.environ.get('TRUST_PROXY', '0').lower()
 MAP_BASE = os.environ.get('MAP_BASE', '')
+ADMIN = os.environ.get('ADMIN', '').strip()
 if not MAP_BASE and re.fullmatch(r'[\w.-]+/[\w.-]+', os.environ.get('RENDER_GIT_REPO_SLUG', '')) and re.fullmatch(r'[0-9a-f]{7,40}', os.environ.get('RENDER_GIT_COMMIT', '')):
     MAP_BASE = 'https://cdn.jsdelivr.net/gh/%s@%s/data/map/' % (os.environ['RENDER_GIT_REPO_SLUG'], os.environ['RENDER_GIT_COMMIT'])
 MAX_MSG = 64 * 1024
@@ -55,6 +57,7 @@ import cars  # vehicle ownership; adds its actions to life.ACTIONS
 import biz as shops  # businesses
 import social  # messages, groups, events
 import goals  # challenges, charity campaigns, Ramadan and Eid dates
+import admin  # the one account that may do anything
 LANDMARKS = {r[0]: dict(id=r[0], name=r[1], x=r[2], z=r[3]) for r in CAT['landmarks']}
 HIDDEN = [dict(name=r[0], x=r[1], z=r[2]) for r in CAT['hidden']]
 CARS, CAR_TYPES, OUTFITS, FURN, GOODS, BIZ = CAT['cars'], CAT['carTypes'], CAT['outfits'], CAT['furniture'], CAT['goods'], CAT['business']
@@ -127,7 +130,7 @@ STOPPING = False
 SAVES = {}  # uid -> number of local saves, to notice a save that happened while the online copy was being read
 
 TABLES = [('users', 'id, name, pw, salt, created, state'), ('sessions', 'th, uid, exp'), ('friends', 'a, b, st'), ('partners', 'biz, owner, uid'), ('recovery', 'uid, h, t'),
-          ('msgs', 'id, chat, uid, text'), ('seen', 'uid, chat, t'), ('groups', 'id, name, owner, icon'), ('gmembers', 'gid, uid, st'), ('events', 'id, owner, t, data'), ('going', 'eid, uid, st'), ('gives', 'w, uid, amt')]
+          ('msgs', 'id, chat, uid, text'), ('seen', 'uid, chat, t'), ('groups', 'id, name, owner, icon'), ('gmembers', 'gid, uid, st'), ('events', 'id, owner, t, data'), ('going', 'eid, uid, st'), ('gives', 'w, uid, amt'), ('bans', 'uid, until, why')]
 
 def put_rows(table, cols, rows):
     db.c.executemany('INSERT OR REPLACE INTO %s (%s) VALUES (%s)' % (table, cols, ','.join('?' * len(cols.split(',')))), rows)
@@ -1178,9 +1181,10 @@ def join_room(p, code=None, create=False, name=None, rejoin=False):
     r.empty_since = None
     p.room = r
     p.ws.send({'t': 'room', **r.info(), 'time': r.game_time(), 'day': r.day(), 'weather': r.weather, 'doha': goals.today(),
-               'players': [o.public() for o in r.players.values() if o is not p]})
-    r.broadcast({'t': 'pjoin', **p.public()}, skip=p)
-    r.broadcast({'t': 'chat', 'sys': True, 'text': '%s joined the session' % p.name}, skip=p)
+               'players': [o.public() for o in r.players.values() if o is not p and not admin.hidden(o)]})
+    if not admin.hidden(p):
+        r.broadcast({'t': 'pjoin', **p.public()}, skip=p)
+        r.broadcast({'t': 'chat', 'sys': True, 'text': '%s joined the session' % p.name}, skip=p)
     notify_friends(p.uid)
     log('join', p.name, r.code, len(r.players))
 
@@ -1190,8 +1194,9 @@ def leave_room(p):
         return
     r.players.pop(p.uid, None)
     p.room = None
-    r.broadcast({'t': 'pleave', 'id': p.uid})
-    r.broadcast({'t': 'chat', 'sys': True, 'text': '%s left the session' % p.name})
+    if not admin.hidden(p):
+        r.broadcast({'t': 'pleave', 'id': p.uid})
+        r.broadcast({'t': 'chat', 'sys': True, 'text': '%s left the session' % p.name})
     if not r.players:
         r.empty_since = now()
 
@@ -1212,6 +1217,10 @@ async def session(ws, ip):
             ws.send({'t': 'autherr'})
             return
         await pull(uid)
+        closed = admin.banned(uid)
+        if closed:
+            ws.send({'t': 'kick', 'reason': closed})
+            return
         old = ONLINE.get(uid)
         if old:
             old.ws.send({'t': 'kick', 'reason': 'You logged in from another window.'})
@@ -1222,7 +1231,7 @@ async def session(ws, ip):
         p = Player(ws, uid, name, st)
         ONLINE[uid] = p
         ws.send({'t': 'welcome', 'me': {'id': uid, 'name': name}, 'st': {k: v for k, v in st.items() if k != '_t'},
-                 'partners': partners_of(uid), 'rec': has_code(uid)})
+                 'partners': partners_of(uid), 'rec': has_code(uid), **({'admin': True} if admin.is_admin(p) else {})})
         ws.send(friends_payload(uid))
         log('login', name, ip)
         while True:
@@ -1358,7 +1367,7 @@ def send_world(r, t, clock):
     """Positions for everyone in a session. Traffic is limited on free hosting, so each browser only gets
     players that changed: nearby ones 10 times a second, distant ones less often."""
     ents = [(p, json.dumps([p.uid, round(p.x, 2), round(p.y, 2), round(p.z, 2), round(p.yaw, 3), p.anim, round(p.sp, 2), p.veh, p.place, p.ride],
-                           separators=(',', ':'))) for p in r.players.values()]
+                           separators=(',', ':'))) for p in r.players.values() if not admin.hidden(p)]
     for me in list(r.players.values()):
         if me.seen_room is not r:
             me.seen, me.seen_room = {}, r
@@ -1497,7 +1506,7 @@ async def api(method, path, headers, body, writer, ip):
             if not 6 <= len(pw) <= 128:
                 jresp(writer, 400, {'error': 'Password must be 6–128 characters.'})
                 return
-            if db.one('SELECT 1 FROM users WHERE name=?', name):
+            if admin.named(name) or db.one('SELECT 1 FROM users WHERE name=?', name):  # nobody can take the admin's name
                 jresp(writer, 409, {'error': 'That username is taken.'})
                 return
             salt = secrets.token_bytes(16)
@@ -1641,6 +1650,7 @@ async def main():
             sys.exit('TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are missing: accounts would be lost on every restart.')
         db = DB(DATA_DIR / 'doha.db')
     db.w('DELETE FROM sessions WHERE exp < ?', int(now()))
+    admin.at_start()
     server = await asyncio.start_server(handle, HOST, PORT, limit=65536)
     asyncio.ensure_future(world_loop())
     log('Doha Life server running on http://%s:%d  (data: %s)' % ('localhost' if HOST == '0.0.0.0' else HOST, PORT, DATA_DIR))

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Character } from './character.js';
 import { clamp, damp, angleDamp, lerp, wrapAngle } from './util.js';
+import { WORLD } from './config.js';
 
 const _v = new THREE.Vector3(), _seat = new THREE.Vector3(), _door = new THREE.Vector3();
 
@@ -22,13 +23,13 @@ export class Player {
   }
   get S() { return this.G.state; }
   hurt(n) {
-    if (this.state === 'down') return;
+    if (this.state === 'down' || this.G.admin?.has('god')) return;
     this.S.health = Math.max(0, this.S.health - n);
     this.G.ui.flash('rgba(160,0,0,0.35)');
     if (this.S.health <= 0) { this.state = 'down'; this.downT = 0; if (this.vehicle) this.exitVehicle(true); this.G.onWasted(); }
   }
   teleport(x, y, z, yaw = this.yaw) {
-    this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.vy = 0; this.yaw = yaw;
+    this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.vy = 0; this.yaw = yaw; this.flying = false;
     this.char.root.position.copy(this.pos); this.char.root.rotation.y = yaw;
     this.G.cam.yaw = yaw; this.G.cam.pivot.set(0, 0, 0);
   }
@@ -92,7 +93,7 @@ export class Player {
       case 'foot': {
         anim = this.updateFoot(dt, modal);
         // an old save or fast travel can end inside a building: step out to the nearest free place
-        this.wallT = (this.wallT || 0) + dt; if (this.wallT > 0.4 && G.mode !== 'inside') { this.wallT = 0; this.walled = G.world.insideWall(this.pos.x, this.pos.z) ? (this.walled || 0) + 1 : 0; if (this.walled > 1) { this.walled = 0; const q = G.world.standNear(this.pos.x, this.pos.z); if (q) this.teleport(q.x, G.world.footAt(q.x, q.z), q.z); } }
+        this.wallT = (this.wallT || 0) + dt; if (this.wallT > 0.4 && G.mode !== 'inside' && !this.flying) { this.wallT = 0; this.walled = G.world.insideWall(this.pos.x, this.pos.z) ? (this.walled || 0) + 1 : 0; if (this.walled > 1) { this.walled = 0; const q = G.world.standNear(this.pos.x, this.pos.z); if (q) this.teleport(q.x, G.world.footAt(q.x, q.z), q.z); } }
         break;
       }
       case 'enter': {
@@ -171,24 +172,39 @@ export class Player {
     ch.update(dt, anim);
   }
 
+  // only for the admin (js/admin.js): jump to take off, walk forward to fly where you look, come down to land
+  fly(dt, modal, ax) {
+    const G = this.G, W = G.world, inp = G.input, up = !modal && inp.down('Space');
+    if (!this.flying) { if (modal || !inp.pressed('Space')) return false; this.flying = true; this.flyT = 0; this.sprinting = false; G.audio.step(1.3); }
+    this.flyT += dt; const cy = G.cam.yaw, look = G.cam.pitch - 0.18, p = Math.abs(look) < 0.1 ? 0 : look, sp = !modal && inp.sprint() ? 75 : 22, f = ax.y * sp, r = ax.x * sp * 0.7, lam = 4;
+    this.vel.x = damp(this.vel.x, Math.sin(cy) * Math.cos(p) * f - Math.cos(cy) * r, lam, dt); this.vel.z = damp(this.vel.z, Math.cos(cy) * Math.cos(p) * f + Math.sin(cy) * r, lam, dt);
+    this.vy = damp(this.vy, -Math.sin(p) * f + (up ? Math.max(9, sp * 0.4) : 0) - (!modal && inp.down('ControlLeft') ? Math.max(9, sp * 0.4) : 0), lam, dt);
+    this.pos.x = clamp(this.pos.x + this.vel.x * dt, WORLD.minX, WORLD.maxX); this.pos.z = clamp(this.pos.z + this.vel.z * dt, WORLD.minZ, WORLD.maxZ); this.pos.y = Math.min(900, this.pos.y + this.vy * dt);
+    const land = W.isLand(this.pos.x, this.pos.z), gnd = land ? this.groundAt(this.pos.x, this.pos.z) : 0.8; // over the sea you stay in the air
+    if (this.pos.y <= gnd + 0.02) { this.pos.y = gnd; this.vy = 0; if (land && this.flyT > 0.5 && !up) { this.flying = false; this.grounded = true; G.audio.step(1.5); } }
+    this.speedH = Math.hypot(this.vel.x, this.vel.z); if (this.speedH > 0.5) this.yaw = angleDamp(this.yaw, Math.atan2(this.vel.x, this.vel.z), 6, dt);
+    return true;
+  }
   updateFoot(dt, modal) {
-    const G = this.G, inp = G.input, S = this.S;
+    const G = this.G, inp = G.input, S = this.S, A = G.admin, fast = !!A?.has('run');
     const ax = modal ? { x: 0, y: 0 } : inp.axes();
+    if (this.flying && !A.has('fly')) { this.flying = false; this.grounded = false; if (!G.world.isLand(this.pos.x, this.pos.z)) { const q = G.world.freeSpot(this.pos.x, this.pos.z); if (G.world.isLand(q.x, q.z)) this.teleport(q.x, G.world.footAt(q.x, q.z), q.z); else this.flying = true; } }
+    if ((this.flying || A?.has('fly')) && G.mode !== 'inside' && this.fly(dt, modal, ax)) return { speed: 0, mode: 'move', air: true, accel: 0, turn: 0 };
     const cy = G.cam.yaw;
     const fx = Math.sin(cy), fz = Math.cos(cy), rx = -Math.cos(cy), rz = Math.sin(cy);
     let wx = fx * ax.y + rx * ax.x, wz = fz * ax.y + rz * ax.x;
     const len = Math.hypot(wx, wz); if (len > 1) { wx /= len; wz /= len; }
     const moving = len > 0.1;
-    this.sprinting = !modal && inp.sprint() && S.stamina > 2 && moving;
+    this.sprinting = !modal && inp.sprint() && (fast || S.stamina > 2) && moving;
     const slow = inp.down('AltLeft') || inp.down('ControlLeft');
-    const maxSp = (this.sprinting ? 6.9 : slow ? 1.2 : 2.5) * (this.carry ? 0.7 : 1);
-    if (this.sprinting) S.stamina = Math.max(0, S.stamina - dt * 11);
+    const maxSp = (this.sprinting ? (fast ? 27 : 6.9) : slow ? 1.2 : fast ? 5 : 2.5) * (this.carry ? 0.7 : 1);
+    if (this.sprinting && !fast) S.stamina = Math.max(0, S.stamina - dt * 11);
     const ox = this.pos.x, oz = this.pos.z;
     const lam = moving ? 9 : 12;
     this.vel.x = damp(this.vel.x, wx * maxSp, lam, dt); this.vel.z = damp(this.vel.z, wz * maxSp, lam, dt);
-    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    for (let n = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / 0.35)), k = n; k > 0; k--) { this.pos.x += this.vel.x * dt / n; this.pos.z += this.vel.z * dt / n; if (k > 1) this.colliders().resolve(this.pos, 0.32, this.pos.y, 1.8); } // small steps, so that nobody runs through a wall
     // jumping and gravity
-    if (!modal && inp.pressed('Space') && this.grounded) { this.vy = 4.8; this.grounded = false; G.audio.step(1.3); }
+    if (!modal && inp.pressed('Space') && this.grounded) { this.vy = fast ? 10 : 4.8; this.grounded = false; G.audio.step(1.3); }
     this.vy -= 15 * dt; this.pos.y += this.vy * dt;
     // collisions
     const col = this.colliders();
@@ -213,7 +229,7 @@ export class Player {
     // interactions
     if (!modal && inp.pressed('KeyF') && G.mode !== 'inside') { this.tryEnter(); }
     const turn = 0;
-    return { speed: this.speedH, mode: this.gesture ? this.gesture.mode : 'move', air: !this.grounded, accel: 0, turn };
+    return { speed: Math.min(this.speedH, 10), mode: this.gesture ? this.gesture.mode : 'move', air: !this.grounded, accel: 0, turn };
   }
 
   collideVehicles() {
@@ -229,7 +245,7 @@ export class Player {
         let nlx = lx, nlz = lz;
         if (px < pz) nlx = Math.sign(lx) * hw; else nlz = Math.sign(lz) * hl;
         this.pos.x = v.pos.x + nlx * c + nlz * s; this.pos.z = v.pos.z - nlx * s + nlz * c;
-        if (Math.abs(v.speed) > 6) {
+        if (Math.abs(v.speed) > 6 && !this.G.admin?.has('god')) {
           this.hurt(Math.abs(v.speed) * 1.5);
           if (this.state !== 'down') { this.state = 'busy'; this.busyMode = 'down'; setTimeout(() => { if (this.state === 'busy') this.state = 'foot'; }, 1600); }
           if (v.ai) v.ai.stunned = 3;

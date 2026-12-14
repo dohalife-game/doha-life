@@ -264,14 +264,14 @@ export class Vehicle {
 
   // ctl: {throttle, brake, steer(-1..1, +left), handbrake}
   drive(dt, ctl) {
-    const S = this.spec, W = this.G.world;
-    const broken = this.damage >= 100 || this.fuel === 0;
+    const S = this.spec, W = this.G.world, A = this.G.admin, mine = !!A && this.G.player.vehicle === this, boost = mine && A.has('turbo'); // powers of the admin
+    const broken = !(mine && A.has('car')) && (this.damage >= 100 || this.fuel === 0);
     let thr = broken ? 0 : ctl.throttle, brk = ctl.brake;
     const desert = W.desertH(this.pos.x, this.pos.z) > 0.3;
-    const maxV = S.max * (desert ? S.offroad : 1) * (this.G.mode === 'race' ? 1 : 1);
+    const maxV = (boost ? Math.min(125, S.max * 1.8) : S.max) * (desert ? S.offroad : 1), push = boost ? S.accel * 2.2 : S.accel, stop = boost ? S.brake * 1.8 : S.brake;
     let a = 0;
-    if (thr > 0) { if (this.speed < -0.5) a += S.brake * thr; else a += S.accel * thr * Math.max(0, 1 - (this.speed / maxV) ** 2); }
-    if (brk > 0) { if (this.speed > 0.5) a -= S.brake * brk; else a -= S.accel * 0.6 * brk * (this.speed > -14 ? 1 : 0); }
+    if (thr > 0) { if (this.speed < -0.5) a += stop * thr; else a += push * thr * Math.max(0, 1 - (this.speed / maxV) ** 2); }
+    if (brk > 0) { if (this.speed > 0.5) a -= stop * brk; else a -= S.accel * 0.6 * brk * (this.speed > -14 ? 1 : 0); }
     a -= this.speed * (desert ? 0.12 : 0.035) + Math.sign(this.speed) * (desert ? 1.2 : 0.25);
     if (ctl.handbrake) a -= Math.sign(this.speed) * 6;
     if (Math.abs(this.speed) < 0.3 && !thr && !brk) { this.speed = 0; a = 0; }
@@ -337,7 +337,7 @@ export class Vehicle {
   }
 
   onImpact(v) {
-    const dmg = Math.max(0, v - 3) * 2.2;
+    const dmg = this.G.player.vehicle === this && this.G.admin?.has('car') ? 0 : Math.max(0, v - 3) * 2.2;
     this.damage = Math.min(100, this.damage + dmg);
     if (this.G.player.vehicle === this) {
       this.wreck = this.damage - dmg >= 100; this.G.audio.crash(Math.min(1, v / 20));

@@ -52,6 +52,8 @@ If a player has lost both the password and the code, and you are sure who is ask
 
 ## Update the game later
 
+The admin: set the environment variable `ADMIN` to the name of one existing game account (in Render: Environment). Only that account sees the Admin app in the phone, and the server checks every request. Without the variable nobody is admin. Never write the name in these files, they are public.
+
 Change the files, then push to GitHub and choose Manual Deploy > Deploy latest commit in Render (it does not update by itself). Players are reconnected within seconds and keep their progress. Player data is kept.
 After changing the server run `python server/test_server.py` and `python server/test_cloud.py`.
 
@@ -76,6 +78,7 @@ Copy `doha.db` from the data folder while the server is stopped.
 | `js/quests.js` | Mission gameplay steps |
 | `js/calendar.js` | The real date in Doha: prayer times, Islamic date, Ramadan, Eid, National Day |
 | `js/goals.js`, `server/goals.py` | Daily and weekly challenges, charity campaign of the week |
+| `js/admin.js`, `server/admin.py` | Admin menu of one account: powers, money, travel, time and weather, other players |
 | `js/festival.js` | Iftar tent, iftar cannon, fireworks |
 | `js/net.js` | Multiplayer client |
 | `js/world.js` | Streams and builds the city tiles |
