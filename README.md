@@ -38,6 +38,9 @@ Without internet the offline game works: the whole city, cars, shops, jobs, pray
 
 How it works: `js/sw.js` keeps the game files and the 3D engine, `js/offline.js` keeps the map as one packed file. The server lists every file with a fingerprint in `/sw.js`, so devices fetch changed files by themselves the next time the game is opened with internet. Nothing has to be numbered by hand. Only after changing the map run `python tools/pack_map.py`.
 
+## Languages
+Every player chooses Arabic, English, French or Urdu on the title screen or in the phone under Settings. The choice is kept on the device; without a choice the language of the browser decides. Arabic and Urdu are shown from right to left.
+The game is written in English. `js/i18n.js` replaces the texts on the page with the translations in `data/lang-ar.json`, `data/lang-fr.json` and `data/lang-ur.json` (English text: translation, `{}` stands for a part that changes). `data/lang-names.json` holds the Arabic names of streets and districts. A text without a translation is shown in English. For one more language add a file and one line in `LANGS`. Names and messages of players are never translated.
 ## Invite friends
 
 In the game press `O`, then Copy link. The link opens your session; friends create an account and join.
@@ -81,6 +84,7 @@ Copy `doha.db` from the data folder while the server is stopped.
 | `js/admin.js`, `server/admin.py` | Admin menu of one account: powers, money, travel, time and weather, other players |
 | `js/festival.js` | Iftar tent, iftar cannon, fireworks |
 | `js/net.js` | Multiplayer client |
+| `js/i18n.js`, `data/lang-*.json` | Languages and translations |
 | `js/world.js` | Streams and builds the city tiles |
 | `js/landmarks.js` | Custom landmark models |
 | `js/character.js`, `js/studio.js` | Character model and character studio |

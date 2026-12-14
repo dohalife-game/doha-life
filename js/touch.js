@@ -1,4 +1,5 @@
 // Touch controls for phones and tablets: floating joystick, drag to look, and on-screen buttons.
+import { current, setTouch } from './i18n.js';
 const $ = id => document.getElementById(id);
 export const isPhone = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
 
@@ -17,6 +18,7 @@ export const settingsToSave = G => G.phone && G.accountGfx ? { ...G.state.settin
 // instructions written for a keyboard, reworded for the on-screen buttons
 const ICON = { E: '✋', F: '🚗', P: '📷' }, MENU = { E: '✋', F: '🚗', M: '🗺', Tab: '📱', V: '📱 Vehicles', J: '📱 Missions', I: '📱 Inventory' };
 export function touchText(s) {
+  if (current() !== 'en') { setTouch(true); return String(s).replace('Press <kbd>T</kbd> or <kbd>Enter</kbd>', 'Tap 💬').replace('near one, then click', 'near one, then tap it again').replace(/\((Tab|[EFMVJI])\)/g, (m, k) => '(' + MENU[k] + ')'); } // the translation puts in the signs
   return String(s).replace('Press <kbd>T</kbd> or <kbd>Enter</kbd>', 'Tap 💬').replace('near one, then click', 'near one, then tap it again')
     .replace(/\b([Pp])ress (E|F|P)\b/g, (m, p, k) => (p === 'P' ? 'Tap ' : 'tap ') + ICON[k]).replace(/\((Tab|[EFMVJI])\)/g, (m, k) => '(' + MENU[k] + ')');
 }

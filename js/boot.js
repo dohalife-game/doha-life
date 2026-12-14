@@ -14,11 +14,12 @@
     const el = document.getElementById('loadtext');
     el.textContent = 'The 3D engine could not be loaded. Check your internet connection, then tap here to try again.';
     document.getElementById('loading').onclick = () => location.reload();
+    const s = document.createElement('script'); s.type = 'module'; s.src = 'js/i18n.js'; document.body.append(s);
     return;
   }
   window.threeHost = host;
   const map = document.createElement('script'); map.type = 'importmap';
   map.textContent = JSON.stringify({ imports: { three: host + 'build/three.module.js', 'three/addons/': host + 'examples/jsm/' } });
   document.head.append(map);
-  for (const src of ['js/install.js', 'js/main.js']) { const s = document.createElement('script'); s.type = 'module'; s.src = src; document.body.append(s); }
+  for (const src of ['js/i18n.js', 'js/install.js', 'js/main.js']) { const s = document.createElement('script'); s.type = 'module'; s.src = src; document.body.append(s); }
 })();

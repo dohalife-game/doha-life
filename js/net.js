@@ -1,5 +1,6 @@
 // Online multiplayer client: accounts, sessions (rooms), real-time remote players & cars, chat, friends,
 // server-validated actions. Talks to server/server.py over one WebSocket.
+import { keep } from './i18n.js';
 import * as THREE from 'three';
 import { hold } from './npcs.js';
 import { GESTURES } from './social.js';
@@ -116,6 +117,10 @@ const LOOK_KEY = 'dohalife_look';
 export function keepLook(look) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (e) { } }
 export function lastLook() { try { const l = JSON.parse(localStorage.getItem(LOOK_KEY)); return l && typeof l === 'object' ? l : null; } catch (e) { return null; } }
 
+// what players named themselves is never translated
+const THEIRS = ['name', 'ownerName', 'partnerName', 'by', 'group', 'event', 'bizName'];
+function keepAll(m, d) { if (Array.isArray(m)) { for (const q of m) if (q && typeof q === 'object') keepAll(q, d + 1); return; } for (const k in m) { const v = m[k]; if (typeof v === 'string') { if (THEIRS.includes(k) && v && !/^(Public Doha #\d+|Private Doha)$/.test(v)) keep(v); } else if (v && typeof v === 'object' && d < 4) keepAll(v, d + 1); } }
+
 export class Net {
   constructor(G) {
     this.G = G; this.online = false; this.ws = null; this.me = null; this.rid = 0; this.pending = new Map(); this.inflight = 0; this.snap = null;
@@ -214,7 +219,7 @@ export class Net {
   }
 
   onMessage(m) {
-    const G = this.G;
+    const G = this.G; keepAll(m, 0);
     switch (m.t) {
       case 'welcome':
         this.me = m.me; this.online = true; this.session = true; this.kicked = false; this.partners = m.partners || []; this.hasCode = m.rec !== false; this.admin = m.admin === true;
@@ -364,10 +369,10 @@ export class Net {
     if (!this.chatLog) return;
     const d = document.createElement('div'); d.className = 'cl' + (m.sys ? ' sys' : '');
     if (m.sys) d.textContent = m.text;
-    else { const b = document.createElement('b'); b.textContent = m.name + ': '; if (this.isFriend(m.id)) b.className = 'fr'; d.appendChild(b); d.appendChild(document.createTextNode(m.text)); }
+    else { d.setAttribute('translate', 'no'); const b = document.createElement('b'); b.textContent = m.name + ': '; if (this.isFriend(m.id)) b.className = 'fr'; d.appendChild(b); d.appendChild(document.createTextNode(m.text)); }
     this.chatLog.appendChild(d); while (this.chatLog.children.length > 40) this.chatLog.firstChild.remove();
     this.chatLog.scrollTop = 1e9; d.dataset.t = Date.now();
-    if (!m.sys) { const r = this.players.get(m.id); if (r) this.G.ui.bubble(r, m.text, 5); if (m.id !== this.me?.id) this.G.audio.click(); }
+    if (!m.sys) { const r = this.players.get(m.id); if (r) this.G.ui.bubble(r, m.text, 5, true); if (m.id !== this.me?.id) this.G.audio.click(); }
   }
   chatSys(text) { this.chatLine({ sys: true, text }); }
 }

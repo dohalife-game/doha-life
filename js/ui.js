@@ -1,5 +1,6 @@
 // HUD, minimap, full map, menus (phone), toasts, banners, speech bubbles, character customisation, settings
 import { makeCode } from './account.js';
+import { tr, langButtons } from './i18n.js';
 import * as THREE from 'three';
 import { PRAYERS, SUN } from './config.js';
 import { openStudio } from './studio.js';
@@ -36,7 +37,7 @@ export class UI {
     if (z > 0.35) { c.save(); c.translate(w / 2, h / 2); c.scale(z, z); this.paintTiles(c, { x: cx, z: cz }, Math.hypot(w, h) / 2 / z, true); c.restore(); }
     const a0 = cx - w / 2 / z, a1 = cx + w / 2 / z, b0 = cz - h / 2 / z, b1 = cz + h / 2 / z, max = z < 0.03 ? 2 : z < 0.06 ? 3 : z < 0.12 ? 4 : 5, col = ['#e0894a', '#eda75c', '#f2c66d', '#f7e3a1', '#ffffff', '#ffffff']; c.lineCap = c.lineJoin = 'round';
     for (const pass of [0, 1]) for (let k = max; k >= 0; k--) { c.beginPath(); for (const r of this.roads) if (r.c === k && r.a1 > a0 && r.a0 < a1 && r.b1 > b0 && r.b0 < b1) { c.moveTo(X(r.p[0]), Z(r.p[1])); for (let i = 2; i < r.p.length; i += 2) c.lineTo(X(r.p[i]), Z(r.p[i + 1])); } const lw = Math.max([2.6, 2.2, 1.8, 1.3, 1, 0.7][k], [18, 14, 12, 9, 8, 7][k] * z); c.lineWidth = pass ? lw : lw + 1.4; c.strokeStyle = pass ? col[k] : 'rgba(120,100,80,0.5)'; if (pass || z > 0.05) c.stroke(); }
-    c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [n, x, zz, k] of D.labels) { if (k === 2 && z < 0.1 || k === 1 && z < 0.035) continue; c.font = `${k ? 600 : 'bold'} ${k === 0 ? 17 : k === 1 ? 13 : 11}px Segoe UI`; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.strokeText(n, X(x), Z(zz)); c.fillStyle = '#3a4350'; c.fillText(n, X(x), Z(zz)); }
+    c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [n, x, zz, k] of D.labels) { if (k === 2 && z < 0.1 || k === 1 && z < 0.035) continue; c.font = `${k ? 600 : 'bold'} ${k === 0 ? 17 : k === 1 ? 13 : 11}px Segoe UI`; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.8)'; const s = tr(n); c.strokeText(s, X(x), Z(zz)); c.fillStyle = '#3a4350'; c.fillText(s, X(x), Z(zz)); }
     c.font = '11px Segoe UI'; c.textAlign = 'right'; c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(w - 252, h - 20, 252, 20); c.fillStyle = '#333'; c.fillText('Map data © OpenStreetMap contributors (ODbL)', w - 6, h - 9); c.textAlign = 'center';
   }
   paintTiles(c, pos, R) { for (const t of this.G.world.tiles.values()) if (t.mini && Math.abs(t.cx - pos.x) < R + 200 && Math.abs(t.cz - pos.z) < R + 200) c.drawImage(t.mini, t.cx - pos.x - 200, t.cz - pos.z - 200, 400.6, 400.6); }
@@ -143,7 +144,7 @@ export class UI {
     const toS = (x, zz) => [cv.width / 2 + (x - this.mapCX) * z, cv.height / 2 + (zz - this.mapCZ) * z];
     G.nav.paint(c, x => toS(x, 0)[0], zz => toS(0, zz)[1], 5); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `${z > 0.3 ? 18 : 14}px Segoe UI Emoji`;
     for (const p of G.world.pois) { if (z < 0.07 && p.type !== 'hospital' && p.type !== 'dealer' || (p.type === 'mosque' && z < 0.14)) continue; const [sx, sy] = toS(p.x, p.z); c.fillText(ICON[p.type] || '•', sx, sy); }
-    for (const l of G.world.landmarks) { const [sx, sy] = toS(l.x, l.z); c.fillText(G.state.photos.includes(l.id) ? '✅' : '📷', sx, sy - 14); if (z > 0.05) { c.save(); c.font = 'bold 12px Segoe UI'; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.strokeText(l.name, sx, sy + 4); c.fillStyle = '#5a1030'; c.fillText(l.name, sx, sy + 4); c.restore(); } }
+    for (const l of G.world.landmarks) { const [sx, sy] = toS(l.x, l.z); c.fillText(G.state.photos.includes(l.id) ? '✅' : '📷', sx, sy - 14); if (z > 0.05) { c.save(); c.font = 'bold 12px Segoe UI'; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.strokeText(tr(l.name), sx, sy + 4); c.fillStyle = '#5a1030'; c.fillText(tr(l.name), sx, sy + 4); c.restore(); } }
     const P = G.player.vehicle ? G.player.vehicle.pos : (G.mode === 'inside' ? G.interiors.outside : G.player.pos);
     const [px, py] = toS(P.x, P.z);
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(px, py, 8, 0, Math.PI * 2); c.fill(); c.stroke();
@@ -278,7 +279,7 @@ export class UI {
         const s = S.settings;
         const chk = (k, l) => `<label class="set"><input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''}> ${l}</label>`;
         const rng = (k, l, min, max, step) => `<label class="set">${l} <input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"></label>`;
-        return `<div class="grid2"><div class="card"><h3>Gameplay</h3>${chk('prayerAlerts', '🕌 Prayer time notifications')}${chk('ramadan', '🌙 Practise Ramadan now (the real one starts by itself)')}${chk('lockWeather', 'Lock current weather')}
+        return `<div class="card langcard"><h3>🌐 Language</h3>${langButtons()}</div><div class="grid2"><div class="card"><h3>Gameplay</h3>${chk('prayerAlerts', '🕌 Prayer time notifications')}${chk('ramadan', '🌙 Practise Ramadan now (the real one starts by itself)')}${chk('lockWeather', 'Lock current weather')}
           <label class="set">Graphics quality <select data-gfx>${['low', 'medium', 'high', 'ultra'].map(k => `<option value="${k}" ${s.quality === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>${G.net?.online ? '<p class="sub">🌐 Online: time of day and weather are shared by everyone in your session.</p>' : `<label class="set">Weather <select data-weather>${Object.entries(WEATHERS).map(([k, w]) => `<option value="${k}" ${G.sky.target === k ? 'selected' : ''}>${w.icon} ${w.label}</option>`).join('')}</select></label>
           <label class="set">Skip time <select data-skip><option value="">—</option><option value="60">+1 hour</option><option value="180">+3 hours</option><option value="sunset">To sunset</option><option value="night">To night</option><option value="morning">To morning</option></select></label>${rng('timeSpeed', 'Day length (speed)', 0.25, 4, 0.25)}`}
           ${rng('traffic', 'Traffic density', 0, 40, 1)}${rng('pedestrians', 'Pedestrian density', 0, 60, 1)}</div>
@@ -404,8 +405,9 @@ export class UI {
     if (!text) { el.classList.add('hidden'); return; }
     this.promptKey = key; el.classList.remove('hidden'); el.innerHTML = `<kbd>${this.touch ? keyIcon(key) : key}</kbd> ${text}${progress !== null ? `<div class="pbar"><i style="width:${progress * 100}%"></i></div>` : ''}`;
   }
-  bubble(npc, text, secs = 3) {
-    const el = document.createElement('div'); el.className = 'bubble'; el.textContent = text; $('bubbles').appendChild(el);
+  bubble(npc, text, secs = 3, raw = false) { // raw = written by a player
+    const el = document.createElement('div'); el.className = 'bubble'; if (raw) el.setAttribute('translate', 'no'); el.textContent = text; $('bubbles').appendChild(el);
+    for (const b of this.bubbles) if (b.npc === npc) b.t = 0; // a new sentence takes the place of the last one
     this.bubbles.push({ npc, el, t: secs });
   }
   updateBubbles(dt) {

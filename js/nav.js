@@ -1,4 +1,5 @@
 // GPS: finds the way through all real streets of Doha (data/map/nav.bin), draws it on the maps and the road, and tells the turns
+import { tr, voice, current, LANGS } from './i18n.js';
 import * as THREE from 'three';
 import { mapFetch, clamp } from './util.js';
 
@@ -49,7 +50,7 @@ export class Nav {
       this.off = bd > (P[bi].s - P[bi - 1].s > 150 ? 70 : 45) ? this.off + 0.15 : 0; if ((this.off > 3 || !!G.player.vehicle !== this.car && G.player.state !== 'enter' && G.player.state !== 'exit') && !this.busy && performance.now() - (this.last || 0) > 4000) { this.last = performance.now(); this.calc(); }
       if (gd < (this.car ? 22 : 9) || this.car && way.len - this.prog < 6 && gd < 70) { const n = this.goal.name; G.ui.waypoint = null; this.wp = null; this.stop(); G.ui.toast(`🏁 You have arrived${n ? ' at ' + n : ''}.`, 3); G.audio.chime?.(0.35); return; }
       const T = way.T.find(t => t.s > this.prog + 2) || way.T[way.T.length - 1], d = Math.max(0, T.s - this.prog), left = way.len - this.prog, sec = way.time * left / Math.max(1, way.len); this.next = T; const txt = T.t === 'end' ? (this.goal.name ? 'to ' + this.goal.name : 'to your destination') : T.t === 'rb' ? `roundabout, exit ${T.ex}${T.name ? ' · ' + T.name : ''}` : ({ l: 'turn left', r: 'turn right', sl: 'keep left', sr: 'keep right', u: 'turn around' }[T.t]) + (T.name ? ' · ' + T.name : ''); this.hud({ icon: TURN[T.t], d, txt, left, sec });
-      if (this.G.state.settings.navVoice && d < (this.car ? 130 : 25) && this.said !== T) { this.said = T; try { const u = new SpeechSynthesisUtterance(T.t === 'end' ? 'You will arrive soon.' : `In ${Math.max(10, Math.round(d / 10) * 10)} metres, ${txt.replace(' · ', ' onto ')}`); u.volume = this.G.state.settings.sound ?? 0.6; u.lang = 'en'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } }
+      if (this.G.state.settings.navVoice && d < (this.car ? 130 : 25) && this.said !== T) { this.said = T; try { const u = new SpeechSynthesisUtterance(T.t === 'end' ? tr('You will arrive soon.') : `${tr(`In ${Math.max(10, Math.round(d / 10) * 10)} metres`)}${LANGS[current()].rtl ? '،' : ','} ${tr(txt).replace(' · ', current() === 'en' ? ' onto ' : ', ')}`); u.volume = this.G.state.settings.sound ?? 0.6; u.lang = voice(); const vo = speechSynthesis.getVoices().find(v => v.lang.slice(0, 2).toLowerCase() === current()); if (vo) u.voice = vo; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } }
     }
     this.arrows();
   }
