@@ -249,7 +249,7 @@ class Rules(unittest.TestCase):
         A = s.admin; a, b = self.a, self.b; old = s.ADMIN; self.addCleanup(setattr, s, 'ADMIN', old)
         tries = [dict(do='money', k='money', amt=10 ** 6), dict(do='money', k='bank', amt=5, set=1), dict(do='power', k='car', on=1), dict(do='power', k='hide', on=1), dict(do='car', model='falcon_saqr'), dict(do='fix'), dict(do='place', id='homes'), dict(do='place', id='shops'),
                  dict(do='clothes'), dict(do='mission', id='all', on=1), dict(do='clock', h=60), dict(do='weather', w='storm', hold=1), dict(do='who'), dict(do='see', id=a.uid), dict(do='give', id=a.uid, amt=5), dict(do='pull', id=a.uid), dict(do='say', text='hi', all=1),
-                 dict(do='kick', id=a.uid), dict(do='ban', name='aaa', days=0), dict(do='unban', id=a.uid), dict(do='bans')]
+                 dict(do='kick', id=a.uid), dict(do='ban', name='aaa', days=0), dict(do='unban', id=a.uid), dict(do='bans'), dict(do='managers'), dict(do='mgr_add', name='bbb'), dict(do='mgr_set', id=b.uid, k='ban', on=1), dict(do='mgr_del', id=a.uid)]
         self.assertEqual({q['do'] for q in tries}, set(A.DO))
         def refused(p):
             room = p.room; before = json.dumps([p.st, a.st, room.weather, room.time0, sorted(s.ONLINE), s.db.q('SELECT * FROM bans')], default=str); n = len(a.ws.out)
@@ -263,6 +263,59 @@ class Rules(unittest.TestCase):
         s.clean_soft(b, {'adm': {'car': 1, 'hide': 1}, 'admin': True}); self.assertNotIn('adm', b.st); refused(b)
         b.st['adm'] = {'car': 1, 'hide': 1}; self.assertFalse(A.power(b, 'car') or A.hidden(b))   # powers of an account that is not admin (any more) do nothing
         self.assertEqual([A.named(x) for x in ('aaa', 'Aaa', 'aaa ', 'aaab', '', None)], [True, True, False, False, False, False])
+
+    def test_every_table_is_loaded_again(self):
+        """A table that is missing in TABLES would be empty after a restart on the free host"""
+        import re
+        self.assertEqual({re.search(r'EXISTS (\w+) \(', q)[1] for q in s.SCHEMA if 'CREATE TABLE' in q}, {n for n, _ in s.TABLES})
+        for n, cols in s.TABLES: self.assertEqual([r[1] for r in s.db.q('PRAGMA table_info(%s)' % n)], cols.split(', '))
+
+    def test_managers(self):
+        """A manager can do what the admin switched on, with limits, and nothing else"""
+        A = s.admin; old = s.ADMIN; self.addCleanup(setattr, s, 'ADMIN', old); s.ADMIN = 'aaa'; a, b, c, d = self.a, self.b, player('ccc'), player('ddd'); s.join_room(c); s.join_room(d)
+        T = [s.now()]; real = s.now; s.now = lambda: T[0]; self.addCleanup(setattr, s, 'now', real); A.LAST.clear()
+        boss = lambda **m: s.act(a, {'a': 'admin', **m})
+        def do(**m): T[0] += 20; return s.act(b, {'a': 'admin', **m})
+        def no(err, /, **m):
+            before = json.dumps([b.st, s.db.q('SELECT * FROM bans'), s.db.q('SELECT * FROM managers'), s.db.q('SELECT * FROM mlog'), b.room.weather]); T[0] += 20
+            with self.assertRaises(s.Fail) as e: s.act(b, {'a': 'admin', **m})
+            self.assertIn(err, str(e.exception)); self.assertEqual(before, json.dumps([b.st, s.db.q('SELECT * FROM bans'), s.db.q('SELECT * FROM managers'), s.db.q('SELECT * FROM mlog'), b.room.weather]))
+        self.assertEqual([A.welcome(a), A.welcome(b)], [{'admin': True}, {}]); no('unknown action', do='who')
+        # the admin chooses
+        q = boss(do='mgr_add', name='BBB'); self.assertEqual([q['id'], q['name'], q['managers'][0]['rights']], [b.uid, 'bbb', list(A.START)]); self.assertNotIn('ban', A.START)
+        self.assertEqual([b.ws.out[-1]['kind'], b.ws.out[-1]['m'], A.welcome(b)], ['mgr', A.rights(b.uid), {'mgr': A.rights(b.uid)}])
+        for n in ('bbb', 'aaa', 'nobody', None): self.no(a, a='admin', do='mgr_add', name=n)
+        boss(do='mgr_add', name='ccc'); self.no(a, a='admin', do='mgr_set', id=d.uid, k='ban', on=1); self.no(a, a='admin', do='mgr_set', id=b.uid, k='money', on=1); self.no(a, a='admin', do='mgr_del', id=d.uid)
+        # never for a manager
+        for m in (dict(do='money', k='money', amt=5), dict(do='car', model='falcon_saqr'), dict(do='fix'), dict(do='place', id='homes'), dict(do='clothes'), dict(do='mission', id='all', on=1), dict(do='give', id=d.uid, amt=5),
+                  dict(do='managers'), dict(do='mgr_add', name='ddd'), dict(do='mgr_set', id=b.uid, k='ban', on=1), dict(do='mgr_del', id=c.uid), *[dict(do='power', k=k, on=1) for k in ('fly', 'car', 'turbo', 'hide')], dict(do='weather', w='storm', hold=1), dict(do='ban', name='ddd', days=1), dict(do='bans'), dict(do='unban', id=d.uid)):
+            no('Managers cannot do this', **m)
+        no('own session', do='say', text='hi', all=1)
+        for k, i in (('kick', a.uid), ('kick', c.uid), ('pull', a.uid), ('pull', c.uid)): no('to the admin or to each other', do=k, id=i)
+        # what it may do
+        self.assertEqual({x['name'] for x in do(do='who')['list']}, {'aaa', 'ccc', 'ddd'}); q = do(do='see', id=d.uid); self.assertEqual([q['name'], q['safe'], 'money' in q, do(do='see', id=a.uid)['safe'], 'money' in boss(do='see', id=d.uid)], ['ddd', False, False, True, True])
+        do(do='power', k='run', on=1); self.assertTrue(A.power(b, 'run')); b.st['adm'].update(hide=1, car=1); self.assertFalse(A.hidden(b) or A.power(b, 'car')); b.st['adm'] = {'run': 1}
+        do(do='weather', w='rain'); self.assertEqual(b.room.weather, 'rain'); do(do='clock', h=600); self.assertAlmostEqual(b.room.game_time(), 600, delta=1)
+        do(do='say', text='Salam to all'); self.assertEqual([a.ws.out[-1]['text'], a.ws.out[-1]['by']], ['Salam to all', 'bbb']); self.no(b, a='admin', do='say', text='again')   # too soon
+        b.x, b.z = 5, 6; do(do='pull', id=d.uid); self.assertEqual([d.ws.out[-1]['x'], d.ws.out[-1]['mgr']], [5, 1])
+        do(do='kick', id=d.uid, why='rude'); self.assertEqual([d.ws.out[-1]['t'], d.ws.out[-1]['reason'], d.room], ['kick', 'A manager removed you from the session. rude', None])
+        # private sessions of others and an invisible admin are not shown
+        s.join_room(d, create=True); self.assertNotIn('ddd', {x['name'] for x in do(do='who')['list']}); no('not online', do='see', id=d.uid); no('not online', do='kick', id=d.uid); s.join_room(d)
+        boss(do='power', k='hide', on=1); self.assertNotIn('aaa', {x['name'] for x in do(do='who')['list']}); no('not online', do='see', id=a.uid); boss(do='power', k='hide', on=0)
+        # closing accounts: only after the admin allows it, one day, five a day, never over a decision of the admin
+        boss(do='mgr_set', id=b.uid, k='ban', on=1); no('one day only', do='ban', name='ddd', days=0); no('one day only', do='ban', name='ddd', days=2); no('to the admin', do='ban', name='aaa', days=1); no('each other', do='ban', name='ccc', days=1)
+        boss(do='ban', name='ddd', days=0); no('closed already', do='ban', name='ddd', days=1); self.assertEqual(do(do='bans')['bans'], []); no('closed yourself', do='unban', id=d.uid); boss(do='unban', id=d.uid)
+        do(do='ban', name='ddd', days=1, why='bad words'); self.assertIn('bad words', A_(d.uid)); self.assertEqual([x['name'] for x in do(do='bans')['bans']], ['ddd']); do(do='unban', id=d.uid); self.assertEqual(A_(d.uid), '')
+        do(do='ban', name='ddd', days=1); boss(do='ban', name='ddd', days=7); no('closed yourself', do='unban', id=d.uid); boss(do='unban', id=d.uid)
+        for k in range(3): do(do='ban', name='ddd', days=1); do(do='unban', id=d.uid)
+        no('5 accounts', do='ban', name='ddd', days=1)
+        # the admin reads it, switches rights off and removes the manager
+        L = boss(do='managers')['log']; self.assertEqual([L[0]['by'], L[0]['act'], L[0]['name']], ['bbb', 'unban', 'ddd']); self.assertEqual({x['act'] for x in L}, {'kick', 'ban', 'unban', 'pull', 'say', 'clock', 'weather'}); self.assertTrue(all(x['by'] == 'bbb' for x in L))
+        for k in A.RIGHTS: boss(do='mgr_set', id=b.uid, k=k, on=0)
+        self.assertEqual([A.rights(b.uid), A.power(b, 'run'), len(do(do='who')['list'])], [[], False, 2])
+        for m in (dict(do='say', text='x'), dict(do='clock', h=5), dict(do='weather', w='rain'), dict(do='kick', id=a.uid), dict(do='power', k='run', on=1)): no('Managers cannot do this', **m)
+        boss(do='mgr_del', id=b.uid); self.assertEqual([A.welcome(b), b.ws.out[-1]['m']], [{}, None]); no('unknown action', do='who')
+        s.ADMIN = 'ccc'; self.assertEqual(A.welcome(c), {'admin': True})   # a manager who becomes the admin
 
     def test_admin_can_do_it(self):
         s_ = s.ADMIN; self.addCleanup(setattr, s, 'ADMIN', s_); s.ADMIN = 'aaa'; a, b, st = self.a, self.b, self.a.st; do = lambda **m: s.act(a, {'a': 'admin', **m}); r = a.room

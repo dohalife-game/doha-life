@@ -56,6 +56,7 @@ If a player has lost both the password and the code, and you are sure who is ask
 ## Update the game later
 
 The admin: set the environment variable `ADMIN` to the name of one existing game account (in Render: Environment). Only that account sees the Admin app in the phone, and the server checks every request. Without the variable nobody is admin. Never write the name in these files, they are public.
+Managers: in the Admin app under Managers the admin gives single players a few rights (send players out, messages to their session, time and weather, go to players, super speed, close an account for one day). Each right can be switched off, the admin sees what managers did, and managers can do nothing to the admin or to each other. The rules are in `server/admin.py`.
 
 Change the files, then push to GitHub and choose Manual Deploy > Deploy latest commit in Render (it does not update by itself). Players are reconnected within seconds and keep their progress. Player data is kept.
 After changing the server run `python server/test_server.py` and `python server/test_cloud.py`.
@@ -81,7 +82,7 @@ Copy `doha.db` from the data folder while the server is stopped.
 | `js/quests.js` | Mission gameplay steps |
 | `js/calendar.js` | The real date in Doha: prayer times, Islamic date, Ramadan, Eid, National Day |
 | `js/goals.js`, `server/goals.py` | Daily and weekly challenges, charity campaign of the week |
-| `js/admin.js`, `server/admin.py` | Admin menu of one account: powers, money, travel, time and weather, other players |
+| `js/admin.js`, `server/admin.py` | Admin menu of one account: powers, money, travel, time and weather, other players; managers with fewer rights |
 | `js/festival.js` | Iftar tent, iftar cannon, fireworks |
 | `js/net.js` | Multiplayer client |
 | `js/i18n.js`, `data/lang-*.json` | Languages and translations |

@@ -130,7 +130,8 @@ STOPPING = False
 SAVES = {}  # uid -> number of local saves, to notice a save that happened while the online copy was being read
 
 TABLES = [('users', 'id, name, pw, salt, created, state'), ('sessions', 'th, uid, exp'), ('friends', 'a, b, st'), ('partners', 'biz, owner, uid'), ('recovery', 'uid, h, t'),
-          ('msgs', 'id, chat, uid, text'), ('seen', 'uid, chat, t'), ('groups', 'id, name, owner, icon'), ('gmembers', 'gid, uid, st'), ('events', 'id, owner, t, data'), ('going', 'eid, uid, st'), ('gives', 'w, uid, amt'), ('bans', 'uid, until, why')]
+          ('msgs', 'id, chat, uid, text'), ('seen', 'uid, chat, t'), ('groups', 'id, name, owner, icon'), ('gmembers', 'gid, uid, st'), ('events', 'id, owner, t, data'), ('going', 'eid, uid, st'), ('gives', 'w, uid, amt'), ('bans', 'uid, until, why'),
+          ('managers', 'uid, t, rights'), ('mlog', 'id, uid, act, tid, x, note')]
 
 def put_rows(table, cols, rows):
     db.c.executemany('INSERT OR REPLACE INTO %s (%s) VALUES (%s)' % (table, cols, ','.join('?' * len(cols.split(',')))), rows)
@@ -1231,7 +1232,7 @@ async def session(ws, ip):
         p = Player(ws, uid, name, st)
         ONLINE[uid] = p
         ws.send({'t': 'welcome', 'me': {'id': uid, 'name': name}, 'st': {k: v for k, v in st.items() if k != '_t'},
-                 'partners': partners_of(uid), 'rec': has_code(uid), **({'admin': True} if admin.is_admin(p) else {})})
+                 'partners': partners_of(uid), 'rec': has_code(uid), **admin.welcome(p)})
         ws.send(friends_payload(uid))
         log('login', name, ip)
         while True:

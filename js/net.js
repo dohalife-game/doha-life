@@ -222,7 +222,7 @@ export class Net {
     const G = this.G; keepAll(m, 0);
     switch (m.t) {
       case 'welcome':
-        this.me = m.me; this.online = true; this.session = true; this.kicked = false; this.partners = m.partners || []; this.hasCode = m.rec !== false; this.admin = m.admin === true;
+        this.me = m.me; this.online = true; this.session = true; this.kicked = false; this.partners = m.partners || []; this.hasCode = m.rec !== false; this.admin = m.admin === true; this.mgr = Array.isArray(m.mgr) ? m.mgr : null;
         if (this._resolve) { this._resolve(m); this._resolve = null; this._reject = null; }
         break;
       case 'autherr':
@@ -275,7 +275,7 @@ export class Net {
     switch (m.kind) {
       case 'home': case 'knock': case 'homeOpen': case 'homeNo': case 'homeInvite': case 'homeBye': G.homes.onEvent(m); break;
       case 'camp': G.goals.onEvent(m); break;
-      case 'pull': case 'admin': G.admin.onEvent(m); break;
+      case 'pull': case 'admin': case 'mgr': G.admin.onEvent(m); break;
       case 'carOffer': case 'carSold': G.cars.onEvent(m); break;
       case 'msg': case 'social': case 'groupInvite': case 'eventNew': case 'eventYes': case 'eventOff': case 'eventHere': case 'transfer': case 'shake': case 'shakeGo': case 'shakeNo': G.social.onEvent(m); break;
       case 'gift': G.ui.toast(`🎁 ${m.name} gave you ${fmtQAR(m.amt)}. Say JazakAllahu khayran!`, 5); G.ui.moneyPop(m.amt); G.audio.cash(); break;
