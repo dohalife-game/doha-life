@@ -71,9 +71,12 @@ Copy `doha.db` from the data folder while the server is stopped.
 | --- | --- |
 | `server/server.py` | Web pages, accounts, sessions, rule checks, SQLite storage |
 | `server/cloud.py` | Online copy of the accounts database |
-| `data/missions.json` | The 100 missions: text, rewards, requirements |
+| `data/missions.json` | The 112 missions: text, rewards, requirements, special days |
 | `data/catalog.json` | Prices and locations |
 | `js/quests.js` | Mission gameplay steps |
+| `js/calendar.js` | The real date in Doha: prayer times, Islamic date, Ramadan, Eid, National Day |
+| `js/goals.js`, `server/goals.py` | Daily and weekly challenges, charity campaign of the week |
+| `js/festival.js` | Iftar tent, iftar cannon, fireworks |
 | `js/net.js` | Multiplayer client |
 | `js/world.js` | Streams and builds the city tiles |
 | `js/landmarks.js` | Custom landmark models |

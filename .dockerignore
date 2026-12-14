@@ -6,6 +6,6 @@
 !assets
 !server
 server/share.py
-server/test_server.py
+server/test_*.py
 **/__pycache__
 !Dockerfile
