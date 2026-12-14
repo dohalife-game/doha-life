@@ -61,6 +61,10 @@ export class Audio {
     if (d < 800) { this.burst(0.18, 2400, 0.35 * v, 'lowpass'); this.burst(0.5, 900, 0.3 * v, 'lowpass', 0.05); }
     for (let k = 0; k < 6; k++) this.burst(1.1 + Math.random() * 2.2, 70 + Math.random() * 130, (0.42 - k * 0.05) * v, 'lowpass', k * 0.32 + Math.random() * 0.4);
   }
+  drumbeat() { for (let b = 0; b < 3; b++) for (const [k, v] of [[0, 1], [0.28, 0.55], [0.42, 0.55], [0.7, 1], [0.98, 0.6]]) { this.tone(105, 0.28, 'sine', 0.26 * v, b * 1.4 + k, 0.55); this.burst(0.06, 900, 0.1 * v, 'lowpass', b * 1.4 + k); } }
+  boom(d = 400) { // a cannon or a firework: the sound needs time to arrive
+    if (!this.ready) return; const v = Math.max(0, Math.min(1, 1.15 - d / 2600)) * (this.G.mode === 'inside' ? 0.4 : 1), t = Math.min(4, d / 343); if (v <= 0.02) return; this.burst(0.25, d < 300 ? 2600 : 900, 0.4 * v, 'lowpass', t); this.tone(64, 0.7, 'sine', 0.4 * v, t, 0.5); this.burst(1.6, 180, 0.3 * v, 'lowpass', t + 0.05);
+  }
   bird(v) { const f = 2600 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 5), up = Math.random() < 0.5; for (let k = 0; k < n; k++) this.tone(f * (0.92 + Math.random() * 0.16), 0.05 + Math.random() * 0.06, 'sine', 0.022 * v, k * (0.07 + Math.random() * 0.05), up ? 1.35 : 0.72); }
   gull(v) { for (let k = 0; k < 2 + Math.floor(Math.random() * 3); k++) { this.tone(1350 + Math.random() * 200, 0.32, 'triangle', 0.02 * v, k * 0.38, 0.62); this.tone(2700 + Math.random() * 300, 0.3, 'sine', 0.006 * v, k * 0.38, 0.6); } }
   cricket(v) { const f = 4300 + Math.random() * 600, n = 5 + Math.floor(Math.random() * 6); for (let k = 0; k < n; k++) this.tone(f, 0.022, 'sine', 0.011 * v, k * 0.045); }

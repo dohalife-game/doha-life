@@ -1,5 +1,5 @@
 // Prayer times (Fajr, Dhuhr, Asr, Maghrib, Isha), optional notifications, praying, Ramadan mode (suhoor/iftar)
-import { PRAYERS } from './config.js';
+import { PRAYERS, SUN } from './config.js';
 import { fmtTime } from './util.js';
 
 export const QIBLA = Math.atan2(Math.sin(253.6 * Math.PI / 180), -Math.cos(253.6 * Math.PI / 180)); // direction of Makkah from Doha
@@ -15,7 +15,7 @@ export class Prayer {
     let cur = null;
     for (let i = 0; i < PRAYERS.length; i++) {
       const p = PRAYERS[i], end = i < PRAYERS.length - 1 ? PRAYERS[i + 1].t : 24 * 60;
-      const realEnd = p.name === 'Fajr' ? 6 * 60 + 5 : p.name === 'Isha' ? 24 * 60 : end;
+      const realEnd = p.name === 'Fajr' ? SUN.rise : p.name === 'Isha' ? 24 * 60 : end;
       if (min >= p.t && min < realEnd) cur = p;
     }
     return cur;
@@ -39,16 +39,14 @@ export class Prayer {
           this.G.ui.prayerBanner(p);
           this.G.audio.prayerCall();
         }
-        if (S.settings.ramadan && p.name === 'Maghrib') {
-          this.G.ui.toast('🌙 It is Maghrib — time for iftar! Break your fast with dates and water. Visit the iftar tent at the Grand Mosque to share iftar.', 8);
+        if (this.G.cal.ramadan && p.name === 'Maghrib') {
+          this.G.ui.toast('🌙 It is Maghrib — time for iftar! Break your fast with dates and water, or eat with everybody at the iftar tent of the Grand Mosque.', 8); this.G.fest?.cannon();
         }
       }
     }
-    if (S.settings.ramadan) {
-      if (crossed(PRAYERS[0].t - 60)) this.G.ui.toast('🌙 Suhoor time — eat before Fajr to begin your fast (open your inventory with I).', 7);
-      if (crossed(PRAYERS[0].t)) {
-        if (S.suhoorDay === S.day || S.suhoorDay === S.day - 1 || true) { S.fasting = true; this.G.ui.toast('🌙 Fajr has begun — you are now fasting. May Allah accept it.', 6); }
-      }
+    if (this.G.cal.ramadan) {
+      if (crossed(PRAYERS[0].t - 60)) { this.G.ui.toast('🥁 The musaharati drums for suhoor — eat before Fajr to begin your fast (open your inventory with I).', 7); this.G.audio.drumbeat(); }
+      if (crossed(PRAYERS[0].t)) { S.fasting = true; this.G.ui.toast('🌙 Fajr has begun — you are now fasting. May Allah accept it. If you are ill or travelling, you can stop in the Prayer times app.', 7); }
       if (crossed(PRAYERS[3].t) && S.fasting) {
         S.fasting = false; S.fastsCompleted = (S.fastsCompleted || 0) + 1;
         this.G.eco.deed(70, 'Completed a day of fasting', 'fasting');
@@ -64,25 +62,28 @@ export class Prayer {
     if (P.state !== 'foot') return;
     if (S.health <= 0) return;
     if (G.mode !== 'inside' && G.world.isRoad(P.pos.x, P.pos.z)) { G.ui.toast('🕌 You are on the road. Step to a safe place first, then pray.', 4); return; }
-    let label, pts;
-    if (cur && !this.prayedToday(cur.name)) {
-      label = `${cur.name} prayer${inMosque ? ' in congregation at ' + mosqueName : ''}`;
+    let label, pts, name = cur?.name; const t = S.time, there = ' in congregation at ' + mosqueName;
+    if (inMosque && G.cal.eid && t >= SUN.rise + 15 && t < PRAYERS[1].t && !this.prayedToday('Eid')) { name = 'Eid'; label = 'Eid prayer' + there; pts = 27; }
+    else if (inMosque && G.cal.ramadan && name === 'Isha' && this.prayedToday('Isha') && !this.prayedToday('Taraweeh')) { name = 'Taraweeh'; label = 'Taraweeh prayer' + there; pts = 20; }
+    else if (cur && !this.prayedToday(cur.name)) {
+      label = `${inMosque && G.cal.friday && name === 'Dhuhr' ? "Jumu'ah" : cur.name} prayer${inMosque ? there : ''}`;
       pts = inMosque ? 27 : 10;
     } else {
-      label = 'Voluntary (nafl) prayer' + (inMosque ? ' at ' + mosqueName : '');
+      name = null; label = 'Voluntary (nafl) prayer' + (inMosque ? ' at ' + mosqueName : '');
       pts = 2;
     }
     P.state = 'pray'; G.ui.closeAll(); P.vel.set(0, 0, 0); P.speedH = 0;
     P.prayYaw = inMosque ? Math.PI : QIBLA; P.prayPos = this.roomFor(P, P.prayYaw);
     let k = 0;
-    G.ui.toast('🕌 ' + (cur ? `Praying ${cur.name}…` : 'Praying…'), 3);
+    G.ui.toast('🕌 ' + (name ? `Praying ${label.split(' prayer')[0]}…` : 'Praying…'), 3); const place = G.mode === 'inside' ? G.interiors.poi?.id : null;
     const step = () => {
       if (P.state !== 'pray') return; // interrupted: nothing is counted
       if (k >= RAKAH.length) {
         P.state = 'foot'; P.busyMode = 'idle';
-        if (pts > 2) (S.prayed[S.day] = S.prayed[S.day] || []).push(cur.name);
+        if (name) (S.prayed[S.day] = S.prayed[S.day] || []).push(name);
         G.eco.deed(pts, label, 'prayer');
-        if (G.missions) G.missions.onEvent('prayed');
+        if (G.missions) G.missions.onEvent('prayed', { name, place: inMosque ? place : null });
+        if (name === 'Isha' && inMosque && G.cal.ramadan) G.ui.toast('🌙 Taraweeh is next. Choose “Pray” again to join it.', 6);
         S.time += 6;
         return;
       }

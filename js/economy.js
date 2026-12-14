@@ -5,6 +5,7 @@
 // so editing numbers in the browser has no lasting effect.
 import { settingsToSave } from './touch.js';
 import { fmtQAR, mulberry32 } from './util.js';
+import { PRAYERS } from './config.js';
 
 const SAVE_KEY = 'dohalife_save_v1';
 
@@ -22,12 +23,12 @@ export function defaultState() {
     properties: [], businesses: [], bizData: {}, home: null, furniture: {}, homes: {},
     inventory: { water: 2, dates: 1 },
     goods: {},
-    deeds: [], deedCounts: {},
+    deeds: [], deedCounts: {}, goals: {},
     prayed: {},
     missions: { done: {}, progress: {} },
     q: {}, visited: [],
     hidden: [], photos: [],
-    stats: { earned: 0, spent: 0, charity: 0, distance: 0, deliveries: 0, fares: 0, tradeProfit: 0, carsBought: 0, deedsN: 0, tuned: 0, mpDone: 0, mpHelp: 0 },
+    stats: { earned: 0, spent: 0, charity: 0, distance: 0, deliveries: 0, fares: 0, tradeProfit: 0, carsBought: 0, deedsN: 0, tuned: 0, mpDone: 0, mpHelp: 0, shifts: 0 },
     transactions: [],
     settings: { prayerAlerts: true, sound: 0.8, music: 0.5, sensitivity: 1, invertY: false, shadows: true, bloom: true, quality: 'high', traffic: 26, pedestrians: 34, viewDist: 1, lockWeather: false, ramadan: false, timeSpeed: 1 },
     fasting: false,
@@ -43,7 +44,7 @@ export function mergeState(s) {
   merged.settings = Object.assign(defaultState().settings, (s && s.settings) || {});
   merged.stats = Object.assign(defaultState().stats, (s && s.stats) || {});
   merged.missions = Object.assign({ done: {}, progress: {} }, (s && s.missions) || {});
-  for (const k of ['q', 'bizData', 'furniture', 'homes', 'goods', 'inventory', 'prayed', 'deedCounts']) if (!merged[k] || typeof merged[k] !== 'object') merged[k] = {};
+  for (const k of ['q', 'bizData', 'furniture', 'homes', 'goods', 'inventory', 'prayed', 'deedCounts', 'goals']) if (!merged[k] || typeof merged[k] !== 'object') merged[k] = {};
   for (const k of ['presets', 'outfits', 'visited', 'hidden', 'photos', 'deeds', 'transactions', 'properties', 'businesses', 'wardrobe', 'vehicles']) if (!Array.isArray(merged[k])) merged[k] = [];
   delete merged._t;
   return merged;
@@ -91,7 +92,7 @@ export const TUNING = { paint: 2500, perf: 15000, rims: 3500, tint: 900, cabin: 
 export const BIZ_RULES = { hire: 5000, maxStaff: 5, staffBonus: 0.08, expandFactor: 0.5, maxLevel: 3, levelBonus: 0.4, partnerStake: 0.3 };
 // local caps mirror the server so offline play feels the same
 const DEED_MAX = { greeting: 1, prayer: 27, fasting: 70, kindness: 20, charity: 25, feeding: 35, helping: 70, honesty: 60, cleaning: 2, elderly: 40, neighbours: 30, volunteering: 60, quran: 5, mosque: 15 };
-const QUIET = new Set(['greeting', 'cleaning', 'prayer', 'quran', 'mission']);
+const QUIET = new Set(['greeting', 'cleaning', 'prayer', 'quran', 'mission', 'goal']);
 
 export class Economy {
   constructor(G) { this.G = G; }
@@ -110,6 +111,7 @@ export class Economy {
   earn(amount, reason = 'Income', silent = false, key = 'misc') {
     amount = Math.round(amount); if (amount <= 0) return;
     this.S.money += amount; this.S.stats.earned += amount; this.log(amount, reason);
+    if (key === 'shift') this.S.stats.shifts = (this.S.stats.shifts || 0) + 1; if (key === 'shift' || key === 'fare') { this.G.goals.bump(key); this.G.goals.bump('earn', amount); }
     if (!silent) { this.G.ui.moneyPop(amount); this.G.audio.cash(); }
     if (this.online) this._send('earn', { amt: amount, key, why: reason }).then(r => { if (r.ok && r.d.amt < amount) this.G.ui.toast(`ℹ Server credited ${fmtQAR(r.d.amt)} (daily job limits apply).`); });
   }
@@ -119,14 +121,14 @@ export class Economy {
     if (this.S.money < amount) { this.G.ui.toast(`❌ Not enough money. You need ${fmtQAR(amount)} (cash). Withdraw from the bank if needed.`); this.G.audio.error(); return false; }
     this.S.money -= amount; this.S.stats.spent += amount; this.log(-amount, reason);
     this.G.ui.moneyPop(-amount); this.G.audio.cash();
-    if (deed) this._localDeed(deed.pts, deed.text, deed.cat);
+    if (deed) this._localDeed(Math.min(deed.pts, Math.floor(Math.min(amount * 0.8, 300 + amount * 0.09))), deed.text, deed.cat, true); // the same limit as on the server
     if (this.online) this._send('spend', { amt: amount, why: reason, deed });
     return true;
   }
   // charity / generosity paid with cash: the Hasanat is tied to the payment so it can be verified
   donate(amount, reason, pts, text, cat = 'charity') {
     if (!this.spend(amount, reason, { pts, text, cat })) return false;
-    if (cat === 'charity' || cat === 'mosque') { this.S.stats.charity += amount; this.G.quests?.emit('donate', { amt: amount, cat }); this.G.quests?.emit('donate:' + cat, { amt: amount }); }
+    if (cat === 'charity' || cat === 'mosque') { this.S.stats.charity += amount; this.G.goals.bump('give', amount); this.G.quests?.emit('donate', { amt: amount, cat }); this.G.quests?.emit('donate:' + cat, { amt: amount }); }
     return true;
   }
   penalty(amount, reason) {
@@ -147,9 +149,10 @@ export class Economy {
   }
 
   // Hasanat: a fictional gameplay counter for good deeds.
-  _localDeed(points, text, cat) {
+  _localDeed(points, text, cat, paid) {
     const S = this.S;
-    points = Math.min(points, DEED_MAX[cat] || points);
+    if (!paid) points = Math.min(points, DEED_MAX[cat] || points);
+    this.G.goals.deed(cat, QUIET.has(cat));
     S.hasanat += points;
     S.deeds.unshift({ d: S.day, t: Math.floor(S.time), text, h: points, cat });
     if (S.deeds.length > 80) S.deeds.length = 80;
@@ -172,7 +175,14 @@ export class Economy {
     if (fromInventory) { if (!S.inventory[id]) return false; S.inventory[id]--; if (!S.inventory[id]) delete S.inventory[id]; }
     S.health = Math.min(100, S.health + f.heal); S.stamina = Math.min(100, S.stamina + f.stam);
     this.G.ui.toast(`${f.icon} Bismillah — you enjoyed ${f.name}. Alhamdulillah!`);
+    if (this.G.cal.ramadan) this.ramadanMeal(f.name);
     return true;
+  }
+  // Ramadan: the first meal after sunset opens the fast, a meal before Fajr is suhoor
+  ramadanMeal(what, pts = 5) {
+    const S = this.S, t = S.time, f = PRAYERS[0].t, m = PRAYERS[3].t;
+    if (t >= m && t < PRAYERS[4].t && S.iftarDay !== S.day) { S.iftarDay = S.day; this.deed(pts, 'Opened the fast with ' + what, 'fasting'); this.G.quests?.emit('iftar'); }
+    else if (t >= f - 90 && t < f && S.suhoorDay !== S.day) { S.suhoorDay = S.day; this.deed(pts, 'Ate suhoor before Fajr', 'fasting'); this.G.quests?.emit('suhoor'); }
   }
   addItem(id, n = 1) { this.S.inventory[id] = (this.S.inventory[id] || 0) + n; }
 
@@ -238,7 +248,7 @@ export class Economy {
     const rule = G.quests?.acts?.[id] || {};
     money = Math.min(money || 0, rule.money ?? money ?? 0); hasanat = Math.min(hasanat || 0, rule.hasanat ?? hasanat ?? 0);
     S.missions.done[id] = (S.missions.done[id] || 0) + 1;
-    if (money) { S.money += money; S.stats.earned += money; this.log(money, 'Mission: ' + text); G.ui.moneyPop(money); G.audio.cash(); }
+    if (money) { S.money += money; S.stats.earned += money; this.log(money, 'Mission: ' + text); G.goals.bump('earn', money); G.ui.moneyPop(money); G.audio.cash(); }
     if (hasanat) { S.hasanat += hasanat; S.deeds.unshift({ d: S.day, text, h: hasanat, cat: 'community' }); S.stats.deedsN++; G.ui.hasanatPop(hasanat, text); }
     if (id === 'delivery') S.stats.deliveries++;
     if (this.online) this._send('activity', { id, money, hasanat, text });

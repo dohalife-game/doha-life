@@ -26,7 +26,7 @@ export class Interact {
         out.push({ x: p.x, z: p.z, r: 2.4, label: 'Rawa Taxi Depot & Doha Drive Car Rental office', action: () => G.ui.menu({ title: '🚕 Rawa Taxi Depot', subtitle: 'Taxi shifts start when you get into a taxi in the lot (F). The car rental company here is for sale.', items: [{ label: '🚕 How do I drive a taxi?', action: () => { G.ui.closeAll(); G.ui.toast('🚕 Walk to a taxi in the car park and press F.'); } }, { label: '🔑 Doha Drive Car Rental (business)', sub: S.businesses.includes(p.id) ? 'Manage' : 'For sale', action: () => G.interiors.businessMenu(p) }] }) });
       } else out.push({ x: p.x, z: p.z, r: 2.4, label: `Enter ${p.name}`, action: () => G.interiors.enter(p) });
     }
-    out.push(...G.deeds.interactables(), ...G.missions.interactables(), ...G.quests.interactables(), ...this.remoteCandidates());
+    out.push(...G.deeds.interactables(), ...G.missions.interactables(), ...G.quests.interactables(), ...G.fest.interactables(), ...this.remoteCandidates());
     out.push(...this.greetings(G.npcs.near(P.pos, 3)), ...G.social.seats(), ...G.social.interactables()); return out;
   }
 

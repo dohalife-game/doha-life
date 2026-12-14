@@ -1,4 +1,4 @@
-// The 100 missions. Titles, rewards and rules come from data/missions.json (the server enforces the same file).
+// The missions. Titles, rewards and rules come from data/missions.json (the server enforces the same file).
 // Each mission is a list of gameplay steps: travel, drive through gates, park, work stations, carry loads,
 // escort visitors, help people, take photos, meet other real players, and so on.
 import * as THREE from 'three';
@@ -40,7 +40,8 @@ export class Quests {
   lockReason(m) {
     const G = this.G;
     if ((m.mp || m.cat === 'mp') && !G.net?.online) return 'Play online to unlock';
-    if (m.id === 95 && !this.S.settings.ramadan) return 'Turn on Ramadan mode in Settings';
+    if ((m.id === 95 || m.id === 110) && !G.cal.ramadan) return 'Opens in Ramadan. You can practise it in the Prayer times app';
+    if (m.when && !G.cal.season(m.when)) return G.cal.when(m.when);
     if (m.id === 89 && !this.isDone(82)) return 'Complete #82 Business Partners first';
     if (m.id === 76 && !(G.net?.friends.list.length)) return 'Add a friend first (Online tab)';
     return null;
@@ -80,6 +81,7 @@ export class Quests {
         case 'hasanat': have = S.hasanat; break;
         case 'done': have = this.totalDone(); break;
         case 'mpDone': have = S.stats.mpDone || 0; break;
+        case 'shifts': case 'fares': case 'deliveries': have = S.stats[k] || 0; break;
         case 'mpHelp': have = S.stats.mpHelp || 0; break;
         case 'visited': have = S.visited.length; break;
         case 'furn': have = Math.max(0, ...Object.values(S.furniture || {}).map(f => Object.values(f).filter(Boolean).length), ...Object.values(S.homes || {}).map(h => h.n || 0)); break;
@@ -150,14 +152,14 @@ export class Quests {
       const r = await G.net.act('mission', { id: m.id });
       if (!r.ok) { G.ui.missionBanner(`#${m.id} ${m.title}`, 'Not verified by the server: ' + r.err, false, true); G.audio.error(); return false; }
     } else {
-      S.q[m.id] = (S.q[m.id] || 0) + 1;
+      S.q[m.id] = (S.q[m.id] || 0) + 1; G.goals.bump('mission'); if (m.money) G.goals.bump('earn', m.money);
       if (m.money) { S.money += m.money; S.stats.earned += m.money; G.eco.log(m.money, `Mission ${m.id}: ${m.title}`); }
       if (m.hasanat) { S.hasanat += m.hasanat; S.deeds.unshift({ d: S.day, text: m.title, h: m.hasanat, cat: 'mission' }); }
       if (m.mp && S.q[m.id] === 1) S.stats.mpDone++;
     }
     if (m.money) G.ui.moneyPop(m.money);
     if (m.hasanat) G.ui.hasanatPop(m.hasanat, m.title);
-    G.ui.missionBanner(`✅ #${m.id} ${m.title}`, `Mission complete${m.money ? ' · +' + fmtQAR(m.money) : ''}${m.hasanat ? ' · +' + m.hasanat + ' Hasanat' : ''} · ${this.totalDone()}/100`, true);
+    G.ui.missionBanner(`✅ #${m.id} ${m.title}`, `Mission complete${m.money ? ' · +' + fmtQAR(m.money) : ''}${m.hasanat ? ' · +' + m.hasanat + ' Hasanat' : ''} · ${this.totalDone()}/${this.list.length}`, true);
     G.audio.success();
     G.eco.save(true);
     return true;
@@ -636,6 +638,30 @@ const DEFS = {
     target: () => K.poiId('poi47'),
     update(R) { if (K.G.state.day !== R.s.day) { R.s.set.clear(); R.s.day = K.G.state.day; K.G.ui.toast('A new day began — start again!'); } R.frac = R.s.set.size / 3; return R.s.set.size >= 3; } }],
   95: K => [K.activity('iftar', 'Share iftar with fasting workers at the Grand Mosque'), K.ev('donate', 1000, 'Donate at least QAR 1,000 (charity center or mosque)', { sum: true, target: () => K.poiId('poi49') })],
+  // ---------------- later additions: charity, exploration, business, working together, special days ----------------
+  105: K => { const c = K.poiId('poi49'), stop = n => [
+      K.go(R => (R.data.stop = K.side(n > 1 ? K.here() : c, 220, 520)), `Drive to the workers (${n}/3)`, { r: 14, stop: true, mission: true }),
+      K.instant(R => { const q = R.data.stop; R.data.now = [0, 1].map(k => { const w = K.G.deeds.spawnNPC(randomLook(Math.random, 'casual'), q.x + k * 1.5 - 0.7, q.z + 0.4, 0); w.mode = 'idle'; (R.data.npcs ||= []).push(w); return w; }); }, 'The workers come to you'),
+      K.work(R => R.data.now.map(w => ({ x: w.pos.x, z: w.pos.z, label: 'Give a warm blanket', npc: w, say: ['Jazak Allahu khayran! The nights are cold.', 'Shukran! May Allah reward you.'][Math.random() < 0.5 ? 0 : 1] })), 'Get out and hand out the blankets', { hold: 1 }),
+      ...(n < 3 ? [K.getIn('Get back into the pickup (F)')] : [])];
+    return [K.enter('poi49', 'Go into Al Khair Charity Center'), K.work([P2(0, -3, { label: 'Ask where blankets are needed' })], 'Talk to the volunteers', { inside: 'poi49', hold: 1.2 }), K.leave('Step outside. A pickup is waiting'),
+      K.car('sidra_hauler', () => K.door(c, 10), { color: '#2f8f5b' }),
+      K.work(R => { const p = R.data.car.pos, s = []; for (let k = 1; k < 4; k++) s.push({ ...K.door(c, 3), label: `Take stack ${k} of the blankets`, carry: true }, { x: p.x, z: p.z, label: 'Put the blankets into the pickup', carry: false }); return s; }, 'Load the blankets', { hold: 0.9, r: 4 }),
+      K.getIn('Get into the pickup (F)'), ...stop(1), ...stop(2), ...stop(3)]; },
+  106: K => [{ text: R => `Pray in 3 different mosques (${R.s.set?.size || 0}/3)`, enter(R) { R.s.set = new Set(); },
+    on(R, name, d) { if (name === 'prayed' && d?.place && !R.s.set.has(d.place)) { R.s.set.add(d.place); if (R.s.set.size < 3) K.G.ui.toast('🕌 Alhamdulillah. The next mosque is marked on the map.', 4); } },
+    target: R => K.nearestPoi(p => p.type === 'mosque' && !R.s.set?.has(p.id)), update(R) { R.frac = R.s.set.size / 3; return R.s.set.size >= 3; } }],
+  107: K => [K.go(K.lm('souq'), 'Start in the old lanes of Souq Waqif', { r: 50, foot: true }), K.go(K.lm('spiral'), 'Walk to the spiral minaret', { r: 36, foot: true }), K.go(K.lm('clock'), 'Walk on to the Clock Tower', { r: 45, foot: true }),
+    K.go(K.lm('dohatower'), 'Now drive to the towers of West Bay', { r: 150, veh: true }), K.go(K.at('cor4'), 'Walk to the water', { r: 60, foot: true }), K.stay(10, K.at('cor4'), 'Look back over the bay to the old city', { r: 80 })],
+  108: K => [K.enter(p => K.G.state.businesses.includes(p.id), 'Go into a business that you own'), K.ev('served', 8, 'Stand at the till and serve your customers')],
+  109: K => [K.go(() => K.door(K.poiId('poi49')), 'Meet at Al Khair Charity Center', { r: 30 }), K.mpNear(2, 60, 'Wait for the other volunteer'), K.activity('cleanup', 'Clean up the city together: 10 pieces of litter'), K.activity('foodbaskets', 'Bring food baskets to three families'), K.mpNear(1, 200, 'Finish close to each other')],
+  110: K => { const F = K.G.fest; return [K.ev('iftar', 1, 'Open your fast after Maghrib, at the iftar tent or with food from your bag', { target: () => F.tentAt }),
+    { text: "Pray Isha and then Taraweeh at a mosque", on(R, name, d) { if (name === 'prayed' && d?.name === 'Taraweeh') R.s.ok = true; }, target: () => K.nearestPoi(p => p.type === 'mosque'), update: R => !!R.s.ok },
+    K.ev('suhoor', 1, 'Eat suhoor before Fajr, at the tent or from your bag', { target: () => F.tentAt })]; },
+  111: K => [{ text: 'Pray the Eid prayer at a mosque, after sunrise and before Dhuhr', on(R, name, d) { if (name === 'prayed' && d?.name === 'Eid') R.s.ok = true; }, target: () => K.nearestPoi(p => p.type === 'mosque'), update: R => !!R.s.ok },
+    K.ev('greet', 5, 'Wish 5 people Eid Mubarak'), K.ev('donate', 1, 'Give to somebody in need, so that they can celebrate too', { target: () => K.poiId('poi49') })],
+  112: K => { const look = K.stay(20, K.at('cor3'), 'Watch the fireworks over the bay', { r: 600 }), up = look.update; look.update = (R, dt) => { const t = K.G.state.time; if (t < 1200 || t > 1290) { R.hint = 'they start at 20:00'; return false; } return up(R, dt); };
+    return [K.go(K.at('cor1'), 'Drive to the start of the parade on the Corniche', { r: 35, veh: true }), K.cps([K.at('cor2'), K.at('cor3'), K.at('cor4')], 'Drive in the parade', { maxKmh: 70, r: 22 }), look]; },
   96: K => [K.cps([K.at('des1'), K.at('camp1'), K.at('des4'), K.at('des3'), K.at('camp2'), K.at('des2')], 'Desert expedition', { r: 40, ringScale: 2 })],
 };
 // work step inside a shared business: accept any interior that is a partnership business

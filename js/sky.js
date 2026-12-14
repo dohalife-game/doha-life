@@ -1,6 +1,7 @@
 // Sky, sun, day/night cycle, weather (haze, clouds, fog, rain, thunderstorms, sandstorms) and environment reflections
 import * as THREE from 'three';
 import { cityNoise, cityU } from './citymat.js';
+import { SUN } from './config.js';
 import { clamp, lerp, smoothstep, mulberry32 } from './util.js';
 
 export const WEATHERS = {
@@ -157,7 +158,7 @@ export class SkySystem {
     }
     const W = this.cur;
     // sun
-    const rise = 6 * 60 + 5, set = 17 * 60 + 5;
+    const { rise, set } = SUN;
     const f = (minutes - rise) / (set - rise);
     let elev, az;
     if (f >= 0 && f <= 1) { elev = Math.sin(f * Math.PI) * 0.92; az = f * Math.PI; }

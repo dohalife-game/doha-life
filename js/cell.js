@@ -1,7 +1,7 @@
 // The smartphone: opens beside the game, so you can walk and look around while you use it.
 // Every app is a page_… method that returns { t: title, h: html, b: function that binds extra controls }.
 // In the html, data-go="app:argument" opens a page and data-do="action:argument" calls a method of "todo".
-import { PRAYERS } from './config.js';
+import { PRAYERS, SUN } from './config.js';
 import { fmtQAR, fmtTime, clamp } from './util.js';
 import { esc } from './net.js';
 import { GESTURES, pin } from './social.js';
@@ -16,7 +16,7 @@ const APPS = [ // id, icon, name, colours
   ['missions', '🎯', 'Missions', '#ffc93c,#e08e10'], ['vehicles', '🚗', 'Vehicles', '#5b6b80,#333f50'], ['properties', '🏠', 'Property', '#3fc1b0,#1f8577'], ['business', '🏪', 'Business', '#b887ff,#7c4bd0'],
   ['prayer', '🕌', 'Prayer times', '#27a17c,#12634c'], ['deeds', '💚', 'Good deeds', '#5fd38a,#1f7d4b'], ['gestures', '🤝', 'Gestures', '#f2a65a,#c46a2b'], ['camera', '📷', 'Camera', '#6f7784,#3a404a'],
   ['inventory', '🎒', 'Bag', '#c98b55,#8a552c'], ['character', '👤', 'My look', '#e583b5,#b24583'], ['status', '📊', 'Status', '#5bbcd6,#2c7d99'], ['online', '🌐', 'Online', '#4f9dff,#2962c9'],
-  ['settings', '⚙', 'Settings', '#8d949e,#565d68'], ['help', '❔', 'Controls', '#7d8bff,#4a55c4'],
+  ['goals', '🏅', 'Challenges', '#ffb347,#d9612b'], ['camp', '🤲', 'Charity', '#4fc38a,#17684a'], ['settings', '⚙', 'Settings', '#8d949e,#565d68'], ['help', '❔', 'Controls', '#7d8bff,#4a55c4'],
 ];
 const NAME = Object.fromEntries(APPS.map(a => [a[0], `${a[1]} ${a[2]}`])), OLD = ['missions', 'vehicles', 'properties', 'business', 'deeds', 'inventory', 'character', 'status', 'online', 'settings', 'help'];
 const WALL = ['linear-gradient(165deg,#5a1230,#1a1030 60%,#0d1a33)', 'linear-gradient(165deg,#0f5b63,#123a5c 55%,#0b1830)', 'linear-gradient(165deg,#d98a4a,#8a3a4a 55%,#2a1838)', 'linear-gradient(165deg,#1f6b4a,#10392f 55%,#081a18)', 'linear-gradient(165deg,#2b2f38,#14161b)'];
@@ -47,7 +47,7 @@ export class Cell {
     const G = this.G, ui = G.ui; if (!G.running) return; if (ui.modalOpen) { ui.closeAll(); if (ui.modalOpen) return; } if (app === 'camera') { this.close(); G.input.pressedSet.add('KeyP'); return; } if (app === 'look') app = 'character';
     if (this.on && (this.app !== app || this.arg !== arg)) { this.hist.push([this.app, this.arg, this.cb.scrollTop]); if (this.hist.length > 20) this.hist.shift(); } if (app === 'home') this.hist = []; const same = this.on && this.app === app && this.arg === arg; this.on = true; this.app = app; this.arg = arg; if (OLD.includes(app)) ui.tab = app;
     this.el.classList.remove('hidden'); document.body.classList.add('celling'); G.input.unlock(); G.input.free = true; this.hideNote(); this.render(same); this.enter?.(app, arg);
-    if ((app === 'chat' && /^[dg]:/.test(arg))) G.social.open(arg).then(ok => { if (ok) this.refresh('chat', true); else this.back(); }); if (['messages', 'friends', 'groups', 'events', 'group', 'friend'].includes(app)) G.social.soon(); if (app === 'online') G.net.send({ t: 'rooms' });
+    if ((app === 'chat' && /^[dg]:/.test(arg))) G.social.open(arg).then(ok => { if (ok) this.refresh('chat', true); else this.back(); }); if (['messages', 'friends', 'groups', 'events', 'group', 'friend'].includes(app)) G.social.soon(); if (app === 'online') G.net.send({ t: 'rooms' }); if (app === 'goals' || app === 'camp') G.goals.load();
   }
   close() { if (!this.on) return; this.on = false; document.activeElement?.blur?.(); this.el.classList.add('hidden'); document.body.classList.remove('celling'); const I = this.G.input; I.free = false; if (this.G.running && !this.G.ui.modalOpen) I.lock(); }
   toggle() { if (this.pend && performance.now() < this.pend.t) { this.answer(); return; } if (this.on) this.close(); else this.open(this.last && performance.now() - this.last.t < 60000 ? this.last.app : 'home', this.last?.arg); }
@@ -63,7 +63,9 @@ export class Cell {
   page(app, arg) { if (OLD.includes(app)) return { t: NAME[app], h: this.old(app), b: m => this.G.ui.bindTab(m), cls: 'tabbody' }; const f = this['page_' + app]; return f ? f.call(this, arg) : null; }
   old(app) { const h = this.G.ui.renderTab(app); if (app !== 'settings') return h; const s = this.G.state.settings; return h + `<div class="card"><h3>📱 Phone</h3><label class="set"><input type="checkbox" data-set="navVoice" ${s.navVoice ? 'checked' : ''}> 🔊 GPS speaks</label><div class="set">Wallpaper <span class="walls">${WALL.map((w, i) => `<button data-do="wall|${i}" aria-label="Wallpaper ${i + 1}" class="${i === this.P.wall ? 'on' : ''}" style="background:${w}"></button>`).join('')}</span></div></div>`; }
   status() { const G = this.G, S = G.state; this.el.querySelector('.ct').textContent = fmtTime(S.time); this.el.querySelector('.ci').textContent = (G.net?.online ? '📶 ' : '✈ ') + '🔋'; }
-  count(app) { const G = this.G, O = G.social, n = G.net; return app === 'messages' ? O.unread + (this.fresh || 0) : app === 'friends' ? n?.friends.reqs.length || 0 : app === 'groups' ? O.invites : app === 'events' ? O.d.events.filter(e => !e.me).length : 0; }
+  count(app) { const G = this.G, O = G.social, n = G.net; return app === 'messages' ? O.unread + (this.fresh || 0) : app === 'friends' ? n?.friends.reqs.length || 0 : app === 'groups' ? O.invites : app === 'events' ? O.d.events.filter(e => !e.me).length : app === 'goals' ? G.goals.ready : 0; }
+  page_goals() { return this.G.goals.page(); }
+  page_camp() { return this.G.goals.campPage(); }
   badges() { if (this.on && this.app === 'home') this.render(true); const n = this.count('messages') + this.count('friends') + this.count('groups'); const b = document.querySelector('#tTop [data-k=Tab]'); if (b) b.dataset.n = n || ''; }
 
   // ---------- a message slides in at the top; Tab (or a tap) opens it ----------
@@ -89,7 +91,7 @@ export class Cell {
       <h3>People you know</h3>${met.map(c => row(face(c), esc(c.name), JOB[c.role], '', `go="person|${c.id}"`)).join('') || '<p class="sub">Nobody yet. Greet people in the street or in shops, then talk to them. They are saved here.</p>'}
       ${G.net?.online ? `<h3>Friends</h3>${G.net.friends.list.map(f => row(f.online ? '🟢' : '⚪', esc(f.name), f.online ? 'online' : 'offline', '', `go="friend|${f.id}"`)).join('') || '<p class="sub">Add real players in the Friends app.</p>'}` : ''}` };
   }
-  page_give() { const S = this.G.state; return { t: '💚 Al Khair Charity', h: `<p class="sub">Your donation supports families, orphans and workers in need. You have ${fmtQAR(S.money)} in cash.</p>${[[50, 20], [100, 40], [1000, 180], [10000, 900]].map(([a, p]) => row('💚', fmtQAR(a), `+${p} Hasanat (a game counter, not a real reward)`, btn(`do="give|${a}"`, 'Give'))).join('')}` }; }
+  page_give() { const S = this.G.state; const C = this.G.goals.week(); return { t: '💚 Al Khair Charity', h: `${row(C.ic, C.t, 'The campaign of this week', '›', 'go="camp"')}<p class="sub">Your donation supports families, orphans and workers in need. You have ${fmtQAR(S.money)} in cash.</p>${[[50, 20], [100, 40], [1000, 180], [10000, 900]].map(([a, p]) => row('💚', fmtQAR(a), `+${p} Hasanat (a game counter, not a real reward)`, btn(`do="give|${a}"`, 'Give'))).join('')}` }; }
   meet(c) { if (!c || this.P.met.includes(c.id)) return; this.P.met.unshift(c.id); if (this.P.met.length > 65) this.P.met.pop(); this.G.ui.toast(`📇 ${c.name} is now in your contacts.`, 3); this.G.net?.saveSoft?.(); }
   page_person(id) {
     const c = this.G.npcs.cast[id]; if (!c) return null; return { t: c.name, h: `<div class="who"><i>${face(c)}</i><b>${c.name}</b><small>${ROLES[c.role].t}.</small></div><div class="acts">${btn(`go="call|${id}"`, '📞 Call')}${btn(`go="chat|n:${id}"`, '💬 Message')}${btn(`do="find|${id}"`, '🧭 Find')}</div><p class="sub">You have talked ${c.met > 1 ? c.met + ' times' : 'once'}. ${this.seen(c) ? `${c.name} is near you right now.` : `${c.name} is in another part of the city.`}</p>` };
@@ -162,8 +164,8 @@ export class Cell {
   // ---------- prayer ----------
   page_prayer() {
     const G = this.G, S = G.state, cur = G.prayer.current(), nx = G.prayer.next(), o = this.here, M = G.world.pois.filter(p => p.type === 'mosque').sort((a, b) => at(a, o) - at(b, o)).slice(0, 6);
-    return { t: '🕌 Prayer times', h: `<div class="pn"><small>Next prayer</small><b>${nx.name} <span class="ar">${nx.ar}</span></b><span data-left></span></div>${PRAYERS.map(p => `<div class="row ${cur === p ? 'now' : ''}"><span>${p.name} <span class="ar">${p.ar}</span></span><b>${fmtTime(p.t)} ${G.prayer.prayedToday(p.name) ? '✅' : ''}</b></div>`).join('')}<div class="qib"><div><i data-qib>🕋</i><u></u></div><p class="sub">Qibla: turn until the Kaaba is at the top. From Doha it is in the west-south-west.</p></div><div class="acts"><button class="btn" data-act="prayhere">🧎 Pray here</button></div>
-      <label class="set"><input type="checkbox" data-set="prayerAlerts" ${S.settings.prayerAlerts ? 'checked' : ''}> Tell me when it is time to pray</label><label class="set"><input type="checkbox" data-set="ramadan" ${S.settings.ramadan ? 'checked' : ''}> 🌙 Ramadan mode</label><h3>Mosques near you</h3>${M.map(p => row('🕌', esc(p.name), dText(at(p, o)), btn(`do="wp|${p.x}|${p.z}|${esc(p.name)}"`, '🧭'))).join('')}`, b: m => { G.ui.bindTab(m); this.live(); } };
+    return { t: '🕌 Prayer times', h: `<div class="pn"><small>Next prayer</small><b>${nx.name} <span class="ar">${nx.ar}</span></b><span data-left></span></div><p class="sub">📅 ${G.cal.date}${G.cal.hijri ? `<br>🌙 ${G.cal.hijri}` : ''}</p>${[PRAYERS[0], { name: 'Sunrise', ar: 'الشروق', t: SUN.rise }, ...PRAYERS.slice(1)].map(p => `<div class="row ${cur === p ? 'now' : ''}"><span>${p.name} <span class="ar">${p.ar}</span></span><b>${fmtTime(p.t)} ${G.prayer.prayedToday(p.name) ? '✅' : ''}</b></div>`).join('')}<p class="sub">Worked out for Doha for today from the position of the sun (Fajr 18°, Isha 90 minutes after Maghrib).</p>${G.cal.card()}<div class="qib"><div><i data-qib>🕋</i><u></u></div><p class="sub">Qibla: turn until the Kaaba is at the top. From Doha it is in the west-south-west.</p></div><div class="acts"><button class="btn" data-act="prayhere">🧎 Pray here</button></div>
+      <label class="set"><input type="checkbox" data-set="prayerAlerts" ${S.settings.prayerAlerts ? 'checked' : ''}> Tell me when it is time to pray</label><h3>Mosques near you</h3>${M.map(p => row('🕌', esc(p.name), dText(at(p, o)), btn(`do="wp|${p.x}|${p.z}|${esc(p.name)}"`, '🧭'))).join('')}`, b: m => { G.ui.bindTab(m); this.live(); } };
   }
 
   // ---------- GPS ----------
@@ -210,6 +212,7 @@ export class Cell {
       case 'wall': this.P.wall = +arg; this.render(true); net?.saveSoft?.(); break;
       case 'taxi': if (!ui.waypoint) { ui.toast('🧭 Choose a destination first.'); this.open('gps'); } else ui.taxi(); break;
       case 'valet': G.callCar(S.activeCar); break; case 'road': case 'fuel': { const r = G.cars.rec(S.activeCar); if (r) G.cars.help(r, a); break; }
+      case 'goal': G.goals.get(arg); break; case 'camp': G.goals.give(+(arg || this.val('ca').replace(/\D/g, ''))); break; case 'fast': S.fasting = false; ui.toast('🤍 Get well soon and have a safe journey. You can make up the day later.', 4); this.render(true); break;
       case 'give': { const p = { 50: 20, 100: 40, 1000: 180, 10000: 900 }[arg]; if (G.eco.donate(+arg, 'Charity donation', p, `Donated ${fmtQAR(+arg)} to Al Khair Charity`, 'charity')) this.render(true); break; }
       case 'find': { const c = G.npcs.cast[arg], [t, w] = this.reply(c, 'where'); if (w) ui.setWaypoint(w.x, w.z, c.name); else ui.toast(`${c.name}: “${t}”`, 4); break; }
       case 'ask': { const k = this.call, c = G.npcs.cast[k?.id]; if (c) { [k.text, k.wp] = this.reply(c, arg); G.audio.tone(660, 0.06, 'sine', 0.04); this.render(true); } break; }

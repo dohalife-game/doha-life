@@ -33,7 +33,7 @@ export class Missions {
       { id: 'race', cat: 'Challenges', title: 'Doha Desert Raceway GP', desc: '2 laps against 3 rivals on the legal racetrack. A track car is provided.', reward: 'Up to QAR 6,000', avail: true, repeat: true },
       { id: 'cleanup', cat: 'Community', title: 'Clean Doha', desc: 'Pick up 10 pieces of litter in parks, the MIA Park or Katara beach.', reward: '60 Hasanat', avail: true, repeat: true },
       { id: 'foodbaskets', cat: 'Community', title: 'Food Baskets for Families', desc: 'Collect baskets at Al Khair Charity Center and deliver them to 3 families.', reward: '120 Hasanat', avail: true, repeat: true },
-      { id: 'iftar', cat: 'Community', title: 'Share Iftar', desc: 'Ramadan only: hand out iftar boxes to fasting workers at the Grand Mosque before Maghrib.', reward: '150 Hasanat', avail: S.settings.ramadan, repeat: true },
+      { id: 'iftar', cat: 'Community', title: 'Share Iftar', desc: 'Ramadan only: hand out iftar boxes to fasting workers at the Grand Mosque before Maghrib.', reward: '150 Hasanat', avail: this.G.cal.ramadan, repeat: true },
     ];
     return list;
   }
@@ -214,8 +214,8 @@ export class Missions {
         break;
       }
       case 'iftar': {
-        const d = m.data; const p0 = this.poiBy(p => p.id === 'poi37'), gm = { x: p0.x + Math.sin(p0.rot) * 14, z: p0.z + Math.cos(p0.rot) * 14 };
-        if (m.step === 0) { m.target = gm; m.text = 'Go to the iftar tent at the Grand Mosque courtyard'; if (dist(m.target, pos) < 15) { m.step = 1; d.workers = []; for (let k = 0; k < 6; k++) { const n = G.deeds.spawnNPC(randomLook(Math.random, 'casual'), gm.x - 10 + k * 4, gm.z + (k % 2) * 4, 0); n.mode = 'beg'; d.workers.push(n); } d.given = 0; G.ui.toast('🍱 Press E next to each fasting worker to give an iftar box.'); } }
+        const d = m.data; const [gx, gz] = G.fest.local(G.fest.tentAt, 0, 8), gm = { x: gx, z: gz };
+        if (m.step === 0) { m.target = gm; m.text = 'Go to the iftar tent in front of the Grand Mosque'; if (dist(m.target, pos) < 15) { m.step = 1; d.workers = []; for (let k = 0; k < 6; k++) { const n = G.deeds.spawnNPC(randomLook(Math.random, 'casual'), gm.x - 10 + k * 4, gm.z + (k % 2) * 4, 0); n.mode = 'beg'; d.workers.push(n); } d.given = 0; G.ui.toast('🍱 Press E next to each fasting worker to give an iftar box.'); } }
         else { m.text = `Give iftar boxes: ${d.given}/6`; const nx = d.workers.find(w => !w.served); m.target = nx ? nx.pos : null; if (d.given >= 6) this.complete(0, 150, 'Shared iftar with fasting workers'); }
         break;
       }

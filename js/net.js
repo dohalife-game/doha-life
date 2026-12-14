@@ -10,7 +10,7 @@ import { newest } from './offline.js';
 
 const TOKEN_KEY = 'dohalife_token';
 const NAME_KEY = 'dohalife_name';
-const PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture', 'homes', 'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions'];
+const PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture', 'homes', 'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'goals'];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _seat = new THREE.Vector3();
 
@@ -236,7 +236,7 @@ export class Net {
         this.clearPlayers();
         this.room = { code: m.code, name: m.name, priv: m.priv, owner: m.owner };
         for (const p of m.players) this.addPlayer(p);
-        this.syncTime(m.time, m.day, m.weather, true);
+        this.syncTime(m.time, m.day, m.weather, true); G.cal.sync(m.doha);
         try { const u = new URL(location.href); u.searchParams.set('room', m.code); history.replaceState(null, '', u); } catch (e) { }
         G.ui.toast(`🌐 ${m.priv ? 'Private session' : 'Public session'}: ${m.name} · ${m.players.length + 1} player${m.players.length ? 's' : ''} online`, 5);
         this.chatSys(`You joined ${m.name} (code ${m.code}).`);
@@ -269,6 +269,7 @@ export class Net {
     const G = this.G, r = this.players.get(m.from);
     switch (m.kind) {
       case 'home': case 'knock': case 'homeOpen': case 'homeNo': case 'homeInvite': case 'homeBye': G.homes.onEvent(m); break;
+      case 'camp': G.goals.onEvent(m); break;
       case 'carOffer': case 'carSold': G.cars.onEvent(m); break;
       case 'msg': case 'social': case 'groupInvite': case 'eventNew': case 'eventYes': case 'eventOff': case 'eventHere': case 'transfer': case 'shake': case 'shakeGo': case 'shakeNo': G.social.onEvent(m); break;
       case 'gift': G.ui.toast(`🎁 ${m.name} gave you ${fmtQAR(m.amt)}. Say JazakAllahu khayran!`, 5); G.ui.moneyPop(m.amt); G.audio.cash(); break;

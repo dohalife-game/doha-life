@@ -30,6 +30,10 @@ import { applyQuality } from './quality.js';
 import { Deeds } from './deeds.js';
 import { Missions } from './missions.js';
 import { Prayer } from './prayer.js';
+import { SUN } from './config.js';
+import { Calendar } from './calendar.js';
+import { Goals } from './goals.js';
+import { Festival } from './festival.js';
 import { Interiors } from './interiors.js';
 import { Homes } from './homes.js';
 import { UI } from './ui.js';
@@ -81,13 +85,14 @@ async function boot() {
   applyCatalog();
   G.vehicles = new VehicleManager(G);
   G.cam = new CameraRig(G);
+  G.cal = new Calendar(G); G.goals = new Goals(G);
   G.eco = new Economy(G);
   G.prayer = new Prayer(G);
   G.interiors = new Interiors(G); G.homes = new Homes(G); G.cars = new Cars(G); G.shops = new Shops(G);
   G.traffic = new Traffic(G);
   G.npcs = new NPCManager(G); G.crowd = new Crowd(G);
   G.deeds = new Deeds(G); G.deeds.buildLitter();
-  G.missions = new Missions(G);
+  G.missions = new Missions(G); G.fest = new Festival(G);
   G.quests = new Quests(G); await G.quests.load();
   G.net = new Net(G);
   G.interact = new Interact(G); G.touch = new Touch(G);
@@ -313,7 +318,7 @@ function loop() {
     G.world.update(dt, G.env);
     G.cam.update(dt);
     G.audio.update(dt);
-    G.nav.update(dt); G.ui.update(dt); G.cell.update(dt);
+    G.nav.update(dt); G.ui.update(dt); G.cell.update(dt); G.goals.update(dt); G.fest.update(dt);
     // stats
     G.saveTimer += dt; if (G.saveTimer > (G.net.session ? 90 : 20)) { G.saveTimer = 0; if (G.player.state === 'foot' || G.player.state === 'drive') G.eco.save(true); }
   } else if (G.loadingArea) { return; } else {
@@ -326,7 +331,7 @@ function loop() {
       const b = G.world.at('dohatower'); G.camera.position.set(b.x + 420 + Math.cos(t) * 260, 70 + Math.sin(t * 0.7) * 20, b.z + 900 + Math.sin(t) * 200);
       G.camera.lookAt(b.x - 60, 95, b.z); G.focus.set(b.x, 0, b.z + 100);
     }
-    if (G.sky) { G.env = G.sky.update(dt, G.creating ? 9 * 60 : 17 * 60 + 5); if (G.world.meshes) G.world.update(dt, G.env); }
+    if (G.sky) { G.env = G.sky.update(dt, G.creating ? 9 * 60 : SUN.set); if (G.world.meshes) G.world.update(dt, G.env); }
   }
   { const m = !!(G.useComposer && G.wet.steps && G.mode !== 'inside'); G.wet.enabled = m; cityU.uMirror.value = m ? 1 : 0; }
   if (G.useComposer) G.composer.render(); else G.renderer.render(G.scene, G.camera);

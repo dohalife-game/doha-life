@@ -1,5 +1,5 @@
 {
- "note": "The 100 missions. Rewards and rules here are enforced by the server. loc = [place, x, z]; end = [x, z, radius] the player must be near when completing; minSec = minimum seconds from start to completion; mp = other real players required nearby at completion; req = conditions checked against the saved account; passive = completes automatically when req is met.",
+ "note": "The missions. Rewards and rules here are enforced by the server. loc = [place, x, z]; end = [x, z, radius] the player must be near when completing; minSec = minimum seconds from start to completion; mp = other real players required nearby at completion; req = conditions checked against the saved account; passive = completes automatically when req is met. when = only on that special day (server/goals.py: eid, national).",
  "cats": {
   "jobs": "Jobs & Careers",
   "deeds": "Islamic Good Deeds",
@@ -1783,6 +1783,197 @@
     "hasanat": 1000,
     "wealth": 250000
    }
+  },
+  {
+   "id": 101,
+   "cat": "jobs",
+   "title": "Career: Reliable Worker",
+   "desc": "Finish 10 work shifts in any job.",
+   "loc": [
+    "Doha Jobs Center",
+    -946.2,
+    821.1
+   ],
+   "money": 3000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "shifts": 10
+   }
+  },
+  {
+   "id": 102,
+   "cat": "jobs",
+   "title": "Career: Taxi Captain",
+   "desc": "Bring 25 taxi passengers safely to their destinations.",
+   "loc": [
+    "Rawa Taxi Depot",
+    660.7,
+    763.6
+   ],
+   "money": 5000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "fares": 25
+   }
+  },
+  {
+   "id": 103,
+   "cat": "jobs",
+   "title": "Career: Delivery Expert",
+   "desc": "Deliver 20 food orders.",
+   "loc": [
+    "Al Bustan Restaurant",
+    -356.2,
+    838.5
+   ],
+   "money": 5000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "deliveries": 20
+   }
+  },
+  {
+   "id": 104,
+   "cat": "jobs",
+   "title": "Career: Top of Doha",
+   "desc": "The highest step of every career: 30 shifts, 50 taxi fares and 40 deliveries.",
+   "loc": [
+    "Doha",
+    0,
+    0
+   ],
+   "money": 15000,
+   "hasanat": 0,
+   "passive": true,
+   "req": {
+    "shifts": 30,
+    "fares": 50,
+    "deliveries": 40
+   }
+  },
+  {
+   "id": 105,
+   "cat": "deeds",
+   "title": "Blankets for Workers",
+   "desc": "Load blankets at Al Khair Charity Center, drive them to three places and hand them out to workers.",
+   "loc": [
+    "Al Khair Charity Center",
+    -121.9,
+    1455.0
+   ],
+   "money": 0,
+   "hasanat": 250,
+   "repeat": true,
+   "cd": 600,
+   "minSec": 80
+  },
+  {
+   "id": 106,
+   "cat": "deeds",
+   "title": "Three Mosques",
+   "desc": "Pray in three different mosques of Doha.",
+   "loc": [
+    "Any mosque",
+    0,
+    0
+   ],
+   "money": 0,
+   "hasanat": 120,
+   "minSec": 70
+  },
+  {
+   "id": 107,
+   "cat": "explore",
+   "title": "Old Doha, New Doha",
+   "desc": "Walk from the old souq to the spiral minaret and the clock tower, then drive to the towers of West Bay and look back over the bay.",
+   "loc": [
+    "Souq Waqif",
+    -28.2,
+    16.6
+   ],
+   "money": 2000,
+   "hasanat": 0,
+   "minSec": 100
+  },
+  {
+   "id": 108,
+   "cat": "business",
+   "title": "Behind the Counter",
+   "desc": "Serve 8 customers yourself in a business that you own.",
+   "loc": [
+    "Your business",
+    0,
+    0
+   ],
+   "money": 3500,
+   "hasanat": 0,
+   "minSec": 30,
+   "req": {
+    "biz": 1
+   }
+  },
+  {
+   "id": 109,
+   "cat": "mp",
+   "title": "Volunteer Team",
+   "desc": "Two players: meet at Al Khair Charity Center, clean up the city together and bring food to families.",
+   "loc": [
+    "Al Khair Charity Center",
+    -121.9,
+    1455.0
+   ],
+   "money": 0,
+   "hasanat": 250,
+   "mp": 1,
+   "mpR": 200,
+   "minSec": 60
+  },
+  {
+   "id": 110,
+   "cat": "special",
+   "title": "A Night of Ramadan",
+   "desc": "Ramadan: break the fast at the iftar tent, pray Taraweeh in a mosque and eat suhoor before Fajr.",
+   "loc": [
+    "Imam Abdul Wahhab Mosque",
+    -2856.3,
+    -3267.6
+   ],
+   "money": 0,
+   "hasanat": 300,
+   "minSec": 120
+  },
+  {
+   "id": 111,
+   "cat": "special",
+   "title": "Eid Morning",
+   "desc": "Only on Eid: pray the Eid prayer in a mosque, greet 5 people and give to somebody in need.",
+   "loc": [
+    "Any mosque",
+    0,
+    0
+   ],
+   "money": 1000,
+   "hasanat": 250,
+   "minSec": 60,
+   "when": "eid"
+  },
+  {
+   "id": 112,
+   "cat": "special",
+   "title": "National Day Parade",
+   "desc": "Only on 18 December: drive in the parade along the Corniche and watch the fireworks in the evening.",
+   "loc": [
+    "Corniche",
+    1450.4,
+    89.3
+   ],
+   "money": 5000,
+   "hasanat": 0,
+   "minSec": 60,
+   "when": "national"
   }
  ],
  "activities": {

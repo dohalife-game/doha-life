@@ -1,7 +1,7 @@
 // HUD, minimap, full map, menus (phone), toasts, banners, speech bubbles, character customisation, settings
 import { makeCode } from './account.js';
 import * as THREE from 'three';
-import { PRAYERS } from './config.js';
+import { PRAYERS, SUN } from './config.js';
 import { openStudio } from './studio.js';
 import { fmtQAR, fmtTime, clamp, mapFetch } from './util.js';
 import { FOOD, GOODS, OUTFITS, Economy } from './economy.js';
@@ -61,14 +61,14 @@ export class UI {
     $('bankline').textContent = 'Bank ' + fmtQAR(S.bank);
     $('hasanat').textContent = S.hasanat.toLocaleString('en-US');
     $('hpbar').style.width = S.health + '%'; $('stbar').style.width = S.stamina + '%';
-    $('clock').textContent = fmtTime(S.time) + (S.settings.ramadan ? ' 🌙' : '');
+    $('clock').textContent = fmtTime(S.time) + (G.cal.ramadan ? ' 🌙' : '');
     $('dayline').textContent = 'Day ' + S.day;
     const w = WEATHERS[G.sky.weather] || WEATHERS.clear;
     $('weather').textContent = `${w.icon} ${w.label} · ${Math.round(26 + 8 * G.env.day - G.env.rain * 6 - (G.env.cloud || 0) * 2 - G.env.sand * 2 - G.env.night * 4)}°C`;
     const pos = P.vehicle ? P.vehicle.pos : P.pos;
     this.areaT = (this.areaT || 0) - dt; if (this.areaT <= 0) { this.areaT = 0.6; $('area').textContent = G.mode === 'inside' ? (G.interiors.poi?.name || 'Inside') : G.world.areaName(pos.x, pos.z); }
     const pr = G.prayer.hud(); $('prayer').textContent = pr.text; $('prayer').classList.toggle('now', !!(pr.cur && !G.prayer.prayedToday(pr.cur.name)));
-    if (S.settings.ramadan) { $('fast').classList.remove('hidden'); $('fast').textContent = S.fasting ? `🌙 Fasting · Iftar at ${fmtTime(PRAYERS[3].t)}` : '🌙 Ramadan Kareem'; } else $('fast').classList.add('hidden');
+    if (G.cal.ramadan) { $('fast').classList.remove('hidden'); $('fast').textContent = S.fasting ? `🌙 Fasting · Iftar at ${fmtTime(PRAYERS[3].t)}` : `🌙 ${G.cal.real ? G.cal.ramDay + ' Ramadan' : 'Ramadan Kareem'}`; } else $('fast').classList.add('hidden');
     // speedometer
     if (P.vehicle && P.state === 'drive') {
       $('speedo').classList.remove('hidden');
@@ -207,7 +207,7 @@ export class UI {
     switch (tab) {
       case 'status': {
         const r = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
-        return `<div class="grid2"><div class="card"><h3>❤ Health</h3>${r('Health', Math.round(S.health) + '%')}${r('Stamina', Math.round(S.stamina) + '%')}${S.settings.ramadan ? r('Fasting', S.fasting ? 'Yes' : 'No') : ''}<h3>📈 Your life in Doha</h3>${r('Days', S.day)}${r('Cash and bank', fmtQAR(S.money + S.bank))}${r('Homes · cars · businesses', `${S.properties.length} · ${S.vehicles.length} · ${S.businesses.length}`)}${r('Missions completed', G.quests.totalDone())}${r('Deliveries · taxi fares', `${S.stats.deliveries} · ${S.stats.fares}`)}${r('Driven with your cars', S.vehicles.reduce((s, v) => s + (v.odo || 0), 0).toFixed(1) + ' km')}${r('Photos of sights', `${S.photos.length} / ${W.landmarks.length}`)}</div>
+        return `<div class="grid2"><div class="card"><h3>❤ Health</h3>${r('Health', Math.round(S.health) + '%')}${r('Stamina', Math.round(S.stamina) + '%')}${G.cal.ramadan ? r('Fasting', S.fasting ? 'Yes' : 'No') : ''}<h3>📈 Your life in Doha</h3>${r('Days', S.day)}${r('Cash and bank', fmtQAR(S.money + S.bank))}${r('Homes · cars · businesses', `${S.properties.length} · ${S.vehicles.length} · ${S.businesses.length}`)}${r('Missions completed', G.quests.totalDone())}${r('Deliveries · taxi fares', `${S.stats.deliveries} · ${S.stats.fares}`)}${r('Driven with your cars', S.vehicles.reduce((s, v) => s + (v.odo || 0), 0).toFixed(1) + ' km')}${r('Photos of sights', `${S.photos.length} / ${W.landmarks.length}`)}</div>
           <div class="btns"><button class="btn" data-act="save">💾 Save game</button><button class="btn ghost" data-go="bank">🏦 Bank</button><button class="btn ghost" data-go="prayer">🕌 Prayer times</button></div></div>`;
       }
       case 'missions': {
@@ -223,13 +223,13 @@ export class UI {
             <div class="qbar"><i style="width:${pct}%"></i></div></div><div class="qact">${btn}${has ? `<button class="btn sm ghost" data-wp="${m.loc[1]},${m.loc[2]}">📍 Locate</button>` : ''}<small>${pct}%</small></div></div>`;
         };
         const chips = [['all', 'All'], ['available', 'Available'], ['active', 'Active'], ['done', 'Completed'], ['locked', 'Locked'], ['mp', '👥 Multiplayer']];
-        return `<div class="qhead"><div><b>${done}</b>/100 missions completed<div class="qbar big"><i style="width:${done}%"></i></div></div>
+        return `<div class="qhead"><div><b>${done}</b>/${Q.list.length} missions completed<div class="qbar big"><i style="width:${done / Q.list.length * 100}%"></i></div></div><button class="btn sm" data-go="goals">🏅 Daily and weekly challenges${G.goals.ready ? ` (${G.goals.ready} to collect)` : ''}</button>
             <div class="chips">${chips.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-qf="${k}">${l}</button>`).join('')}</div>
             <select data-qcat><option value="all">All categories</option>${Object.entries(Q.cats).map(([k, l]) => `<option value="${k}" ${fc === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           ${act ? `<div class="card active"><h3>▶ #${act.m.id} ${act.m.title}</h3><p>${Q.hud()?.text || ''}</p><button class="btn danger" data-qabort>Abandon mission</button></div>` : ''}
           ${legacy && !act ? `<div class="card active"><h3>▶ ${legacy.title}</h3><p>${legacy.text || ''}</p><button class="btn" data-act="abort">Stop activity</button></div>` : ''}
           ${Object.entries(Q.cats).map(([k, l]) => { const ms = Q.list.filter(m => m.cat === k && pass(m)); return ms.length ? `<h3>${l} <small>(${Q.list.filter(m => m.cat === k && Q.isDone(m.id)).length}/${Q.list.filter(m => m.cat === k).length})</small></h3>${ms.map(card).join('')}` : ''; }).join('') || '<p class="sub">No missions match this filter.</p>'}
-          <h3>Free-play activities</h3><div class="btns">${[['delivery', '🛵 Food delivery'], ['dunes', '🏜 Dune challenge'], ['race', '🏁 Raceway GP'], ['cleanup', '🧹 Clean Doha'], ['foodbaskets', '🧺 Food baskets'], ...(S.settings.ramadan ? [['iftar', '🌙 Share iftar']] : [])].map(([id, l]) => `<button class="btn sm" data-start="${id}">${l}</button>`).join('')}</div>
+          <h3>Free-play activities</h3><div class="btns">${[['delivery', '🛵 Food delivery'], ['dunes', '🏜 Dune challenge'], ['race', '🏁 Raceway GP'], ['cleanup', '🧹 Clean Doha'], ['foodbaskets', '🧺 Food baskets'], ...(G.cal.ramadan ? [['iftar', '🌙 Share iftar']] : [])].map(([id, l]) => `<button class="btn sm" data-start="${id}">${l}</button>`).join('')}</div>
           <h3>Hidden gems</h3><div class="chips">${W.hidden.map((h, i) => `<span class="chip ${S.hidden.includes(i) ? 'on' : ''}">${S.hidden.includes(i) ? '💎 ' + h.name : '❔ ???'}</span>`).join('')}</div>`;
       }
       case 'online': {
@@ -254,7 +254,7 @@ export class UI {
         const opp = G.deeds.list;
         return `<div class="hasanat-hero"><div class="big">${S.hasanat.toLocaleString()}</div><div>Hasanat earned in Doha Life</div><small>A fictional gameplay counter that celebrates good deeds. It is not a measure of real spiritual reward — only Allah knows and rewards our deeds.</small></div>
           <div class="grid2"><div class="card"><h3>💚 Opportunities nearby</h3>${opp.length ? opp.map(d => `<div class="row"><span>${d.title}</span><b>${Math.round(Math.hypot(d.x - G.player.pos.x, d.z - G.player.pos.z))} m</b></div><small>${d.desc}</small>`).join('') : '<i>None right now — explore the city, they appear often.</i>'}
-          <h3>🤝 Community missions</h3><div class="btns"><button class="btn" data-start="cleanup">Clean Doha</button><button class="btn" data-start="foodbaskets">Food baskets</button>${S.settings.ramadan ? '<button class="btn" data-start="iftar">Share iftar</button>' : ''}</div>
+          <h3>🤝 Community missions</h3><div class="btns"><button class="btn" data-start="cleanup">Clean Doha</button><button class="btn" data-start="foodbaskets">Food baskets</button>${G.cal.ramadan ? '<button class="btn" data-start="iftar">Share iftar</button>' : ''}</div><h3>🤲 Give and take part</h3><div class="btns"><button class="btn" data-go="camp">Charity campaign</button><button class="btn" data-go="goals">🏅 Challenges</button></div>
           <h3>Ways to do good</h3><small>Give sadaqah · feed the hungry · help the elderly · help stranded drivers · return lost items · pick up litter · greet people with salam · pray on time · donate to mosques · volunteer at Al Khair Charity · visit the sick · host neighbours.</small></div>
           <div class="card"><h3>📜 Recent good deeds</h3><div class="scroll tall">${S.deeds.slice(0, 40).map(d => `<div class="row"><span>${d.text}</span><b class="pos">+${d.h}</b></div>`).join('') || '<i>Your good deeds will appear here.</i>'}</div></div></div>`;
       }
@@ -278,7 +278,7 @@ export class UI {
         const s = S.settings;
         const chk = (k, l) => `<label class="set"><input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''}> ${l}</label>`;
         const rng = (k, l, min, max, step) => `<label class="set">${l} <input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"></label>`;
-        return `<div class="grid2"><div class="card"><h3>Gameplay</h3>${chk('prayerAlerts', '🕌 Prayer time notifications')}${chk('ramadan', '🌙 Ramadan mode (fasting, suhoor & iftar)')}${chk('lockWeather', 'Lock current weather')}
+        return `<div class="grid2"><div class="card"><h3>Gameplay</h3>${chk('prayerAlerts', '🕌 Prayer time notifications')}${chk('ramadan', '🌙 Practise Ramadan now (the real one starts by itself)')}${chk('lockWeather', 'Lock current weather')}
           <label class="set">Graphics quality <select data-gfx>${['low', 'medium', 'high', 'ultra'].map(k => `<option value="${k}" ${s.quality === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>${G.net?.online ? '<p class="sub">🌐 Online: time of day and weather are shared by everyone in your session.</p>' : `<label class="set">Weather <select data-weather>${Object.entries(WEATHERS).map(([k, w]) => `<option value="${k}" ${G.sky.target === k ? 'selected' : ''}>${w.icon} ${w.label}</option>`).join('')}</select></label>
           <label class="set">Skip time <select data-skip><option value="">—</option><option value="60">+1 hour</option><option value="180">+3 hours</option><option value="sunset">To sunset</option><option value="night">To night</option><option value="morning">To morning</option></select></label>${rng('timeSpeed', 'Day length (speed)', 0.25, 4, 0.25)}`}
           ${rng('traffic', 'Traffic density', 0, 40, 1)}${rng('pedestrians', 'Pedestrian density', 0, 60, 1)}</div>
@@ -328,7 +328,7 @@ export class UI {
     });
     const gq = m.querySelector('[data-gfx]'); if (gq) gq.onchange = () => { S.settings.quality = gq.value; S.settings.gfxUser = true; G.applyQuality(true); this.openPhone('settings'); };
     const ws = m.querySelector('[data-weather]'); if (ws) ws.onchange = () => G.sky.setWeather(ws.value);
-    const sk = m.querySelector('[data-skip]'); if (sk) sk.onchange = () => { const v = sk.value; let add = 0; const t = S.time % 1440; if (v === 'sunset') add = (17 * 60 - t + 1440) % 1440; else if (v === 'night') add = (20 * 60 - t + 1440) % 1440; else if (v === 'morning') add = (7 * 60 - t + 1440) % 1440; else add = +v; S.time += add; this.toast('⏩ Time skipped to ' + fmtTime(S.time)); };
+    const sk = m.querySelector('[data-skip]'); if (sk) sk.onchange = () => { const v = sk.value; let add = 0; const t = S.time % 1440; if (v === 'sunset') add = (SUN.set - 5 - t + 1440) % 1440; else if (v === 'night') add = (20 * 60 - t + 1440) % 1440; else if (v === 'morning') add = (7 * 60 - t + 1440) % 1440; else add = +v; S.time += add; this.toast('⏩ Time skipped to ' + fmtTime(S.time)); };
     if (this.tab === 'properties') G.homes.bind(m); if (this.tab === 'vehicles') G.cars.bind(m); if (this.tab === 'business') G.shops.bind(m);
     const sb = m.querySelector('[data-studio]'); if (sb) sb.onclick = () => openStudio(G);
   }

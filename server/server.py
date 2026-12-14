@@ -54,6 +54,7 @@ life.setup(globals())
 import cars  # vehicle ownership; adds its actions to life.ACTIONS
 import biz as shops  # businesses
 import social  # messages, groups, events
+import goals  # challenges, charity campaigns, Ramadan and Eid dates
 LANDMARKS = {r[0]: dict(id=r[0], name=r[1], x=r[2], z=r[3]) for r in CAT['landmarks']}
 HIDDEN = [dict(name=r[0], x=r[1], z=r[2]) for r in CAT['hidden']]
 CARS, CAR_TYPES, OUTFITS, FURN, GOODS, BIZ = CAT['cars'], CAT['carTypes'], CAT['outfits'], CAT['furniture'], CAT['goods'], CAT['business']
@@ -68,14 +69,14 @@ EARN = {  # key: (max per event, max per 10 minutes)
     'fare': (1500, 12000), 'shift': (1000, 6000), 'gift': (150, 450), 'misc': (500, 2000),
 }
 DEED = {  # category: (max points per event, max events per hour)
-    'greeting': (1, 40), 'prayer': (27, 14), 'fasting': (70, 3), 'kindness': (20, 12), 'charity': (25, 12),
+    'greeting': (1, 40), 'prayer': (27, 14), 'fasting': (70, 8), 'kindness': (20, 12), 'charity': (25, 12),
     'feeding': (35, 12), 'helping': (70, 10), 'honesty': (60, 8), 'cleaning': (2, 80), 'elderly': (40, 10),
     'neighbours': (30, 10), 'volunteering': (60, 6), 'quran': (5, 20), 'mosque': (15, 6),
 }
 SPEND_DEED_CATS = {'charity', 'mosque', 'fairness', 'neighbours', 'feeding', 'kindness'}
-QUIET_DEEDS = {'greeting', 'cleaning', 'prayer', 'quran', 'mission'}  # not counted for "10 good deeds"
+QUIET_DEEDS = {'greeting', 'cleaning', 'prayer', 'quran', 'mission', 'goal'}  # not counted for "10 good deeds"
 PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses', 'bizData', 'wardrobe', 'furniture',
-             'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes']
+             'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes', 'goals']
 LAZY = {'homes', 'vehicles', 'bizData'}  # bigger parts the browser never changes by itself: only sent when they changed
 SOFT = {'phone', 'look', 'presets', 'outfits', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
         'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
@@ -87,8 +88,8 @@ def new_state():
         'properties': [], 'businesses': [], 'bizData': {}, 'wardrobe': ['thobe:#f7f7f2', 'head:ghutra'], 'furniture': {}, 'homes': {},
         'goods': {}, 'missions': {'done': {}, 'progress': {}}, 'q': {}, 'photos': [], 'hidden': [], 'visited': [],
         'stats': {'earned': 0, 'spent': 0, 'charity': 0, 'distance': 0, 'deliveries': 0, 'fares': 0, 'tradeProfit': 0,
-                  'carsBought': 0, 'deedsN': 0, 'tuned': 0, 'mpDone': 0, 'mpHelp': 0},
-        'deeds': [], 'transactions': [], 'created': False, 'day': 1,
+                  'carsBought': 0, 'deedsN': 0, 'tuned': 0, 'mpDone': 0, 'mpHelp': 0, 'shifts': 0},
+        'deeds': [], 'transactions': [], 'goals': {}, 'created': False, 'day': 1,
         '_t': {},  # server-only timers
     }
 
@@ -126,7 +127,7 @@ STOPPING = False
 SAVES = {}  # uid -> number of local saves, to notice a save that happened while the online copy was being read
 
 TABLES = [('users', 'id, name, pw, salt, created, state'), ('sessions', 'th, uid, exp'), ('friends', 'a, b, st'), ('partners', 'biz, owner, uid'), ('recovery', 'uid, h, t'),
-          ('msgs', 'id, chat, uid, text'), ('seen', 'uid, chat, t'), ('groups', 'id, name, owner, icon'), ('gmembers', 'gid, uid, st'), ('events', 'id, owner, t, data'), ('going', 'eid, uid, st')]
+          ('msgs', 'id, chat, uid, text'), ('seen', 'uid, chat, t'), ('groups', 'id, name, owner, icon'), ('gmembers', 'gid, uid, st'), ('events', 'id, owner, t, data'), ('going', 'eid, uid, st'), ('gives', 'w, uid, amt')]
 
 def put_rows(table, cols, rows):
     db.c.executemany('INSERT OR REPLACE INTO %s (%s) VALUES (%s)' % (table, cols, ','.join('?' * len(cols.split(',')))), rows)
@@ -589,6 +590,7 @@ def add_deed(st, pts, text, cat):
     del st['deeds'][80:]
     if cat not in QUIET_DEEDS:
         st['stats']['deedsN'] = st['stats'].get('deedsN', 0) + 1
+    goals.deed(st, cat)
 
 def pay_from_funds(st, price):
     if st['money'] + st['bank'] < price:
@@ -643,6 +645,7 @@ def req_progress(p, req):
         elif k == 'deeds': have = st['stats'].get('deedsN', 0)
         elif k == 'hasanat': have = st['hasanat']
         elif k == 'done': have = len(st['q'])
+        elif k in ('shifts', 'fares', 'deliveries'): have = st['stats'].get(k, 0)
         elif k == 'mpDone': have = st['stats'].get('mpDone', 0)
         elif k == 'mpHelp': have = st['stats'].get('mpHelp', 0)
         elif k == 'visited': have = len(st['visited'])
@@ -705,6 +708,11 @@ def act(p, m):
         S['earned'] += amt
         if key == 'fare':
             S['fares'] += 1
+        if key == 'shift':
+            S['shifts'] = S.get('shifts', 0) + 1
+        if key in goals.WORK:
+            goals.bump(st, key)
+            goals.bump(st, 'earn', amt)
         tx(st, amt, clean_text(m.get('why') or 'Income', 60))
         out['amt'] = amt
 
@@ -724,6 +732,7 @@ def act(p, m):
             if d.get('cat') in ('charity', 'mosque'):
                 S['charity'] += amt
                 S['donations'] = S.get('donations', 0) + 1
+                goals.bump(st, 'give', amt)
             add_deed(st, pts, d.get('text') or 'Charity', d.get('cat'))
             out['pts'] = pts
 
@@ -945,20 +954,22 @@ def act(p, m):
             st['money'] += money
             S['earned'] += money
             tx(st, money, 'Mission: ' + aid)
+            goals.bump(st, 'earn', money)
         if has:
             add_deed(st, has, clean_text(m.get('text') or aid, 90), 'community')
         out.update(money=money, hasanat=has)
 
     elif a == 'mstart':
-        mid = as_int(m.get('id'), 1, 100)
+        mid = as_int(m.get('id'), 1, max(MISSIONS))
         ms = MISSIONS[mid]
+        need(goals.season(ms.get('when')), 'this mission is only open on its special day')
         need(not ms.get('passive'), 'this mission completes automatically')
         if st['q'].get(str(mid)) and not ms.get('repeat'):
             raise Fail('already completed')
         p.mstart[mid] = t
 
     elif a == 'mission':
-        mid = as_int(m.get('id'), 1, 100)
+        mid = as_int(m.get('id'), 1, max(MISSIONS))
         ms = MISSIONS[mid]
         cnt = st['q'].get(str(mid), 0)
         need(not cnt or ms.get('repeat'), 'already completed')
@@ -977,10 +988,12 @@ def act(p, m):
         p.mstart.pop(mid, None)
         T['m:%d' % mid] = t
         st['q'][str(mid)] = cnt + 1
+        goals.bump(st, 'mission')
         if ms.get('money'):
             st['money'] += ms['money']
             S['earned'] += ms['money']
             tx(st, ms['money'], 'Mission %d: %s' % (mid, ms['title']))
+            goals.bump(st, 'earn', ms['money'])
         if ms.get('hasanat'):
             add_deed(st, ms['hasanat'], ms['title'], 'mission')
         if ms.get('mp') and not cnt:
@@ -1164,7 +1177,7 @@ def join_room(p, code=None, create=False, name=None, rejoin=False):
     r.players[p.uid] = p
     r.empty_since = None
     p.room = r
-    p.ws.send({'t': 'room', **r.info(), 'time': r.game_time(), 'day': r.day(), 'weather': r.weather,
+    p.ws.send({'t': 'room', **r.info(), 'time': r.game_time(), 'day': r.day(), 'weather': r.weather, 'doha': goals.today(),
                'players': [o.public() for o in r.players.values() if o is not p]})
     r.broadcast({'t': 'pjoin', **p.public()}, skip=p)
     r.broadcast({'t': 'chat', 'sys': True, 'text': '%s joined the session' % p.name}, skip=p)

@@ -47,8 +47,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(set(index), set(real))
         for k, f in real.items(): self.assertEqual(gzip.decompress(pack[4 + n + index[k][0]:4 + n + sum(index[k])]), f.read_bytes(), 'run tools/pack_map.py again')
 
-    def test_hundred_missions(self):
-        self.assertEqual(sorted(s.MISSIONS), list(range(1, 101)))
+    def test_missions(self):
+        self.assertEqual(sorted(s.MISSIONS), list(range(1, 113)))
         for m in s.MISSIONS.values():
             for k in ('title', 'desc', 'loc'): self.assertTrue(m[k])
             self.assertTrue(m['money'] or m['hasanat'])
@@ -205,6 +205,42 @@ class Rules(unittest.TestCase):
         # transfer and handshake
         a.st['bank'] = 3000; n = b.st['bank']; self.no(a, a='transfer', to=c.uid, amt=10); self.no(a, a='transfer', to=b.uid, amt=3001); self.no(a, a='transfer', to=b.uid, amt=-5); do(a, a='transfer', to=b.uid, amt=1000); self.assertEqual([a.st['bank'], b.st['bank']], [2000, n + 1000])
         self.no(b, a='shake', to=a.uid, ok=True); do(a, a='shake', to=b.uid); do(b, a='shake', to=a.uid, ok=True); self.assertEqual(len(got(a, 'shakeGo')) + len(got(b, 'shakeGo')), 2); self.no(b, a='shake', to=a.uid, ok=True)
+
+    def clock(self, day, hour=12):
+        """Sets the server's clock to a day number and an hour in Doha; returns a list whose first value can be moved"""
+        real, c = s.now, [day * 86400 + (hour - 3) * 3600.0]; s.now = lambda: c[0]; self.addCleanup(setattr, s, 'now', real); return c
+
+    def test_challenges(self):
+        """The server counts the progress; a reward is paid once, only when it is earned, and the list changes every day and week"""
+        G = s.goals; c = self.clock(20801); a = self.a; C = s.life.LIFE['goals']
+        for L in (C['daily'], C['weekly']): self.assertEqual(len({x['id'] for x in L}), len(L))
+        for d in range(20801, 20861):
+            D, W = G.picks(d); self.assertEqual([len({x['id'] for x in D}), len({x['id'] for x in W})], [3, 3]); self.assertFalse({x['id'] for x in D} & {x['id'] for x in G.picks(d + 1)[0]}); self.assertFalse({x['id'] for x in W} & {x['id'] for x in G.picks(d + 7)[1]})
+        self.assertEqual([x['id'] for x in G.picks(20801)[0]], ['dtaxi', 'ddeeds', 'dmission'])
+        self.no(a, a='goalget', id='dtaxi'); self.no(a, a='goalget', id='dpray'); self.no(a, a='goalget', id=7); self.no(a, a='goalget', id='w:camp')
+        s.act(a, {'a': 'earn', 'amt': 100, 'key': 'fare'}); self.no(a, a='goalget', id='dtaxi'); s.act(a, {'a': 'earn', 'amt': 100, 'key': 'fare'})
+        m = a.st['money']; self.assertEqual(s.act(a, {'a': 'goalget', 'id': 'dtaxi'})['money'], 400); self.assertEqual(a.st['money'], m + 400); self.no(a, a='goalget', id='dtaxi')
+        s.act(a, {'a': 'deed', 'cat': 'helping', 'pts': 40}); s.act(a, {'a': 'deed', 'cat': 'greeting', 'pts': 1}); self.no(a, a='goalget', id='ddeeds'); s.act(a, {'a': 'deed', 'cat': 'feeding', 'pts': 20})
+        h = a.st['hasanat']; n = a.st['stats']['deedsN']; s.act(a, {'a': 'goalget', 'id': 'ddeeds'}); self.assertEqual([a.st['hasanat'] - h, a.st['stats']['deedsN'] - n, a.st['goals']['p']['deeds']], [40, 0, 2])  # the reward itself is not a good deed
+        self.assertEqual([a.st['goals']['q'].get(k) for k in ('fare', 'earn', 'help', 'deeds')], [2, 200, 2, 2])
+        # a game page cannot write its own progress
+        s.clean_soft(a, {'goals': {'d': 20801, 'w': 1, 'p': {'mission': 9}, 'q': {}, 'got': []}}); self.no(a, a='goalget', id='dmission')
+        c[0] += 86400; self.no(a, a='goalget', id='dmission'); self.assertEqual([a.st['goals']['p'], a.st['goals']['q']['fare'], a.st['goals']['got']], [{}, 2, []])
+        c[0] += 7 * 86400; G.roll(a.st); self.assertEqual(a.st['goals']['q'], {})
+        # missions of a special day
+        self.no(a, a='mstart', id=111); self.no(a, a='mstart', id=112); c[0] = 20805 * 86400.0; s.act(a, {'a': 'mstart', 'id': 112}); c[0] = 20887 * 86400.0; s.act(a, {'a': 'mstart', 'id': 111}); self.no(a, a='mstart', id=112)
+        self.assertEqual([G.ramadan(x) for x in (20856, 20857, 20885, 20886)], [False, True, True, False])
+
+    def test_charity_campaign(self):
+        """Real donations of all players count together, everybody online sees the new total, the thank-you needs the goal"""
+        c = self.clock(20801); a, b = self.a, self.b; do = lambda p, **m: s.act(p, m); goal = s.life.LIFE['goals']['campGoal']
+        self.assertEqual(do(a, a='campinfo')['camp'], {'w': 2972, 'id': s.goals.camp(2972)['id'], 'sum': 0, 'n': 0, 'me': 0})
+        self.no(a, a='campgive', amt=5); self.no(a, a='campgive', amt=-50); self.no(b, a='campgive', amt=600_000)
+        m, h = a.st['money'], a.st['hasanat']; r = do(a, a='campgive', amt=1000); self.assertEqual([m - a.st['money'], a.st['hasanat'] - h, a.st['stats']['charity'], a.st['goals']['q']['give']], [1000, 390, 1000, 1000])
+        do(a, a='campgive', amt=500); self.assertEqual(do(b, a='campinfo')['camp'], {'w': 2972, 'id': r['camp']['id'], 'sum': 1500, 'n': 1, 'me': 0}); self.assertEqual([x['sum'] for x in b.ws.out if x.get('kind') == 'camp'], [1000, 1500])
+        self.no(a, a='goalget', id='w:camp'); do(b, a='campgive', amt=goal); self.assertEqual(do(a, a='goalget', id='w:camp')['pts'], 150); self.no(a, a='goalget', id='w:camp')
+        c[0] += 7 * 86400; self.assertEqual([do(a, a='campinfo')['camp'][k] for k in ('sum', 'me')], [0, 0]); self.assertNotEqual(s.goals.camp()['id'], r['camp']['id']); self.no(a, a='goalget', id='w:camp')
+        c[0] = 20860 * 86400.0; self.assertEqual(s.goals.camp()['id'], 'iftar')
 
     def test_progress_survives_restart(self):
         s.act(self.b, {'a': 'spend', 'amt': 100, 'why': 'x'}); s.flush(self.b)
