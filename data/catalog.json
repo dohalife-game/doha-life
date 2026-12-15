@@ -40,7 +40,11 @@
   "abaya:#121214": 400,
   "abaya:#2a1f24": 650,
   "casual:#2d5d8a": 220,
-  "casual:#e0d8c8": 260
+  "casual:#e0d8c8": 260,
+  "sudani:#f7f7f2": 220,
+  "arragi:#f7f7f2": 160,
+  "head:imma": 90,
+  "head:taqiya": 60
  },
  "furniture": {
   "chandelier": 4500,

@@ -28,7 +28,7 @@ export class CameraRig {
     const drv = G.player.vehicle && (G.player.state === 'drive' || G.player.state === 'ride'); if (inp.pressed('KeyC')) { if (drv) { this.cockpit = !this.cockpit; this.lookOff = 0; } else this.shoulder = -this.shoulder; }
     if (drv && this.cockpit && !this.override && G.player.vehicle.type !== 'bus') { // driver's eye view
       if (this.inCar && this.inCar !== G.player.vehicle) this.inCar.cockpit(false); this.inCar = G.player.vehicle; this.inCar.cockpit(true);
-      const v = G.player.vehicle, st = v.spec.seat, pas = G.player.state === 'ride', c = Math.cos(v.heading), s = Math.sin(v.heading), x = pas ? -st[0] : st[0], z = st[2] + (v.type === 'moto' ? 0.05 : 0.02), idle = performance.now() - inp.lastLookTime > 1800; if (idle && Math.abs(v.speed) > 2) { this.yaw = angleDamp(this.yaw, v.heading, 4, dt); this.pitch = damp(this.pitch, 0.06, 3, dt); } const eye = v.pos.y + st[1] + (v.type === 'moto' ? 1.2 : 0.79) + v.yv; this.cam.position.set(v.pos.x + x * c + z * s, eye, v.pos.z - x * s + z * c); const cp = Math.cos(this.pitch); this.cam.lookAt(this.cam.position.x + Math.sin(this.yaw) * cp, eye - Math.sin(this.pitch), this.cam.position.z + Math.cos(this.yaw) * cp); this.setFov(72, dt); this.setNear(0.06); this.hideHead(true); this.pivot.set(v.pos.x, v.pos.y + 1, v.pos.z); return; }
+      const v = G.player.vehicle, st = v.spec.seat, pas = G.player.state === 'ride', c = Math.cos(v.heading), s = Math.sin(v.heading), x = pas ? -st[0] : st[0], z = st[2] + (v.type === 'moto' ? 0.05 : 0.02), idle = performance.now() - inp.lastLookTime > 1800; if (idle && Math.abs(v.speed) > 2) { this.yaw = angleDamp(this.yaw, v.heading, 4, dt); this.pitch = damp(this.pitch, 0.06, 3, dt); } const eye = v.pos.y + st[1] + (v.type === 'moto' ? 0.62 : 0.79) + v.yv; this.cam.position.set(v.pos.x + x * c + z * s, eye, v.pos.z - x * s + z * c); const cp = Math.cos(this.pitch), yb = this.yaw + (inp.padBack ? Math.PI : 0); this.cam.lookAt(this.cam.position.x + Math.sin(yb) * cp, eye - Math.sin(this.pitch), this.cam.position.z + Math.cos(yb) * cp); this.setFov(72, dt); this.setNear(0.06); this.hideHead(true); this.pivot.set(v.pos.x, v.pos.y + 1, v.pos.z); return; }
     this.setNear(0.2); this.hideHead(false); if (this.inCar) { this.inCar.cockpit(false); this.inCar = null; }
     if (this.override) {
       const o = this.override;
@@ -56,8 +56,8 @@ export class CameraRig {
     } else {
       target = _o.set(P.pos.x, P.pos.y + 1.6, P.pos.z);
       const sprint = P.speedH > 4.5;
-      dist = (inside ? 3.0 : 4.6) + (sprint ? 0.6 : 0) + this.zoom * (inside ? 0.3 : 1);
-      fov = sprint ? 68 : 62;
+      dist = (inside ? 3.0 : 4.6) + (sprint ? 0.6 : 0) + this.zoom * (inside ? 0.3 : 1) - (inp.padAim || 0) * (inside ? 1 : 2.2); // L2 / LT: look closer
+      fov = (sprint ? 68 : 62) - (inp.padAim || 0) * 12;
       if (P.state === 'sit') { dist = 3.2; target.y = P.pos.y + 1.1; }
       if (P.state === 'pray') { // low and from the side, so every posture is in view
         dist = inside ? 3 : 3.7; shoulder = 0; target.y = P.pos.y + 0.85; target.x += Math.sin(P.yaw) * 0.2; target.z += Math.cos(P.yaw) * 0.2;
@@ -66,14 +66,15 @@ export class CameraRig {
     }
     this.curShoulder = damp(this.curShoulder, shoulder, 6, dt);
     // right vector of camera
-    const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
+    const yb = inp.padBack ? (veh ? P.vehicle.heading : P.yaw) + Math.PI : this.yaw; // R3 / RS held: look behind
+    const rx = -Math.cos(yb), rz = Math.sin(yb);
     const tx = target.x + rx * this.curShoulder, ty = target.y, tz = target.z + rz * this.curShoulder;
     const lam = veh ? 12 : 18;
     if (this.pivot.lengthSq() === 0 || this.pivot.distanceTo(target) > 30) this.pivot.set(tx, ty, tz);
     this.pivot.x = damp(this.pivot.x, tx, lam, dt); this.pivot.y = damp(this.pivot.y, ty, veh ? 8 : 12, dt); this.pivot.z = damp(this.pivot.z, tz, lam, dt);
     // direction from pivot back to camera
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    _dir.set(-Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp);
+    _dir.set(-Math.sin(yb) * cp, sp, -Math.cos(yb) * cp);
     // collision against buildings
     const col = inside ? G.interiors.col : G.world.col;
     let hit = col.raycast(this.pivot, _dir, dist + 0.4);

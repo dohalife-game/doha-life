@@ -97,7 +97,7 @@ export class Interact {
     }
     if (!best) { G.ui.prompt(null); if (this.cur && this.cur.cancel) this.cur.cancel(); this.cur = null; this.holdT = 0; return; }
     if (best.hold) {
-      if (inp.down('KeyE') || (inp.pad && inp.pad.buttons[2]?.pressed)) {
+      if (inp.down('KeyE')) {
         this.holdT += dt; if (best.onHold) best.onHold(this.holdT / best.hold);
         G.ui.prompt(best.label, 'E', Math.min(1, this.holdT / best.hold));
         if (this.holdT >= best.hold) { this.holdT = 0; best.action(); }

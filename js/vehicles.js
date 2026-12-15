@@ -14,7 +14,7 @@ export const SPECS = {
   pickup: { len: 5.3, w: 1.95, h: 1.85, wr: 0.4, wb: 3.2, max: 45, accel: 6.5, brake: 13, steer: 0.58, grip: 7, seat: [0.42, 0.7, 0.2], offroad: 1 },
   taxi: { len: 4.8, w: 1.86, h: 1.45, wr: 0.34, wb: 2.8, max: 50, accel: 7.5, brake: 15, steer: 0.62, grip: 8, seat: [0.38, 0.42, -0.15], offroad: 0.6 },
   bus: { len: 12, w: 2.55, h: 3.2, wr: 0.52, wb: 6.4, max: 26, accel: 3, brake: 8, steer: 0.55, grip: 6, seat: [0.7, 1.1, 5.0], offroad: 0.4 },
-  moto: { len: 2.1, w: 0.8, h: 1.2, wr: 0.32, wb: 1.42, max: 64, accel: 13, brake: 15, steer: 0.7, grip: 9, seat: [0, 0.18, -0.2], offroad: 0.7 },
+  moto: { len: 2.1, w: 0.8, h: 1.2, wr: 0.32, wb: 1.42, max: 64, accel: 13, brake: 15, steer: 0.7, grip: 9, seat: [0, 0.95, -0.3], offroad: 0.7 }, // seat: the top of the saddle
 };
 
 export const CATALOG = [
@@ -236,7 +236,7 @@ export class Vehicle {
   }
   get forward() { return { x: Math.sin(this.heading), z: Math.cos(this.heading) }; }
   // how a driver sits here: hip height above the floor, and where the steering wheel is (measured from the figure's feet point)
-  get sit() { const S = this.spec, w = this.inside?.wp; return { drop: S.drop, wheel: w ? [w[1] - S.seat[1] + 0.5, w[2] - S.seat[2], clamp(this.steer * 2.2, -1.1, 1.1)] : null }; }
+  get sit() { const S = this.spec, w = this.inside?.wp; if (this.type === 'moto') return { bars: [0.31, 1.06 - S.seat[1] + 0.5, 0.5 - S.seat[2]] }; return { drop: S.drop, wheel: w ? [w[1] - S.seat[1] + 0.5, w[2] - S.seat[2], clamp(this.steer * 2.2, -1.1, 1.1)] : null }; } // bars: the grips of a motorbike, from the rider's feet
   addDriver() { if (!geoCache[this.type]?.fn || this.driver) return; driverM ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }); this.driver = new THREE.Mesh(driverGeo(this.type), driverM); this.body.add(this.driver); }
   // driver's view: clear glass and a moving needle
   cockpit(on) {
@@ -278,7 +278,7 @@ export class Vehicle {
     this.speed += a * dt;
     this.braking = brk > 0 && this.speed > 0.5 ? 1 : 0;
     // steering (+steer = left turn)
-    const maxSteer = S.steer / (1 + Math.abs(this.speed) * 0.045);
+    const v2 = this.speed * this.speed, maxSteer = Math.min(S.steer / (1 + Math.abs(this.speed) * 0.045), this.G.player.vehicle === this && v2 > 1 ? Math.atan(16 * S.wb / v2) : 9); // your own car: fast turns stay safe
     this.steer = damp(this.steer, ctl.steer * maxSteer, 8, dt);
     const yawRate = this.speed / S.wb * Math.tan(this.steer);
     const grip = S.grip * (ctl.handbrake ? 0.25 : 1) * (desert ? 0.6 : 1) * (1 - this.G.env.wet * 0.3);
@@ -332,7 +332,7 @@ export class Vehicle {
       w.mesh.rotation.x = this.spin;
       w.piv.rotation.y = w.front ? this.steer : 0;
     }
-    if (this.type === 'moto') this.roll = damp(this.roll, -this.steer * clamp(this.speed / 15, 0, 1) * 1.2, 5, dt);
+    if (this.type === 'moto') { const lat = this.speed * this.speed / this.spec.wb * Math.tan(this.steer); this.roll = damp(this.roll, clamp(-Math.atan(lat / 9.8), -0.7, 0.7) * clamp(this.speed / 6, 0, 1), 5, dt); } // a motorbike leans into the turn as much as the turn needs
     this.syncMesh();
   }
 
@@ -341,7 +341,7 @@ export class Vehicle {
     this.damage = Math.min(100, this.damage + dmg);
     if (this.G.player.vehicle === this) {
       this.wreck = this.damage - dmg >= 100; this.G.audio.crash(Math.min(1, v / 20));
-      this.G.cam.shake = Math.min(0.5, v * 0.02);
+      this.G.cam.shake = Math.min(0.5, v * 0.02); this.G.input.rumble(160 + v * 8, v / 25, v / 18);
       if (v > 14) this.G.player.hurt((v - 14) * 2.5);
       if (this.damage >= 100 && !this.wreck) this.G.ui.notify('🚗 Your car broke down.', [['Order roadside help', () => { const r = this.recId && this.G.cars.rec(this.recId); r ? this.G.cars.help(r, 'road') : this.G.ui.toast('This is not your own car.'); }], ['Later', null]], 30);
     }

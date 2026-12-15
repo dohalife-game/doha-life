@@ -24,7 +24,7 @@ export class Player {
   get S() { return this.G.state; }
   hurt(n) {
     if (this.state === 'down' || this.G.admin?.has('god')) return;
-    this.S.health = Math.max(0, this.S.health - n);
+    this.S.health = Math.max(0, this.S.health - n); this.G.input.rumble(220, n / 25, n / 15);
     this.G.ui.flash('rgba(160,0,0,0.35)');
     if (this.S.health <= 0) { this.state = 'down'; this.downT = 0; if (this.vehicle) this.exitVehicle(true); this.G.onWasted(); }
   }
@@ -144,9 +144,9 @@ export class Player {
       case 'ride': {
         const v = this.vehicle;
         if (!v || !v.remote || !v.group.parent) { this.stopRide(); break; }
-        const st = v.spec.seat, c = Math.cos(v.heading), sn = Math.sin(v.heading), sx = -st[0];
-        this.pos.set(v.pos.x + sx * c + st[2] * sn, v.pos.y + st[1] - 0.5, v.pos.z - sx * sn + st[2] * c); this.yaw = v.heading;
-        anim = { mode: 'drive', drop: v.spec.drop };
+        const st = v.spec.seat, c = Math.cos(v.heading), sn = Math.sin(v.heading), sx = -st[0], moto = v.type === 'moto', sz = st[2] - (moto ? 0.42 : 0); // on a motorbike behind the rider
+        this.pos.set(v.pos.x + sx * c + sz * sn, v.pos.y + st[1] - 0.5, v.pos.z - sx * sn + sz * c); this.yaw = v.heading;
+        anim = moto ? { mode: 'ride', pillion: true } : { mode: 'drive', drop: v.spec.drop };
         if (!modal && inp.pressed('KeyF') && Math.abs(v.speed) < 9) this.stopRide();
         break;
       }
@@ -256,9 +256,11 @@ export class Player {
 
   updateDrive(dt, modal) {
     const G = this.G, inp = G.input, v = this.vehicle;
-    const ax = modal ? { x: 0, y: 0 } : inp.axes(), tr = inp.throttle();
+    const ax = modal ? { x: 0, y: 0 } : inp.axes(true), tr = inp.throttle();
     let throttle = Math.max(0, ax.y) + tr.t, brake = Math.max(0, -ax.y) + tr.b;
-    const ctl = { throttle: clamp(throttle, 0, 1), brake: clamp(brake, 0, 1), steer: -ax.x, handbrake: !modal && inp.down('Space') };
+    // keys turn the wheel step by step (a quick tap is a small correction), sticks and touch steer directly
+    const kx = modal ? 0 : inp.keyX(), ks = this.kSteer || 0, back = !kx || Math.sign(kx) !== Math.sign(ks); this.kSteer = ks + clamp(kx - ks, -(back ? 6 : 2.2) * dt, (back ? 6 : 2.2) * dt);
+    const ctl = { throttle: clamp(throttle, 0, 1), brake: clamp(brake, 0, 1), steer: -clamp(ax.x - kx + this.kSteer, -1, 1), handbrake: !modal && inp.down('Space') };
     if (G.cutscene) { ctl.throttle = 0; ctl.brake = 1; }
     v.drive(dt, ctl);
     if (!modal) {

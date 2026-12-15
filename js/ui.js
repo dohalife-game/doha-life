@@ -11,6 +11,7 @@ import { SKIN } from './character.js';
 import { esc } from './net.js';
 import { WEATHERS } from './sky.js';
 import { touchText, keyIcon, TOUCH_HELP } from './touch.js';
+import { padText } from './pad.js';
 
 const $ = id => document.getElementById(id);
 export const ICON = { mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕', workshop: '🔧', fuel: '⛽' };
@@ -24,7 +25,8 @@ export class UI {
   }
 
   get touch() { return this.G.input.touch.on; }
-  tt(s) { return this.touch ? touchText(s) : s; }
+  tt(s) { const P = this.G.pad; return P?.on ? padText(s, P) : this.touch ? touchText(s) : s; }
+  padHelp() { const P = this.G.pad; return P && (P.connected || P.on) ? P.help() : ''; }
   onResize() { if (this.modalOpen === 'map') { const cv = $('mapCanvas'); cv.width = innerWidth; cv.height = innerHeight; this.drawFullMap(); } }
 
   // ---------- map rendering ----------
@@ -157,6 +159,7 @@ export class UI {
     if (G.net) for (const r of G.net.players.values()) { if (!r.buf.length || r.inside) continue; const [rx, ry] = toS(r.pos.x, r.pos.z); c.fillStyle = G.net.isFriend(r.id) ? '#7dffb0' : '#5cc8ff'; c.strokeStyle = '#000'; c.beginPath(); c.arc(rx, ry, 7, 0, Math.PI * 2); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 13px Segoe UI'; c.fillText(r.name, rx, ry - 14); }
     for (const m of G.deeds.markers()) { const [mx, my] = toS(m.x, m.z); c.fillText('💚', mx, my); }
     this.mapToWorld = (sx, sy) => ({ x: this.mapCX + (sx - cv.width / 2) / z, z: this.mapCZ + (sy - cv.height / 2) / z });
+    if (G.pad?.on) { const cx = cv.width / 2, cy = cv.height / 2; for (const [w, col] of [[5, '#000'], [2.5, '#fff']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(cx, cy, 11, 0, Math.PI * 2); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(cx + a * 15, cy + b * 15); c.lineTo(cx + a * 26, cy + b * 26); } c.stroke(); } } // the controller sets the GPS at the cross
   }
   onMapClick(e) {
     if (this._dragMoved) { this._dragMoved = false; return; }
@@ -283,13 +286,13 @@ export class UI {
           <label class="set">Graphics quality <select data-gfx>${['low', 'medium', 'high', 'ultra'].map(k => `<option value="${k}" ${s.quality === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>${G.net?.online ? '<p class="sub">🌐 Online: time of day and weather are shared by everyone in your session.</p>' : `<label class="set">Weather <select data-weather>${Object.entries(WEATHERS).map(([k, w]) => `<option value="${k}" ${G.sky.target === k ? 'selected' : ''}>${w.icon} ${w.label}</option>`).join('')}</select></label>
           <label class="set">Skip time <select data-skip><option value="">—</option><option value="60">+1 hour</option><option value="180">+3 hours</option><option value="sunset">To sunset</option><option value="night">To night</option><option value="morning">To morning</option></select></label>${rng('timeSpeed', 'Day length (speed)', 0.25, 4, 0.25)}`}
           ${rng('traffic', 'Traffic density', 0, 40, 1)}${rng('pedestrians', 'Pedestrian density', 0, 60, 1)}</div>
-          <div class="card"><h3>Graphics & controls</h3>${chk('shadows', 'Dynamic shadows')}${chk('bloom', 'Bloom (glow at night)')}${rng('viewDist', 'View distance', 0.5, 1.5, 0.1)}${rng('sensitivity', this.touch ? 'Look sensitivity' : 'Mouse sensitivity', 0.3, 2.5, 0.1)}${chk('invertY', 'Invert Y axis')}${rng('sound', 'Volume', 0, 1, 0.05)}
+          <div class="card"><h3>Graphics & controls</h3>${chk('shadows', 'Dynamic shadows')}${chk('bloom', 'Bloom (glow at night)')}${rng('viewDist', 'View distance', 0.5, 1.5, 0.1)}${rng('sensitivity', this.touch || this.G.pad?.on ? 'Look sensitivity' : 'Mouse sensitivity', 0.3, 2.5, 0.1)}${chk('invertY', 'Invert Y axis')}<label class="set"><input type="checkbox" data-set="rumble" ${s.rumble !== false ? 'checked' : ''}> 🎮 Controller vibration</label>${G.input.pad ? `<p class="sub">🎮 <span>${G.pad.name} connected</span> · <button class="btn sm ghost" data-go="help">Controller buttons</button></p>` : ''}${rng('sound', 'Volume', 0, 1, 0.05)}
           <div class="btns"><button class="btn" data-act="save">💾 Save</button>${G.net?.online ? '<button class="btn" data-act="code">🔑 Recovery code</button><button class="btn danger" data-act="logout">Log out</button>' : '<button class="btn danger" data-act="newgame">New offline game</button>'}</div></div></div>`;
       }
-      case 'help': if (this.touch) return TOUCH_HELP; return `<div class="grid2"><div class="card"><h3>On foot</h3><div class="keys">
+      case 'help': if (this.touch) return this.padHelp() + TOUCH_HELP; return this.padHelp() + `<div class="grid2"><div class="card"><h3>On foot</h3><div class="keys">
         <div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Ctrl</kbd> slow walk</div><div><kbd>Space</kbd> jump</div><div><kbd>Mouse</kbd> look around</div><div><kbd>Wheel</kbd> zoom camera</div><div><kbd>C</kbd> switch shoulder</div><div><kbd>E</kbd> interact / enter buildings / greet</div><div><kbd>F</kbd> enter / exit vehicle</div><div><kbd>P</kbd> photo mode</div></div></div>
         <div class="card"><h3>Driving</h3><div class="keys"><div><kbd>W / S</kbd> accelerate / brake & reverse</div><div><kbd>A / D</kbd> steer</div><div><kbd>Space</kbd> handbrake</div><div><kbd>C</kbd> driver's view / outside view</div><div><kbd>Q / R</kbd> indicators</div><div><kbd>X</kbd> hazard lights</div><div><kbd>H</kbd> horn</div><div><kbd>L</kbd> headlights</div></div>
-        <h3>Menus</h3><div class="keys"><div><kbd>Tab</kbd> smartphone (drag the world with the mouse to look around)</div><div><kbd>B</kbd> gestures</div><div><kbd>M</kbd> map (click to set waypoint)</div><div><kbd>J</kbd> missions</div><div><kbd>G</kbd> good deeds</div><div><kbd>I</kbd> inventory</div><div><kbd>V</kbd> vehicles</div><div><kbd>T</kbd> / <kbd>Enter</kbd> chat (online)</div><div><kbd>O</kbd> online & friends</div><div><kbd>Esc</kbd> close / pause</div></div><p class="sub">🎮 Gamepad: left stick move, right stick camera, RT/LT drive, A jump, X interact, Y vehicle, Start menu.</p></div></div>`;
+        <h3>Menus</h3><div class="keys"><div><kbd>Tab</kbd> smartphone (drag the world with the mouse to look around)</div><div><kbd>B</kbd> gestures</div><div><kbd>M</kbd> map (click to set waypoint)</div><div><kbd>J</kbd> missions</div><div><kbd>G</kbd> good deeds</div><div><kbd>I</kbd> inventory</div><div><kbd>V</kbd> vehicles</div><div><kbd>T</kbd> / <kbd>Enter</kbd> chat (online)</div><div><kbd>O</kbd> online & friends</div><div><kbd>Esc</kbd> close / pause</div></div><p class="sub">🎮 PS5, Xbox and other controllers work too: connect one and press a button.</p></div></div>`;
     }
     return '';
   }
@@ -361,6 +364,7 @@ export class UI {
     const L = this.G.state.look;
     if (o.set.outfit === 'thobe' && L.outfit !== 'thobe') { L.head = 'ghutra'; L.female = false; L.beard = true; }
     if (o.set.outfit === 'casual') L.female = false;
+    if (o.set.outfit === 'thobe' && !o.set.collar && (L.collar === 'sudani' || L.collar === 'arragi')) L.collar = 'qatari'; // a thobe from the shop after a Sudanese jalabiya
     Object.assign(L, o.set);
     if (o.set.head && L.outfit === 'abaya' && o.set.head !== 'shayla') { L.outfit = 'thobe'; L.cloth = '#f7f7f2'; L.female = false; }
   }
@@ -370,7 +374,7 @@ export class UI {
     const box = $('notes'); if (!box) return; this.G.cell?.record(html.split(' ')[0], html.replace(/<[^>]*>/g, '').slice(html.indexOf(' ') + 1), '');
     const el = document.createElement('div'); el.className = 'note'; el.innerHTML = `<div>${html}</div><div class="nb"></div>`; for (const o of [...box.children]) if (o.firstChild.innerHTML === el.firstChild.innerHTML) o.remove(); // the same news once only
     const nb = el.querySelector('.nb'); const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
-    for (const [label, fn] of buttons) { const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = label + (this.touch ? '' : nb.children.length ? ' [N]' : ' [Y]'); b.onclick = () => { close(); fn && fn(); }; nb.appendChild(b); }
+    for (const [label, fn] of buttons) { const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = label + (this.G.pad?.on ? (nb.children.length ? ' [←]' : ' [→]') : this.touch ? '' : nb.children.length ? ' [N]' : ' [Y]'); b.onclick = () => { close(); fn && fn(); }; nb.appendChild(b); }
     box.appendChild(el); this.G.audio.chime(0.3); setTimeout(close, secs * 1000);
   }
 
@@ -403,7 +407,7 @@ export class UI {
   prompt(text, key = 'E', progress = null) {
     const el = $('prompt');
     if (!text) { el.classList.add('hidden'); return; }
-    this.promptKey = key; el.classList.remove('hidden'); el.innerHTML = `<kbd>${this.touch ? keyIcon(key) : key}</kbd> ${text}${progress !== null ? `<div class="pbar"><i style="width:${progress * 100}%"></i></div>` : ''}`;
+    this.promptKey = key; el.classList.remove('hidden'); el.innerHTML = `${(this.G.pad?.on && this.G.pad.keyGlyph(key)) || `<kbd>${this.touch ? keyIcon(key) : key}</kbd>`} ${text}${progress !== null ? `<div class="pbar"><i style="width:${progress * 100}%"></i></div>` : ''}`;
   }
   bubble(npc, text, secs = 3, raw = false) { // raw = written by a player
     const el = document.createElement('div'); el.className = 'bubble'; if (raw) el.setAttribute('translate', 'no'); el.textContent = text; $('bubbles').appendChild(el);

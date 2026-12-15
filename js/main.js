@@ -13,6 +13,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { World } from './world.js';
 import { SkySystem } from './sky.js';
 import { Input } from './input.js';
+import { Pad } from './pad.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
 import { VehicleManager } from './vehicles.js';
@@ -77,7 +78,7 @@ async function boot() {
   G.composer = composer; G.bloom = bloom; G.wet = wetComposer(G, composer, scenePass); // wet roads and the sea mirror the city
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); G.ui?.onResize(); });
 
-  G.input = new Input(renderer.domElement); G.input.enabled = false;
+  G.input = new Input(renderer.domElement); G.input.enabled = false; G.pad = new Pad(G);
   G.audio = new Audio(G);
   G.ui = new UI(G); G.nav = new Nav(G); G.social = new Social(G); G.cell = new Cell(G); G.admin = new Admin(G);
   G.sky = new SkySystem(G);
@@ -291,9 +292,8 @@ function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
   G.clock.total += dt;
-  const S = G.state; G.touch?.update(); if (G.studio) { G.studio.frame(dt); G.input.endFrame(); return; }
+  const S = G.state; G.touch?.update(); G.pad?.poll(dt); if (G.studio) { G.studio.frame(dt); G.input.endFrame(); return; }
   if (G.running && !G.loadingArea) {
-    G.input.pollGamepad();
     globalKeys();
     // game time: 1 real second = 1 game minute (x timeSpeed)
     S.time += dt * G.timeScale;

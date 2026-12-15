@@ -52,6 +52,7 @@ export function randomLook(rng, kind) {
     shoeCol: kind === 'thobe' ? P(['#5a3c22', '#2a1a10', '#d8cbb8']) : P(['#1c1c1c', '#e8e8e8', '#5a3c22']), glasses: r() < 0.08 ? 'clear' : r() < 0.12 ? 'sun' : 'none',
     bag: r() < 0.1 && kind === 'casual' ? 'backpack' : 'none', watch: r() < 0.3 ? P(['gold', 'silver', 'black', 'rose', 'leather', 'smart', 'diamond']) : 'none',
   };
+  if (kind === 'thobe' && r() < 0.08) { l.collar = r() < 0.75 ? 'sudani' : 'arragi'; l.head = r() < 0.6 ? 'imma' : 'taqiya'; l.cloth = '#f7f7f2'; l.headCol = '#fbfbf8'; l.shoes = r() < 0.5 ? 'sandal' : 'loafer'; } // Sudanese jalabiya or arragi, with an imma or a taqiya
   if (kind === 'thobe') { l.agal = r() < 0.3 ? 'tails' : 'black'; if (r() < 0.06) l.vest = P(['#1a1512', '#3a2a1c', '#5c5f66']); if (r() < 0.25) l.pen = P(['gold', 'silver']); if (r() < (l.age === 'elder' ? 0.5 : 0.1)) l.misbaha = P(['amber', 'black', 'green']); }
   if (female) { l.kohl = +(r() * 0.8).toFixed(2); if (l.head === 'shayla' && r() < (kind === 'abaya' ? 0.25 : 0.5)) l.head = 'hijab'; if (kind === 'abaya') { const v = r(); l.abayaSt = v < 0.25 ? 'trim' : v < 0.35 ? 'wide' : 'plain'; l.trimCol = P(['#c9a03c', '#d8d2c2', '#7a1018', '#2f5d3a']); if (r() < 0.12) l.veil = 'niqab'; } if (r() < 0.3) l.bracelet = 'gold'; }
   if (r() < 0.12) l.ring = P(['gold', 'silver']);
@@ -289,7 +290,7 @@ function buildHead(L, B, hi, add) {
   // hair shell grown from the scalp
   const H = HAIR[L.hair];
   if (H && !covered) {
-    const len = 1 + L.hairLen * 0.6, hat = L.head === 'cap' || L.head === 'taqiyah', tx = 1 + L.hairTex;
+    const len = 1 + L.hairLen * 0.6, hat = L.head === 'cap' || L.head === 'taqiyah' || L.head === 'taqiya' || L.head === 'imma', tx = 1 + L.hairTex;
     const g = gridGeo(G, (x, y, z, ph, i) => {
       const a = Math.abs(ph), line = hairline(L, ph), back = a > 1.5; const lowBack = H[2] - (back && L.hairLen > 0 && H[2] < -0.09 ? L.hairLen * 0.02 : 0);
       const edge = back ? y - lowBack : y - line; const m = smoothstep(-0.004, 0.012, edge); if (edge < -0.012) return [x * 0.96, y, z * 0.96, 0];
@@ -331,6 +332,12 @@ function buildHead(L, B, hi, add) {
     if (L.agal !== 'none') { const ag = new Mesher(), bl = C('#0c0c0d'); for (const [y, r] of [[0.062, 1.0], [0.078, 0.965]]) ag.geo(new THREE.TorusGeometry(0.088, 0.0068, 8, hi ? 36 : 18), bl, mat4(0, y, -0.006, r, r * 1.2, 1, Math.PI / 2 - 0.16)); place(ag.build(), M.cloth);
       if (L.agal === 'tails') { const cd = new Mesher(); for (const s of [-1, 1]) { cd.geo(new THREE.CylinderGeometry(0.0032, 0.0032, 0.3, 6), bl, mat4(s * 0.017, -0.105, -0.139, 1, 1, 1, 0.133, 0, -s * 0.03)); cd.geo(new THREE.CylinderGeometry(0.002, 0.008, 0.04, 8), bl, mat4(s * 0.022, -0.27, -0.161, 1, 1, 1, 0.133)); } hangs(place(cd.build(), M.cloth), hy + 0.045, hy - 0.09); } }
   } else if (L.head === 'taqiyah') { const t = new Mesher(), w = C(L.headCol); t.loft([{ y: 0.052, rx: 0.0835, rz: 0.104 }, { y: 0.085, rx: 0.079, rz: 0.098 }, { y: 0.112, rx: 0.062, rz: 0.078 }, { y: 0.127, rx: 0.03, rz: 0.04 }, { y: 0.13, rx: 0.004, rz: 0.005 }].map(r => ({ ...r, col: w, b0: 0 })), hi ? 32 : 16, false, true); place(t.build(), M.cloth); }
+  else if (L.head === 'imma') { const t = new Mesher(), w = C(L.headCol), w2 = shade(L.headCol, 0.9), n = hi ? 40 : 18;
+    t.loft([{ y: 0.03, rx: 0.087, rz: 0.107 }, { y: 0.05, rx: 0.106, rz: 0.126 }, { y: 0.09, rx: 0.124, rz: 0.143 }, { y: 0.135, rx: 0.123, rz: 0.141 }, { y: 0.17, rx: 0.104, rz: 0.12 }, { y: 0.19, rx: 0.068, rz: 0.078 }, { y: 0.199, rx: 0.006, rz: 0.007 }].map(r => ({ ...r, col: w, b0: 0, fold: 0.012, fn: 5 })), n, false, true);
+    for (let k = 0; k < 5; k++) t.geo(new THREE.TorusGeometry(0.114 + Math.sin(k * 0.8) * 0.008, 0.0105, 6, n), k % 2 ? w : w2, mat4(0, 0.052 + k * 0.026, 0.002, 1, 1.16, 1, Math.PI / 2 + (k % 2 ? -0.22 : 0.2)));
+    place(t.build(), M.cloth); }
+  else if (L.head === 'taqiya') { const t = new Mesher(), w = C(L.headCol), e = C(L.headCol === '#fbfbf8' ? '#d8c690' : '#fbfbf8'), n = hi ? 32 : 16; t.loft([{ y: 0.05, rx: 0.0845, rz: 0.105 }, { y: 0.095, rx: 0.081, rz: 0.1 }, { y: 0.125, rx: 0.066, rz: 0.082 }, { y: 0.141, rx: 0.034, rz: 0.042 }, { y: 0.145, rx: 0.004, rz: 0.005 }].map(r => ({ ...r, col: w, b0: 0 })), n, false, true);
+    for (const [y, r] of [[0.066, 1.004], [0.086, 0.985]]) t.geo(new THREE.TorusGeometry(0.0835 * r, 0.0028, 4, n), e, mat4(0, y, 0, 1, 1.245, 1, Math.PI / 2)); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; t.geo(new THREE.SphereGeometry(0.0055, 5, 4), e, mat4(Math.sin(a) * 0.077, 0.111, Math.cos(a) * 0.095, 1, 1, 0.5)); } place(t.build(), M.cloth); } // embroidered
   else if (L.head === 'cap') { const t = new Mesher(), w = C(L.headCol === '#fbfbf8' ? L.cloth : L.headCol); t.loft([{ y: 0.05, rx: 0.085, rz: 0.106 }, { y: 0.09, rx: 0.082, rz: 0.1 }, { y: 0.122, rx: 0.06, rz: 0.074 }, { y: 0.138, rx: 0.02, rz: 0.026 }].map(r => ({ ...r, col: w, b0: 0 })), hi ? 32 : 16, false, true); t.geo(new THREE.CylinderGeometry(0.08, 0.08, 0.005, 20, 1, false, -1.2, 2.4), w.clone().multiplyScalar(0.8), mat4(0, 0.052, 0.072, 0.92, 1, 1.15, 0.12)); place(t.build(), M.cloth); }
   else if (L.head === 'shayla' || L.head === 'hijab') {
     const hj = L.head === 'hijab', col = L.outfit === 'abaya' ? (L.headCol === '#fbfbf8' ? '#141416' : L.headCol) : (L.headCol === '#fbfbf8' ? '#5a4a52' : L.headCol), cc = C(col);
@@ -384,11 +391,12 @@ export class Character {
     T.loft([{ y: y0 + 0.625, rx: 0.05 * nk, rz: 0.053 * nk, z: -0.002, b0: nb, b1: bi('head'), w: 0.5, col: shade(L.skin, 0.94) }, { y: y0 + 0.555, rx: 0.053 * nk, rz: 0.054 * nk, b0: nb, b1: sp, w: 0.4, col: shade(L.skin, 0.96) }, { y: y0 + 0.5, rx: 0.066 * nk, rz: 0.062 * nk, b0: sp, col: skin }], n, false, false);
     // collars, plackets, hoods
     if (L.outfit === 'thobe') {
-      if (L.collar !== 'omani') T.loft([{ y: y0 + 0.565, rx: 0.0615, rz: 0.0625, z: 0.002, b0: nb, b1: sp, w: 0.6, col: shade(L.cloth, 0.97) }, { y: y0 + 0.522, rx: 0.072, rz: 0.07, b0: sp, col: cloth }], n, false, false);
-      const gold = C(L.collar === 'kuwaiti' ? '#d8d2c2' : '#c9ccd0'); for (let k = 0; k < 4; k++) T.geo(new THREE.SphereGeometry(0.0055, 6, 5), gold, mat4(0, y0 + 0.47 - k * 0.055, 0.089 * K + 0.012 + [0, 0.012, 0.018, 0.018][k] * ch, 1, 1, 0.5), sp);
-      T.geo(new THREE.BoxGeometry(0.024, 0.2, 0.004), shade(L.cloth, 0.93), mat4(0, y0 + 0.395, 0.104 * K * ch + 0.006, 1, 1, 1, -0.07), sp);
+      const sud = (L.collar === 'sudani' || L.collar === 'arragi'); if (sud) T.geo(new THREE.TorusGeometry(0.0705, 0.0042, 6, n), shade(L.cloth, 0.9), mat4(0, y0 + 0.533, 0.006, 1, 0.98, 1, Math.PI / 2 + 0.16), sp);
+      if (L.collar !== 'omani' && !sud) T.loft([{ y: y0 + 0.565, rx: 0.0615, rz: 0.0625, z: 0.002, b0: nb, b1: sp, w: 0.6, col: shade(L.cloth, 0.97) }, { y: y0 + 0.522, rx: 0.072, rz: 0.07, b0: sp, col: cloth }], n, false, false);
+      const gold = C(L.collar === 'kuwaiti' ? '#d8d2c2' : '#c9ccd0'); if (!sud) for (let k = 0; k < 4; k++) T.geo(new THREE.SphereGeometry(0.0055, 6, 5), gold, mat4(0, y0 + 0.47 - k * 0.055, 0.089 * K + 0.012 + [0, 0.012, 0.018, 0.018][k] * ch, 1, 1, 0.5), sp);
+      T.geo(new THREE.BoxGeometry(sud ? 0.012 : 0.024, sud ? 0.11 : 0.2, 0.004), shade(L.cloth, 0.93), mat4(0, y0 + (sud ? 0.45 : 0.395), 0.104 * K * ch + 0.006, 1, 1, 1, -0.07), sp);
       if (L.collar === 'omani') { T.geo(new THREE.CylinderGeometry(0.004, 0.011, 0.11, 6), shade(L.cloth, 0.9), mat4(0.02, y0 + 0.43, 0.118 * ch), sp); }
-      else T.geo(new THREE.BoxGeometry(0.06, 0.055, 0.004), shade(L.cloth, 0.95), mat4(0.075, y0 + 0.37, 0.108 * ch * K, 1, 1, 1, -0.05, 0.35), sp);
+      else if (L.collar !== 'sudani') T.geo(new THREE.BoxGeometry(0.06, 0.055, 0.004), shade(L.cloth, 0.95), mat4(0.075, y0 + 0.37, 0.108 * ch * K, 1, 1, 1, -0.05, 0.35), sp);
       if (L.pen !== 'none') { const Mp = mat4(0.075, y0 + 0.37, 0.108 * ch * K, 1, 1, 1, -0.05, 0.35), pm = C(L.pen === 'gold' ? '#d6a83a' : '#c9ced4'); T.geo(new THREE.CylinderGeometry(0.003, 0.003, 0.07, 8), C('#141414'), Mp.clone().multiply(mat4(-0.013, 0.022, -0.0015)), sp); T.geo(new THREE.CylinderGeometry(0.0034, 0.0034, 0.01, 8), pm, Mp.clone().multiply(mat4(-0.013, 0.055, -0.0015)), sp); T.geo(new THREE.BoxGeometry(0.0022, 0.03, 0.002), pm, Mp.clone().multiply(mat4(-0.013, 0.038, 0.0022)), sp); }
       if (L.vest !== 'none') {
         const vt = new Mesher(), vc = C(L.vest), gd = C('#c9a03c'), vn = hi ? 40 : 20, e = 1 - 0.25 * 0.35, st0 = [], rows = [[0.47, sh * 0.99, 0.087 * K, 1.0, 1], [0.42, sh * 0.98 * Math.min(K, 1.05), 0.104 * ch * K, 0.72, 1], [0.34, 0.158 * ch * K, 0.118 * ch * K, 0.46, bust], [0.24, 0.146 * ch * K, 0.11 * K, 0.38, lerp(bust, belly, 0.5)], [0.15, 0.137 * wa * K, 0.1 * K, 0.36, belly], [0.1, 0.142 * lerp(wa, hp, 0.4) * K, 0.102 * K, 0.36, lerp(1, belly, 0.8)]];
@@ -410,7 +418,7 @@ export class Character {
       const ring = (d, r, w, k, col) => d > -0.02 ? { x: x - sg * (0.004 + (d > 0 ? d * 1.5 : 0)), y: yS + d, z: -0.005, rx: r * ar * k, rz: r * ar * k * 1.04, b0, b1: sp, w, col } : { x, y: yS + d, z: -0.005, rx: r * ar * k, rz: r * ar * k * 1.04, b0, b1, w, col };
       if (slv < 1) T.loft(prof.filter(p => p[0] < -0.1).map(p => ring(p[0], p[1], p[2], 1, skin)), n, false, false);
       const ck = robe ? 1.12 : { tshirt: 1.13, shirt: 1.1, hoodie: 1.24, jacket: 1.22 }[L.top];
-      const sl = prof.filter(p => -p[0] <= slv).map(p => { const q = ring(p[0], p[1], p[2], (p[0] > -0.05 ? 1.04 : ck) * (robe && p[0] < -0.35 ? 1 + (-p[0] - 0.35) * (L.outfit === 'abaya' ? (L.abayaSt === 'wide' ? 8 : 4.6) : 2.2) : 1), L.outfit === 'abaya' && L.abayaSt === 'trim' && p[0] < -0.5 ? C(L.trimCol) : tc); q.fold = 0.018; q.fn = 3; return q; });
+      const sl = prof.filter(p => -p[0] <= slv).map(p => { const q = ring(p[0], p[1], p[2], (p[0] > -0.05 ? 1.04 : ck) * (robe && p[0] < -0.35 ? 1 + (-p[0] - 0.35) * (L.outfit === 'abaya' ? (L.abayaSt === 'wide' ? 8 : 4.6) : (L.collar === 'sudani' || L.collar === 'arragi') ? 3.6 : 2.2) : 1), L.outfit === 'abaya' && L.abayaSt === 'trim' && p[0] < -0.5 ? C(L.trimCol) : tc); q.fold = 0.018; q.fn = 3; return q; });
       if (slv < 1) sl.push(ring(-slv, 0.05, 0, 1.2, tc)); else if (L.top === 'shirt' && !robe || L.outfit === 'thobe') sl.push({ ...ring(-0.548, 0.029, 1, ck * 1.35, shade(L.cloth, 0.92)) });
       T.loft(sl, n, true, false);
       // hand: palm, four fingers, thumb
@@ -422,7 +430,7 @@ export class Character {
       if (s === 'L' && L.misbaha !== 'none') { const mc = C({ amber: '#c8781e', black: '#1b1b1d', green: '#2f6b4a' }[L.misbaha] || '#c8781e'), cy = yS - 0.285 - 0.43, bead = memo('bead' + hi, () => new THREE.SphereGeometry(1, hi ? 8 : 5, hi ? 6 : 4)); for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2; T.geo(bead, mc, mat4(x + 0.006 * sg, cy + Math.cos(a) * 0.05, -0.004 + Math.sin(a) * 0.02, 0.0042, 0.0042, 0.0042), bi('wr' + s)); } T.geo(new THREE.CylinderGeometry(0.002, 0.006, 0.035, 6), C('#c9a03c'), mat4(x + 0.006 * sg, cy - 0.068, -0.004), bi('wr' + s)); }
     }
     // legs (under robes they are short trousers) + shoes
-    const lg = 1 + L.leg * 0.04 + mu * 0.1 + W * 0.14 + f * 0.02, pc = C(robe ? (L.outfit === 'thobe' ? '#f4f2ec' : '#1a1a1c') : L.pants), pk = robe ? 1 : L.bottom === 'jeans' ? 1.07 : 1.14;
+    const lg = 1 + L.leg * 0.04 + mu * 0.1 + W * 0.14 + f * 0.02, pc = C(robe ? (L.outfit === 'thobe' ? '#f4f2ec' : '#1a1a1c') : L.pants), pk = robe ? (L.collar === 'arragi' && L.outfit === 'thobe' ? 1.22 : 1) : L.bottom === 'jeans' ? 1.07 : 1.14;
     for (const s of ['L', 'R']) {
       const sg = s === 'L' ? 1 : -1, x = sg * 0.092, b0 = bi('hip' + s), b1 = bi('kn' + s), yH = hy - 0.04;
       const ring = (d, r, w, o = {}) => ({ x: x * (d > -0.1 ? (robe ? 0.96 : 0.88) : 1), y: yH + d * legK, z: d < -0.5 && d > -0.75 ? -0.008 : 0, rx: r * lg * pk, rz: r * lg * pk * 1.06, b0, b1, w, col: pc, fold: robe ? 0 : 0.016, fn: 4, ...o });
@@ -446,7 +454,7 @@ export class Character {
     buildHead.call(this, L, B, hi, add);
     // robe skirt and cloak: rings that are wrapped around the legs every frame (see drape)
     if (robe) {
-      const ab = L.outfit === 'abaya', rows = hi ? 20 : 11, seg = hi ? 48 : 22, t = new Mesher(), prof = ab ? [[0.1, 0.152], [-0.06, 0.186], [-0.45, 0.232], [-0.93, 0.285]] : [[0.1, 0.152], [-0.06, 0.18], [-0.45, 0.208], [-0.915, 0.236]], rr = [];
+      const ab = L.outfit === 'abaya', rows = hi ? 20 : 11, seg = hi ? 48 : 22, t = new Mesher(), prof = ab ? [[0.1, 0.152], [-0.06, 0.186], [-0.45, 0.232], [-0.93, 0.285]] : L.collar === 'arragi' ? [[0.1, 0.154], [-0.06, 0.19], [-0.32, 0.216], [-0.56, 0.236]] : L.collar === 'sudani' ? [[0.1, 0.156], [-0.06, 0.192], [-0.45, 0.228], [-0.915, 0.262]] : [[0.1, 0.152], [-0.06, 0.18], [-0.45, 0.208], [-0.915, 0.236]], rr = [];
       const legR = d => (d < 0 ? 0.086 : d < 0.4 ? lerp(0.09, 0.068, d / 0.4) : d < 0.6 ? 0.066 : lerp(0.066, 0.058, Math.min(1, (d - 0.6) / 0.25))) * lerp(1, lg, 0.9) + 0.014;
       const keep = (mesh, rowsY, n, outer, ang, shape) => { const R = { mesh, n, outer, rows: rowsY.map(r => ({ y: r.y, rz: r.rz, leg: legR(-r.y - 0.04), px: [], pz: [], uz: [] })) }; rowsY.forEach((r, j) => { for (let k = 0; k < n; k++) { const [x, z, u] = shape(r, ang(k)); R.rows[j].px.push(x); R.rows[j].pz.push(z); R.rows[j].uz.push(u); } }); return R; };
       for (let j = 0; j <= rows; j++) { const q = j / rows, y0r = lerp(prof[0][0], prof[3][0], q); let k = 0; while (k < 2 && y0r < prof[k + 1][0]) k++; const e = clamp((prof[k][0] - y0r) / (prof[k][0] - prof[k + 1][0]), 0, 1), r = lerp(prof[k][1], prof[k + 1][1], e) * lerp(Math.max(hp, wa * 0.96), 1, q); rr.push({ y: y0r < 0 ? y0r * legK : y0r, rx: r, rz: r * lerp(0.78, 0.86, q), zf: lerp(belly, 1, q), col: ab && L.abayaSt === 'trim' && j >= rows - 1 ? C(L.trimCol) : cloth, b0: 0, fold: (ab ? 0.055 : 0.045) * q, fn: ab ? 9 : 7 }); }
@@ -554,7 +562,10 @@ export class Character {
         const be = 0.95, up = Math.asin(clamp((ll * Math.cos(be) - st.drop / L.height) / lu, -0.2, 0.8)), th = Math.PI / 2 + up; t.hipLx = t.hipRx = -th; t.knL = t.knR = th - be; t.ftL = t.ftR = -0.35; t.hipLz = 0.1; t.hipRz = -0.06; t.spineX = -0.1; t.headX += 0.06;
         if (!st.wheel) { t.shLx = t.shRx = -0.5; t.elL = t.elR = -0.95; t.shLz = 0.05; t.shRz = -0.05; }
         else { const [wy, wz, fi] = st.wheel, h = L.height, hx = 0.185 * Math.cos(fi), hy2 = 0.185 * Math.sin(fi), g = (k, sg) => hand(k, (hx + 0.005) / h, (wy + sg * hy2 * 0.94) / h, (wz - 0.035 + sg * hy2 * 0.34) / h, -0.25, 0.25, 1, -0.2, 1, -0.1, 0.8, -1, -0.2); g('L', 1); g('R', -1); t.aik = 1; } }
-      if (mode === 'ride') { t.hipLx = t.hipRx = -0.95; t.knL = t.knR = 1.35; t.hipLz = 0.3; t.hipRz = -0.3; t.spineX = 0.38; t.neckX = -0.3; }
+      if (mode === 'ride') { // on a motorbike: sitting on the saddle, knees against the tank, feet on the pegs, leaning to the grips
+        const H = L.height || 1; t.hipsY = (st.pillion ? 0.62 : 0.6) / H; t.hipLx = t.hipRx = -1.0; t.knL = t.knR = 1.7; t.hipLz = 0.3; t.hipRz = -0.3; t.ftL = t.ftR = -0.15; t.spineX = st.pillion ? 0.25 : 0.72; t.neckX = st.pillion ? -0.15 : -0.42; t.headX = st.pillion ? 0 : -0.12;
+        if (st.bars) { const [bx, by, bz] = st.bars; hands(bx / H, by / H, bz / H, 0, -0.45, 1, -1, 0.3, 0.1, 0.9, -1, -0.3); }
+        else if (st.pillion) { t.shLx = t.shRx = -0.5; t.elL = t.elR = -1.0; t.shLz = 0.25; t.shRz = -0.25; } }
     } else if (mode === 'takbir') { // hands raised beside the ears
       hands(0.235, hy + 0.6 - fem * 0.07, 0.075, 0, 1, 0.05, -1, 0, 0, 0.8, -1, 0.1); t.headX = 0.2;
     } else if (mode === 'qiyam') { // right hand over the left on the chest

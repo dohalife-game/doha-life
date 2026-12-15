@@ -10,13 +10,14 @@ const NUMBER = /(^|[\s(])([+−-]\d[\d,.]*%?|-?\d+°C)(?![\d–-])/g, NUM = /(^|
 const CORE = /^([^\p{L}\p{N}_“"'(+#]*)(.*?)([^\p{L}\p{N}_%)”"'!?.…]*)$/su, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TOUCH = [/(اضغط) ([EFP])(?![A-Za-z])/g, /([Aa]ppuyez sur) ([EFP])(?![A-Za-z])/g, /()([EFP])(?= دبا)/g], ICON = { E: '✋', F: '🚗', P: '📷' };
 
-let lang = 'en', words = new Map(), names = new Map(), byStart = new Map(), free = [], cache = new Map(), touch = false;
+let lang = 'en', words = new Map(), names = new Map(), byStart = new Map(), free = [], cache = new Map(), touch = false, signMap = null;
 const raws = new WeakMap(), attrs = new WeakMap(), own = new Set(), files = {};
 export const missing = new Set(); // texts without a translation, for tests
 export const current = () => lang;
 export const voice = () => LANGS[lang].v;
 export const keep = name => { if (name) own.add(String(name)); };
 export const setTouch = v => { touch = v; };
+export const setSigns = m => { if (m !== signMap) { signMap = m; cache.clear(); } }; // the buttons of a game controller instead of keys
 
 function learn(dict) {
   words = new Map(); byStart = new Map(); free = []; cache.clear(); missing.clear();
@@ -55,8 +56,8 @@ function find(s, depth = 0) {
 /** The text in the language of the player. */
 export function tr(s) {
   if (lang === 'en' || !s || !LATIN.test(s) && !NUM.test(s)) return s; let t = cache.get(s); if (t !== undefined) return t;
-  const m = /^(\s*)(.*?)(\s*(?:\[[YN]\])?\s*)$/s.exec(s), q = m[2].replace(/\s+/g, ' ').replace(/’/g, "'"), f = find(m[2].includes('\n') ? m[2] : q);
-  if (f == null) missing.add(q); t = f == null ? s : m[1] + f + m[3]; if (LANGS[lang].rtl) t = t.replace(NUMBER, '$1\u2066$2\u2069'); if (touch) for (const r of TOUCH) t = t.replace(r, (_, a, k) => (a ? a + ' ' : '') + ICON[k]);
+  const m = /^(\s*)(.*?)(\s*(?:\[[YN←→]\])?\s*)$/s.exec(s), q = m[2].replace(/\s+/g, ' ').replace(/’/g, "'"), f = find(m[2].includes('\n') ? m[2] : q);
+  if (f == null) missing.add(q); t = f == null ? s : m[1] + f + m[3]; if (LANGS[lang].rtl) t = t.replace(NUMBER, '$1\u2066$2\u2069'); if (touch || signMap) for (const r of TOUCH) t = t.replace(r, (_, a, k) => (a ? a + ' ' : '') + (signMap || ICON)[k]);
   if (cache.size > 6000) cache.clear(); cache.set(s, t); return t;
 }
 

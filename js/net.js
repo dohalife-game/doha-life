@@ -92,14 +92,14 @@ class Remote {
       if (this.vehicle) { G.vehicles.remove(this.vehicle); this.vehicle = null; this.vehKey = ''; }
       // passenger in someone's car?
       const host = s.ride ? (s.ride === this.net.me?.id ? G.player.vehicle : this.net.players.get(s.ride)?.vehicle) : null;
-      if (host) { const st = host.spec.seat; const c = Math.cos(host.heading), sn = Math.sin(host.heading); const sx = -st[0]; this.pos.set(host.pos.x + sx * c + st[2] * sn, host.pos.y + st[1] - 0.5, host.pos.z - sx * sn + st[2] * c); this.yaw = host.heading; this.anim = 'drive'; this.guest = host; } else this.guest = null;
+      if (host) { const st = host.spec.seat; const c = Math.cos(host.heading), sn = Math.sin(host.heading); const sx = -st[0], moto = host.type === 'moto', sz = st[2] - (moto ? 0.42 : 0); this.pos.set(host.pos.x + sx * c + sz * sn, host.pos.y + st[1] - 0.5, host.pos.z - sx * sn + sz * c); this.yaw = host.heading; this.anim = moto ? 'ride' : 'drive'; this.guest = host; } else this.guest = null;
       if (host) { /* placed on the seat above */ }
       else { this.pos.set(s.x, s.y, s.z); this.yaw = s.yaw; }
     }
     this.root.visible = visible;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     const cell = this.anim === 'phone' || this.anim === 'sitphone', mode = this.anim === 'sitphone' ? 'sit' : POSES.has(this.anim) ? this.anim : 'move'; hold(this, cell ? 'phone' : this.anim === 'cart' ? 'cart' : null);
-    this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0, phone: cell ? 2 : 0, carry: this.anim === 'cart', ...(mode !== 'drive' ? {} : this.vehicle ? this.vehicle.sit : this.guest ? { drop: this.guest.spec.drop } : {}) });
+    this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0, phone: cell ? 2 : 0, carry: this.anim === 'cart', ...(mode !== 'drive' && mode !== 'ride' ? {} : this.vehicle ? this.vehicle.sit : this.guest ? (this.guest.type === 'moto' ? { pillion: true } : { drop: this.guest.spec.drop }) : {}) });
     // keep name tags readable at distance
     const d = this.pos.distanceTo(G.camera.position);
     const k = clamp(d / 12, 0.45, 7); this.tag.scale.set(1.9 * k, 0.48 * k, 1);

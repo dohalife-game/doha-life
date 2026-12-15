@@ -266,3 +266,13 @@ html[dir=rtl] :not([translate=no]) { letter-spacing: normal !important; font-sty
 #cartbox small { display: block; opacity: .7; margin-bottom: 8px; } #cartbox i { opacity: .7; font-size: 13px; }
 body.touch #cartbox { top: 184px; width: 190px; font-size: 12px; max-height: calc(100vh - 200px); padding: 6px 10px; } body.touch #cartbox .cbh { margin: 0; cursor: pointer; } body.touch #cartbox .cbh::after { content: '▾'; opacity: .7; }
 body.touch #cartbox:not(.open) > :not(.cbh) { display: none; } body.touch #cartbox.open .cbh { margin-bottom: 6px; } body.touch #cartbox.open .cbh::after { content: '▴'; }
+
+/* game controllers (pad.js) */
+.padsel { outline: 3px solid #ffd34d !important; outline-offset: 2px; box-shadow: 0 0 0 7px rgba(255,211,77,.28) !important; position: relative; z-index: 1; }
+kbd.pb { min-width: 24px; padding: 2px 6px; border-radius: 7px; background: #20232b; color: #fff; box-shadow: 0 2px 0 #000, inset 0 0 0 1px rgba(255,255,255,.25); font-family: 'Segoe UI', system-ui, sans-serif; letter-spacing: 0; }
+kbd.pb.b0, kbd.pb.b1, kbd.pb.b2, kbd.pb.b3 { border-radius: 50%; min-width: 24px; height: 24px; padding: 0; line-height: 24px; }
+kbd.pb.ps.b0 { color: #8fb8ff; } kbd.pb.ps.b1 { color: #ff7a7a; } kbd.pb.ps.b2 { color: #ff9ad8; } kbd.pb.ps.b3 { color: #5fe3b5; }
+kbd.pb.xbox.b0 { background: #2f9e44; } kbd.pb.xbox.b1 { background: #d9363e; } kbd.pb.xbox.b2 { background: #1c6fd1; } kbd.pb.xbox.b3 { background: #e8b400; color: #1a1a1a; }
+.padhelp h4 { margin: 10px 0 4px; font-size: 13px; opacity: .8; } .padhelp .keys kbd.pb { margin-inline-end: 3px; }
+body.touch.pad #touch { display: none; } body.pad #serve .sb kbd, body.pad #serve [data-stop] kbd { display: none; } body.pad .keyonly { display: none; }
+#deco button kbd.pb { min-width: 20px; height: 20px; line-height: 20px; font-size: 11px; }
