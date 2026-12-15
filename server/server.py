@@ -58,6 +58,8 @@ import biz as shops  # businesses
 import social  # messages, groups, events
 import goals  # challenges, charity campaigns, Ramadan and Eid dates
 import admin  # the one account that may do anything
+import school  # the school (real teachers and students) and voice chat
+school.init(POIS, str(DATA_DIR))
 LANDMARKS = {r[0]: dict(id=r[0], name=r[1], x=r[2], z=r[3]) for r in CAT['landmarks']}
 HIDDEN = [dict(name=r[0], x=r[1], z=r[2]) for r in CAT['hidden']]
 CARS, CAR_TYPES, OUTFITS, FURN, GOODS, BIZ = CAT['cars'], CAT['carTypes'], CAT['outfits'], CAT['furniture'], CAT['goods'], CAT['business']
@@ -543,6 +545,9 @@ class Player:
         self.mstart = {}
         self.bucket = Bucket(30, 60)
         self.chat_bucket = Bucket(1.2, 5)
+        self.school_bucket = Bucket(3, 10)
+        self.rtc_bucket = Bucket(20, 80)
+        self.voice, self.last_report = [False, False], 0
         self.dirty = False
         self.last_s = now()
         self.biz_inv = {}
@@ -1183,6 +1188,9 @@ def join_room(p, code=None, create=False, name=None, rejoin=False):
     p.room = r
     p.ws.send({'t': 'room', **r.info(), 'time': r.game_time(), 'day': r.day(), 'weather': r.weather, 'doha': goals.today(),
                'players': [o.public() for o in r.players.values() if o is not p and not admin.hidden(o)]})
+    p.voice = [False, False]  # the browser says again whether voice chat is on
+    p.ws.send(school.payload(r))
+    p.ws.send(school.voices(r, p))
     if not admin.hidden(p):
         r.broadcast({'t': 'pjoin', **p.public()}, skip=p)
         r.broadcast({'t': 'chat', 'sys': True, 'text': '%s joined the session' % p.name}, skip=p)
@@ -1195,6 +1203,8 @@ def leave_room(p):
         return
     r.players.pop(p.uid, None)
     p.room = None
+    if school.drop(p, r):
+        r.broadcast(school.payload(r))
     if not admin.hidden(p):
         r.broadcast({'t': 'pleave', 'id': p.uid})
         r.broadcast({'t': 'chat', 'sys': True, 'text': '%s left the session' % p.name})
@@ -1232,7 +1242,7 @@ async def session(ws, ip):
         p = Player(ws, uid, name, st)
         ONLINE[uid] = p
         ws.send({'t': 'welcome', 'me': {'id': uid, 'name': name}, 'st': {k: v for k, v in st.items() if k != '_t'},
-                 'partners': partners_of(uid), 'rec': has_code(uid), **admin.welcome(p)})
+                 'partners': partners_of(uid), 'rec': has_code(uid), 'ice': school.ICE, **admin.welcome(p)})
         ws.send(friends_payload(uid))
         log('login', name, ip)
         while True:
@@ -1280,7 +1290,10 @@ async def handle_msg(p, m):
         v = m.get('v')
         p.veh = v if isinstance(v, list) and len(v) <= 10 and len(json.dumps(v)) < 200 else 0
         ins = m.get('i')
+        was = p.inside
         p.inside, p.place = life.place(p, ins)
+        if was in school.SCHOOLS and p.inside != was and school.drop(p):
+            p.room.broadcast(school.payload(p.room))
         p.ride = m.get('rd') if isinstance(m.get('rd'), int) else 0
         p.last_s = now()
     elif t == 'act':
@@ -1304,6 +1317,19 @@ async def handle_msg(p, m):
         text = clean_text(m.get('text', ''))
         if text:
             p.room.broadcast({'t': 'chat', 'id': p.uid, 'name': p.name, 'text': text})
+    elif t == 'school':
+        if p.school_bucket.take():
+            err = school.handle(p, m, clean_text)
+            if err:
+                p.ws.send({'t': 'err', 'msg': err})
+    elif t == 'voice':
+        if not admin.hidden(p):
+            school.voice(p, m)
+    elif t == 'rtc':
+        school.rtc(p, m)
+    elif t == 'vreport':
+        err = school.report(p, m)
+        p.ws.send({'t': 'err', 'msg': err} if err else {'t': 'vreported', 'id': m.get('who')})
     elif t == 'emote':
         if p.room:
             p.room.broadcast({'t': 'emote', 'id': p.uid, 'e': str(m.get('e', 'wave'))[:12]}, skip=p)

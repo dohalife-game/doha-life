@@ -59,6 +59,9 @@ MALLS = [  # id, name, arabic, x, z: the centre of one of the large shop buildin
     ('m5', 'Nuaija Mall', 'مول النعيجة', -2697, 6035), ('m6', 'Old Airport Mall', 'مول المطار القديم', 2585, 3069),
     ('m7', 'Al Wukair Mall', 'مول الوكير', 3429, 12376),
 ]
+SCHOOLS = [  # id, name, arabic, x, z: the centre of a school building of the packed map (fictional name)
+    ('sc1', 'Doha Life School', 'مدرسة دوحة لايف', -1880, 2278),
+]
 BIZ = {  # existing places that can now be bought: id -> [price, usual profit per day]
     'poi33': [900000, 16000], 'poi50': [1300000, 21000], 'poi69': [650000, 11500], 'poi48': [360000, 6800], 'poi67': [45000, 1250], 'poi68': [85000, 2200], 'poi70': [80000, 2100],
 }
@@ -267,6 +270,13 @@ def main():
             print('no building for', name)
             continue
         out.append(dict(id=pid, type='mall', name=name, ar=ar, **p, market='pearl'))
+    # the school: the door of a school building, on the wall that faces a street
+    for pid, name, ar, x, z in SCHOOLS:
+        p = pick(x, z, lambda t, a, h: t == 7 and a > 1500, far=40)
+        if not p:
+            print('no building for', name)
+            continue
+        out.append(dict(id=pid, type='school', name=name, ar=ar, **p))
     return out
 
 

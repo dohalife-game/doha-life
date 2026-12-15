@@ -68,7 +68,7 @@ export class Social {
 
   // ---------- sitting on benches, terraces and in cafés ----------
   seats() {
-    const G = this.G, P = G.player; if (P.state !== 'foot' || this.shaking) return []; const L = G.mode === 'inside' ? (G.crowd.I && G.interiors.poi === G.crowd.poi ? G.crowd.seats.map(s => ({ s, fx: s.p[0], fz: s.p[1] })) : []) : G.npcs.seats.map(s => ({ s, fx: s.fx, fz: s.fz })); let b = null, bd = 1.5; for (const q of L) { if (q.s.who) continue; const d = Math.min(Math.hypot(q.s.x - P.pos.x, q.s.z - P.pos.z), Math.hypot(q.fx - P.pos.x, q.fz - P.pos.z) + 0.2); if (d < bd) { bd = d; b = q; } }
+    const G = this.G, P = G.player; if (P.state !== 'foot' || this.shaking) return []; const L = G.mode === 'inside' ? (G.school?.here ? G.school.seats : G.crowd.I && G.interiors.poi === G.crowd.poi ? G.crowd.seats : []).map(s => ({ s, fx: s.p[0], fz: s.p[1] })) : G.npcs.seats.map(s => ({ s, fx: s.fx, fz: s.fz })); let b = null, bd = 1.5; for (const q of L) { if (q.s.who) continue; const d = Math.min(Math.hypot(q.s.x - P.pos.x, q.s.z - P.pos.z), Math.hypot(q.fx - P.pos.x, q.fz - P.pos.z) + 0.2); if (d < bd) { bd = d; b = q; } }
     if (!b || [...(G.net?.players.values() || [])].some(r => r.buf.length && Math.hypot(r.pos.x - b.s.x, r.pos.z - b.s.z) < 0.45)) return []; return [{ x: b.s.x, z: b.s.z, r: 1.8, w: 0.5, label: 'Sit down', action: () => this.sitAt({ x: b.s.x, z: b.s.z, yaw: b.s.yaw, out: [b.fx, b.fz], s: b.s }) }];
   }
   sitAt(q) {

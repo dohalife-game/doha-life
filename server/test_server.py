@@ -244,12 +244,38 @@ class Rules(unittest.TestCase):
         c[0] += 7 * 86400; self.assertEqual([do(a, a='campinfo')['camp'][k] for k in ('sum', 'me')], [0, 0]); self.assertNotEqual(s.goals.camp()['id'], r['camp']['id']); self.no(a, a='goalget', id='w:camp')
         c[0] = 20860 * 86400.0; self.assertEqual(s.goals.camp()['id'], 'iftar')
 
+    def test_school_and_voice(self):
+        """Only teachers run classes, only in the school; a teacher's class ends when they leave; voice messages only pass between players who switched voice chat on"""
+        import asyncio
+        S = s.school; a, b = self.a, self.b; old = S.FILE; S.FILE = None; self.addCleanup(setattr, S, 'FILE', old)
+        sid = sorted(S.SCHOOLS)[0]; err = lambda p, **m: S.handle(p, m, s.clean_text)
+        self.assertEqual(err(a, op='role', role='teacher'), 'Go into the school first.')
+        a.inside = b.inside = sid
+        self.assertEqual(err(b, op='start', c='c1'), 'Only teachers can do this.')
+        self.assertIsNone(err(a, op='role', role='teacher')); self.assertIsNone(err(b, op='role', role='student')); self.assertEqual(err(b, op='role', role='admin'), 'bad request')
+        self.assertIsNone(err(a, op='start', c='c1')); self.assertEqual(err(b, op='start', c='c1'), 'Only teachers can do this.')
+        self.assertEqual([err(b, op='mute', c='c1', who=[a.uid], on=1), err(b, op='end', c='c1'), err(b, op='board', c='c1', text='x')], ['Only teachers can do this.'] * 3)
+        self.assertIsNone(err(a, op='mute', c='c1', who=[b.uid, a.uid, 99999, 'x'], on=1)); self.assertIsNone(err(a, op='board', c='c1', text='<b>' + 'x' * 400))
+        cl = a.room.school['classes'][sid + ':c1']; self.assertEqual([cl['muted'], len(cl['board']) <= 160], [[b.uid], True])
+        self.assertEqual(err(a, op='start', c='c9'), 'bad request'); self.assertIsNone(err(b, op='door', d='c1', open=False)); self.assertEqual(err(b, op='door', d='zz', open=True), 'bad request')
+        self.assertEqual(b.ws.out[-1]['t'], 'school'); self.assertEqual(b.ws.out[-1]['doors'], {sid + ':c1': False})
+        asyncio.run(s.handle_msg(b, {'t': 's', 'p': [0, 0, 0], 'i': None}))  # the student walked out: no role any more
+        self.assertEqual(a.room.school['roles'], {a.uid: 'teacher'})
+        s.leave_room(a); self.assertEqual([x for x in b.ws.out if x['t'] == 'school'][-1]['classes'], {}); s.join_room(a); a.inside = sid
+        self.assertEqual(a.ws.out[-1]['t'], 'voices')
+        # voice: nothing passes until both switched it on
+        n = len(b.ws.out); S.rtc(a, {'to': b.uid, 'd': {'k': 'offer', 'sdp': 'x'}}); self.assertEqual(len(b.ws.out), n)
+        S.voice(a, {'on': 1, 'mic': 1}); S.rtc(a, {'to': b.uid, 'd': {'k': 'offer', 'sdp': 'x'}}); self.assertEqual(len(b.ws.out), n + 1)
+        S.voice(b, {'on': 1, 'mic': 0}); S.rtc(a, {'to': b.uid, 'd': {'k': 'offer', 'sdp': 'x'}}); self.assertEqual(b.ws.out[-1], {'t': 'rtc', 'from': a.uid, 'd': {'k': 'offer', 'sdp': 'x'}})
+        S.rtc(a, {'to': b.uid, 'd': {'k': 'offer', 'sdp': 'x' * 20000}}); S.rtc(a, {'to': a.uid, 'd': {}}); self.assertEqual(b.ws.out[-1]['d']['sdp'], 'x')
+        self.assertIsNone(S.report(b, {'who': a.uid, 'why': 'noise'})); self.assertIsNotNone(S.report(b, {'who': a.uid, 'why': 'noise'})); self.assertEqual(S.REPORTS[-1]['name'], 'aaa')
+
     def test_admin_is_one_account_only(self):
         """Every admin request of anybody else is refused and changes nothing, whatever the browser sends"""
         A = s.admin; a, b = self.a, self.b; old = s.ADMIN; self.addCleanup(setattr, s, 'ADMIN', old)
         tries = [dict(do='money', k='money', amt=10 ** 6), dict(do='money', k='bank', amt=5, set=1), dict(do='power', k='car', on=1), dict(do='power', k='hide', on=1), dict(do='car', model='falcon_saqr'), dict(do='fix'), dict(do='place', id='homes'), dict(do='place', id='shops'),
                  dict(do='clothes'), dict(do='mission', id='all', on=1), dict(do='clock', h=60), dict(do='weather', w='storm', hold=1), dict(do='who'), dict(do='see', id=a.uid), dict(do='give', id=a.uid, amt=5), dict(do='pull', id=a.uid), dict(do='say', text='hi', all=1),
-                 dict(do='kick', id=a.uid), dict(do='ban', name='aaa', days=0), dict(do='unban', id=a.uid), dict(do='bans'), dict(do='managers'), dict(do='mgr_add', name='bbb'), dict(do='mgr_set', id=b.uid, k='ban', on=1), dict(do='mgr_del', id=a.uid)]
+                 dict(do='kick', id=a.uid), dict(do='ban', name='aaa', days=0), dict(do='unban', id=a.uid), dict(do='bans'), dict(do='managers'), dict(do='mgr_add', name='bbb'), dict(do='mgr_set', id=b.uid, k='ban', on=1), dict(do='mgr_del', id=a.uid), dict(do='reports')]
         self.assertEqual({q['do'] for q in tries}, set(A.DO))
         def refused(p):
             room = p.room; before = json.dumps([p.st, a.st, room.weather, room.time0, sorted(s.ONLINE), s.db.q('SELECT * FROM bans')], default=str); n = len(a.ws.out)

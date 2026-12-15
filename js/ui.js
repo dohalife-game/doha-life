@@ -14,7 +14,7 @@ import { touchText, keyIcon, TOUCH_HELP } from './touch.js';
 import { padText } from './pad.js';
 
 const $ = id => document.getElementById(id);
-export const ICON = { mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕', workshop: '🔧', fuel: '⛽' };
+export const ICON = { school: '🏫', mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕', workshop: '🔧', fuel: '⛽' };
 
 export class UI {
   constructor(G) {
@@ -282,7 +282,7 @@ export class UI {
         const s = S.settings;
         const chk = (k, l) => `<label class="set"><input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''}> ${l}</label>`;
         const rng = (k, l, min, max, step) => `<label class="set">${l} <input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"></label>`;
-        return `<div class="card langcard"><h3>🌐 Language</h3>${langButtons()}</div><div class="grid2"><div class="card"><h3>Gameplay</h3>${chk('prayerAlerts', '🕌 Prayer time notifications')}${chk('ramadan', '🌙 Practise Ramadan now (the real one starts by itself)')}${chk('lockWeather', 'Lock current weather')}
+        return `<div class="card langcard"><h3>🌐 Language</h3>${langButtons()}</div>${G.voice ? G.voice.card() : ''}<div class="grid2"><div class="card"><h3>Gameplay</h3>${chk('prayerAlerts', '🕌 Prayer time notifications')}${chk('ramadan', '🌙 Practise Ramadan now (the real one starts by itself)')}${chk('lockWeather', 'Lock current weather')}
           <label class="set">Graphics quality <select data-gfx>${['low', 'medium', 'high', 'ultra'].map(k => `<option value="${k}" ${s.quality === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>${G.net?.online ? '<p class="sub">🌐 Online: time of day and weather are shared by everyone in your session.</p>' : `<label class="set">Weather <select data-weather>${Object.entries(WEATHERS).map(([k, w]) => `<option value="${k}" ${G.sky.target === k ? 'selected' : ''}>${w.icon} ${w.label}</option>`).join('')}</select></label>
           <label class="set">Skip time <select data-skip><option value="">—</option><option value="60">+1 hour</option><option value="180">+3 hours</option><option value="sunset">To sunset</option><option value="night">To night</option><option value="morning">To morning</option></select></label>${rng('timeSpeed', 'Day length (speed)', 0.25, 4, 0.25)}`}
           ${rng('traffic', 'Traffic density', 0, 40, 1)}${rng('pedestrians', 'Pedestrian density', 0, 60, 1)}</div>
@@ -292,7 +292,7 @@ export class UI {
       case 'help': if (this.touch) return this.padHelp() + TOUCH_HELP; return this.padHelp() + `<div class="grid2"><div class="card"><h3>On foot</h3><div class="keys">
         <div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Ctrl</kbd> slow walk</div><div><kbd>Space</kbd> jump</div><div><kbd>Mouse</kbd> look around</div><div><kbd>Wheel</kbd> zoom camera</div><div><kbd>C</kbd> switch shoulder</div><div><kbd>E</kbd> interact / enter buildings / greet</div><div><kbd>F</kbd> enter / exit vehicle</div><div><kbd>P</kbd> photo mode</div></div></div>
         <div class="card"><h3>Driving</h3><div class="keys"><div><kbd>W / S</kbd> accelerate / brake & reverse</div><div><kbd>A / D</kbd> steer</div><div><kbd>Space</kbd> handbrake</div><div><kbd>C</kbd> driver's view / outside view</div><div><kbd>Q / R</kbd> indicators</div><div><kbd>X</kbd> hazard lights</div><div><kbd>H</kbd> horn</div><div><kbd>L</kbd> headlights</div></div>
-        <h3>Menus</h3><div class="keys"><div><kbd>Tab</kbd> smartphone (drag the world with the mouse to look around)</div><div><kbd>B</kbd> gestures</div><div><kbd>M</kbd> map (click to set waypoint)</div><div><kbd>J</kbd> missions</div><div><kbd>G</kbd> good deeds</div><div><kbd>I</kbd> inventory</div><div><kbd>V</kbd> vehicles</div><div><kbd>T</kbd> / <kbd>Enter</kbd> chat (online)</div><div><kbd>O</kbd> online & friends</div><div><kbd>Esc</kbd> close / pause</div></div><p class="sub">🎮 PS5, Xbox and other controllers work too: connect one and press a button.</p></div></div>`;
+        <h3>Menus</h3><div class="keys"><div><kbd>Tab</kbd> smartphone (drag the world with the mouse to look around)</div><div><kbd>B</kbd> gestures</div><div><kbd>M</kbd> map (click to set waypoint)</div><div><kbd>J</kbd> missions</div><div><kbd>G</kbd> good deeds</div><div><kbd>I</kbd> inventory</div><div><kbd>V</kbd> vehicles</div><div><kbd>T</kbd> / <kbd>Enter</kbd> chat (online)</div><div><kbd>K</kbd> microphone on / off (voice chat)</div><div><kbd>O</kbd> online & friends</div><div><kbd>Esc</kbd> close / pause</div></div><p class="sub">🎮 PS5, Xbox and other controllers work too: connect one and press a button.</p></div></div>`;
     }
     return '';
   }
@@ -333,6 +333,7 @@ export class UI {
     const gq = m.querySelector('[data-gfx]'); if (gq) gq.onchange = () => { S.settings.quality = gq.value; S.settings.gfxUser = true; G.applyQuality(true); this.openPhone('settings'); };
     const ws = m.querySelector('[data-weather]'); if (ws) ws.onchange = () => G.sky.setWeather(ws.value);
     const sk = m.querySelector('[data-skip]'); if (sk) sk.onchange = () => { const v = sk.value; let add = 0; const t = S.time % 1440; if (v === 'sunset') add = (SUN.set - 5 - t + 1440) % 1440; else if (v === 'night') add = (20 * 60 - t + 1440) % 1440; else if (v === 'morning') add = (7 * 60 - t + 1440) % 1440; else add = +v; S.time += add; this.toast('⏩ Time skipped to ' + fmtTime(S.time)); };
+    G.voice?.bind(m);
     if (this.tab === 'properties') G.homes.bind(m); if (this.tab === 'vehicles') G.cars.bind(m); if (this.tab === 'business') G.shops.bind(m);
     const sb = m.querySelector('[data-studio]'); if (sb) sb.onclick = () => openStudio(G);
   }

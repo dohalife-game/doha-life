@@ -79,7 +79,7 @@ def admin(p, st, m, out):
     fn(p, st, m, out)
     if R is not None and k in WAIT:
         LAST[key] = t
-    if fn not in (who, see, bans, managers):
+    if fn not in (who, see, bans, managers, reports):
         s.log('manager ' + p.name if R is not None else 'admin', k, str({k: v for k, v in m.items() if k not in ('t', 'a', 'do', 'rid')})[:160])
 
 
@@ -403,6 +403,14 @@ def own_ban(p, uid):
 @do
 def bans(p, st, m, out):
     out['bans'] = [{'id': u, 'name': s.name_of(u), 'until': t, 'why': w} for u, t, w in s.db.q('SELECT uid, until, why FROM bans ORDER BY rowid DESC LIMIT 200') if (not t or t > time.time()) and (is_admin(p) or own_ban(p, u))]
+
+
+@do
+def reports(p, st, m, out):
+    """What players reported about voice chat, newest first. Only the admin reads them."""
+    s.need(is_admin(p), 'unknown action')
+    import school
+    out['reports'] = school.REPORTS[-100:][::-1]
 
 
 def banned(uid):

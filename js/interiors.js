@@ -13,7 +13,7 @@ import { roomSize, buildMosque, buildMall, buildMarket } from './bigplaces.js';
 const std = o => new THREE.MeshStandardMaterial(o);
 function rep(tex, s) { const t = tex.clone(); t.repeat.set(s, s); t.needsUpdate = true; return t; }
 
-const SIZES = { grocery: [16, 12, 4], petrol: [12, 10, 3.6], cafe: [14, 11, 4], restaurant: [20, 15, 4.5], bank: [18, 14, 4.5], clothing: [18, 14, 4.5], jobs: [18, 14, 4.2], realty: [16, 12, 4.2], charity: [18, 14, 4.2], hotel: [26, 20, 7], office: [20, 16, 4], mall: [44, 32, 9], dealer: [36, 24, 8], workshop: [22, 17, 5.4], hospital: [22, 16, 4.5], mosque: [28, 24, 8.5], property: [12, 10, 3], trader: [14, 11, 4] };
+const SIZES = { school: [60, 48, 4.6], grocery: [16, 12, 4], petrol: [12, 10, 3.6], cafe: [14, 11, 4], restaurant: [20, 15, 4.5], bank: [18, 14, 4.5], clothing: [18, 14, 4.5], jobs: [18, 14, 4.2], realty: [16, 12, 4.2], charity: [18, 14, 4.2], hotel: [26, 20, 7], office: [20, 16, 4], mall: [44, 32, 9], dealer: [36, 24, 8], workshop: [22, 17, 5.4], hospital: [22, 16, 4.5], mosque: [28, 24, 8.5], property: [12, 10, 3], trader: [14, 11, 4] };
 
 export class Interiors {
   constructor(G) {
@@ -33,7 +33,7 @@ export class Interiors {
   floorAt() { return 0; }
 
   canEnter(poi) { return !!SIZES[poi.type] || poi.type === 'garage'; }
-  clear() { this.G.crowd?.clear(); if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); o.skeleton?.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; }
+  clear() { this.G.crowd?.clear(); if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); o.skeleton?.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; this.G.school?.clear(); }
   // the place other players share: in a home it also names the owner, so two owners of one address never meet inside
   key() {
     const p = this.poi, u = p?.type === 'garage' ? 'g' : ''; if (!p || this.G.mode !== 'inside') return null; if (p.type !== 'property' && !u) return p.id;
@@ -88,7 +88,7 @@ export class Interiors {
     // ceiling (faces down)
     const C = A('plaster'); if (!big) C.quad([-w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, d / 2], [-w / 2, h - 0.01, d / 2]);
     // decorative pattern band & skirting
-    const band = A(type === 'mall' ? 'plaster' : 'pattern');
+    const band = A(type === 'mall' || type === 'school' ? 'plaster' : 'pattern');
     band.quad([-w / 2, 2.6, -d / 2 + 0.02], [w / 2, 2.6, -d / 2 + 0.02], [w / 2, 3.0, -d / 2 + 0.02], [-w / 2, 3.0, -d / 2 + 0.02], [0, 0], [w / 2, 0], [w / 2, 0.2], [0, 0.2]);
     band.quad([-w / 2 + 0.02, 2.6, d / 2], [-w / 2 + 0.02, 2.6, -d / 2], [-w / 2 + 0.02, 3.0, -d / 2], [-w / 2 + 0.02, 3.0, d / 2], [0, 0], [d / 2, 0], [d / 2, 0.2], [0, 0.2]);
     band.quad([w / 2 - 0.02, 2.6, -d / 2], [w / 2 - 0.02, 2.6, d / 2], [w / 2 - 0.02, 3.0, d / 2], [w / 2 - 0.02, 3.0, -d / 2], [0, 0], [d / 2, 0], [d / 2, 0.2], [0, 0.2]);
@@ -205,10 +205,11 @@ export class Interiors {
       }
       case 'workshop': G.cars.buildWorkshop(this, A, w, d, h, staff, rng); break;
       case 'mosque': buildMosque(this, poi, ctx()); break;
+      case 'school': G.school.build(this, poi, ctx()); break;
     }
     // business management spot
     if (poi.business) { this.spot(-w / 2 + 2, d / 2 - 2, 1.8, S.businesses.includes(poi.id) ? 'Manage your business' : (G.net?.partners || []).some(x => x.biz === poi.id) ? 'Partner business' : `Business for sale (${fmtQAR(poi.business.price)})`, () => this.businessMenu(poi)); G.shops.furnish(this, poi, w, d, h, A, plant); }
-    try { decorate(this, poi, w, d, h, A); } catch (e) { console.error(e); } // wall panels, windows, pictures and what each place has
+    if (type !== 'school') try { decorate(this, poi, w, d, h, A); } catch (e) { console.error(e); } // wall panels, windows, pictures and what each place has
     // build meshes
     for (const [key, acc] of bins) {
       const mat = key.startsWith('prod') ? this.prod[+key.slice(4)] : M[key];

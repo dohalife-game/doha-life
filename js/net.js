@@ -1,6 +1,6 @@
 // Online multiplayer client: accounts, sessions (rooms), real-time remote players & cars, chat, friends,
 // server-validated actions. Talks to server/server.py over one WebSocket.
-import { keep } from './i18n.js';
+import { keep, tr } from './i18n.js';
 import * as THREE from 'three';
 import { hold } from './npcs.js';
 import { GESTURES } from './social.js';
@@ -15,16 +15,17 @@ const PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'busine
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _seat = new THREE.Vector3();
 
-function nameTag(name, friend) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+function nameTag(name, friend, sub, role) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = sub ? 100 : 64;
   const x = c.getContext('2d');
   x.font = 'bold 30px Segoe UI, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
   const w = Math.min(250, x.measureText(name).width + 34);
   x.fillStyle = 'rgba(10,14,20,0.62)'; x.beginPath(); x.roundRect(128 - w / 2, 8, w, 46, 18); x.fill();
   x.fillStyle = friend ? '#7dffb0' : '#ffffff'; x.fillText((friend ? '★ ' : '') + name, 128, 32);
+  if (sub) { x.font = 'bold 22px Segoe UI, Tahoma, Arial'; const w2 = Math.min(250, x.measureText(sub).width + 26); x.fillStyle = role === 'teacher' ? 'rgba(176,112,10,0.9)' : role === 'student' ? 'rgba(31,95,147,0.9)' : 'rgba(10,14,20,0.62)'; x.beginPath(); x.roundRect(128 - w2 / 2, 62, w2, 32, 14); x.fill(); x.fillStyle = '#fff'; x.fillText(sub, 128, 79); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true, fog: false }));
-  s.scale.set(1.9, 0.48, 1); s.renderOrder = 5;
+  s.scale.set(1.9, sub ? 0.74 : 0.48, 1); s.renderOrder = 5; s.userData.h = s.scale.y;
   return s;
 }
 
@@ -45,7 +46,8 @@ class Remote {
   }
   refreshTag() {
     if (this.tag) { this.root.remove(this.tag); this.tag.material.map.dispose(); }
-    this.tag = nameTag(this.name, this.net.isFriend(this.id)); this.tag.position.y = 2.25; this.root.add(this.tag);
+    const G = this.G, role = G.school?.roleOf(this.id), v = G.voice?.on && G.voice.states.get(this.id), sub = [role ? tr(role === 'teacher' ? 'Teacher' : 'Student') : '', v ? (v.mic && !G.school?.mutedNow(this.id) ? '🎤' : '🔇') : ''].filter(Boolean).join(' ');
+    this.tag = nameTag(this.name, this.net.isFriend(this.id), sub, role); this.tag.position.y = sub ? 2.12 : 2.25; this.root.add(this.tag);
   }
   push(s) {
     const l = this.buf[this.buf.length - 1], me = this.G.player?.vehicle?.pos || this.G.player?.pos, d = me ? Math.hypot(s.x - me.x, s.z - me.z) : 0;
@@ -102,8 +104,8 @@ class Remote {
     this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0, phone: cell ? 2 : 0, carry: this.anim === 'cart', ...(mode !== 'drive' && mode !== 'ride' ? {} : this.vehicle ? this.vehicle.sit : this.guest ? (this.guest.type === 'moto' ? { pillion: true } : { drop: this.guest.spec.drop }) : {}) });
     // keep name tags readable at distance
     const d = this.pos.distanceTo(G.camera.position);
-    const k = clamp(d / 12, 0.45, 7); this.tag.scale.set(1.9 * k, 0.48 * k, 1);
-    this.tag.position.y = 2.25 + (k - 1) * 0.15;
+    const k = clamp(d / 12, 0.45, 7), hy = this.tag.userData.h; this.tag.scale.set(1.9 * k, hy * k, 1);
+    this.tag.position.y = 2.25 + (k - 1) * 0.15 + (hy - 0.48) * k * 0.5;
   }
 }
 const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -223,6 +225,7 @@ export class Net {
     switch (m.t) {
       case 'welcome':
         this.me = m.me; this.online = true; this.session = true; this.kicked = false; this.partners = m.partners || []; this.hasCode = m.rec !== false; this.admin = m.admin === true; this.mgr = Array.isArray(m.mgr) ? m.mgr : null;
+        G.voice?.onWelcome(m);
         if (this._resolve) { this._resolve(m); this._resolve = null; this._reject = null; }
         break;
       case 'autherr':
@@ -246,8 +249,14 @@ export class Net {
         G.ui.toast(`🌐 ${m.priv ? 'Private session' : 'Public session'}: ${m.name} · ${m.players.length + 1} player${m.players.length ? 's' : ''} online`, 5);
         this.chatSys(`You joined ${m.name} (code ${m.code}).`);
         G.ui.refreshPhone?.('online'); G.social.ready = false;
+        G.voice?.onRoom();
         break;
       }
+      case 'school': G.school?.onState(m); break;
+      case 'voices': G.voice?.onList(m); break;
+      case 'voice': G.voice?.onState(m); break;
+      case 'rtc': G.voice?.onRtc(m); break;
+      case 'vreported': G.ui.toast('⚑ Thank you. The admin will read your report.', 4); break;
       case 'pjoin': this.addPlayer(m); G.ui.refreshPhone?.('online'); break;
       case 'pleave': { const r = this.players.get(m.id); if (r) { r.dispose(); this.players.delete(m.id); } if (G.player.rideId === m.id) G.player.stopRide(); G.ui.refreshPhone?.('online'); break; }
       case 'plook': { const r = this.players.get(m.id); if (r) r.setLook(m.look || {}); break; }

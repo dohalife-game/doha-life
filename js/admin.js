@@ -57,6 +57,7 @@ export class Admin {
     if (p === 'player') { this.info = null; d = await this.ask({ do: 'see', id: +id }); this.info = d; }
     if (p === 'managers' || p === 'manager') { d = await this.ask({ do: 'managers' }); this.took(d); }
     if (p === 'bans') { d = await this.ask({ do: 'bans' }); if (d) this.bans = d.bans; }
+    if (p === 'reports') { d = await this.ask({ do: 'reports' }); if (d) this.reports = d.reports; }
     if (d && this.G.cell.arg === arg) this.show();
   }
   took(d) { if (d?.managers) { this.mgrs = d.managers; this.log = d.log; } }
@@ -87,7 +88,7 @@ export class Admin {
     return { t: '👑 Admin', h: `<p class="sub">Only your account has this menu.</p><h3>My powers</h3>${this.powers(POWERS)}
       <h3>For me</h3>${row('💰', 'Money and Hasanat', `${fmtQAR(S.money + S.bank)} · ${num(S.hasanat)} Hasanat`, '›', 'go="admin|money"')}${row('🚗', 'Cars', `You own ${S.vehicles.length}`, '›', 'go="admin|cars"')}${row('🏠', 'Homes', `You own ${S.properties.length}`, '›', 'go="admin|homes"')}${row('🏪', 'Businesses', `You own ${S.businesses.length}`, '›', 'go="admin|shops"')}${row('🎯', 'Missions', `${this.G.quests.totalDone()} of ${this.G.quests.list.length} completed`, '›', 'go="admin|missions"')}${row('👔', 'Clothes', 'Everything from the tailors', btn('clothes', 'Get all'))}
       <h3>The city</h3>${row('📍', 'Go anywhere', 'Arrive in a moment, with your car', '›', 'go="admin|go"')}${row('🌤', 'Time and weather', 'For everybody in this session', '›', 'go="admin|world"')}
-      <h3>Other players</h3>${row('👥', 'Players', this.who.length ? `${this.who.length} online besides you` : 'Nobody else is online', '›', 'go="admin|players"')}${row('🛡', 'Managers', 'Players who help you, with fewer powers', '›', 'go="admin|managers"')}${row('📢', 'Message to everybody', '', '›', 'go="admin|say"')}${row('🚫', 'Closed accounts', 'Who may not play online', '›', 'go="admin|bans"')}` };
+      <h3>Other players</h3>${row('👥', 'Players', this.who.length ? `${this.who.length} online besides you` : 'Nobody else is online', '›', 'go="admin|players"')}${row('🛡', 'Managers', 'Players who help you, with fewer powers', '›', 'go="admin|managers"')}${row('📢', 'Message to everybody', '', '›', 'go="admin|say"')}${row('🚫', 'Closed accounts', 'Who may not play online', '›', 'go="admin|bans"')}${row('⚑', 'Voice chat reports', 'What players reported', '›', 'go="admin|reports"')}` };
   }
   p_money() {
     const S = this.G.state; return { t: '💰 Money and Hasanat', h: COINS.map(([k, ic, t]) => { const q = k !== 'hasanat', U = q ? [[1e4, '+10,000'], [1e6, '+1 million'], [1e8, '+100 million']] : [[100, '+100'], [1000, '+1,000'], [10000, '+10,000']];
@@ -125,6 +126,10 @@ export class Admin {
       ${act && (this.can('out') || this.can('ban')) ? `<h3>Bad behaviour</h3><input class="find" data-k="why" maxlength="80" placeholder="Reason (the player reads it)" autocomplete="off"><div class="acts">${this.can('out') ? btn(`kick|${p.id}`, 'Send out', 'danger') : ''}${this.can('ban') ? btn(`ban|${p.name}|1`, 'Close 1 day', 'danger') : ''}${boss ? btn(`ban|${p.name}|7`, '7 days', 'danger') + btn(`ban|${p.name}|0`, 'For ever', 'danger') : ''}</div><p class="sub">“Send out” ends the visit; they can come back. A closed account cannot play online.</p>` : ''}` };
   }
   p_say() { return { t: '📢 Message', h: `<p class="sub">${this.ok ? 'It appears in big letters on the screen of every player.' : 'It appears in big letters on the screen of every player in this session, with your name.'}</p><input class="find" data-k="sy" maxlength="200" placeholder="Your message" autocomplete="off"><div class="acts">${this.ok ? btn('say|1', 'To everybody online') : ''}${btn('say|0', 'Only this session', this.ok ? 'ghost' : '')}</div>` }; }
+  p_reports() {
+    const W = { words: 'Bad words', noise: 'Shouting or loud noise', bully: 'Bullying or insults', other: 'Something else' };
+    return { t: '⚑ Voice chat reports', h: (this.reports || []).map(r => row('⚑', `<span translate="no">${esc(r.name)}</span>`, `${W[r.why] || r.why} · <span translate="no">${esc(r.byName)}</span> · ${new Date(r.t * 1000).toLocaleString('en-GB')}`, `<button class="btn sm" data-go="admin|player:${r.who}">›</button>`)).join('') || '<p class="sub">Nobody has reported anything.</p>' };
+  }
   p_bans() {
     return { t: '🚫 Closed accounts', h: `${this.bans.map(b => row('🚫', esc(b.name), (b.until ? 'Until ' + new Date(b.until * 1000).toLocaleDateString('en-GB') : 'For ever') + (b.why ? ' · ' + esc(b.why) : ''), btn(`unban|${b.id}`, 'Open again'))).join('') || `<p class="sub">${this.ok ? 'No account is closed.' : 'You have not closed any account.'}</p>`}
       <h3>Close an account</h3><input class="find" data-k="bn" maxlength="16" placeholder="Player name" autocomplete="off"><input class="find" data-k="why" maxlength="80" placeholder="Reason (the player reads it)" autocomplete="off"><div class="acts">${[[1, '1 day'], [7, '7 days'], [0, 'For ever']].slice(0, this.ok ? 3 : 1).map(([d, l]) => btn(`ban||${d}`, l, 'danger')).join('')}</div>` };

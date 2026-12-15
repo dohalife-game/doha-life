@@ -41,6 +41,8 @@ import { Homes } from './homes.js';
 import { UI } from './ui.js';
 import { Nav } from './nav.js';
 import { Social } from './social.js';
+import { School } from './school.js';
+import { Voice } from './voice.js';
 import { Cell } from './cell.js';
 import { Admin } from './admin.js';
 import { Interact } from './interact.js';
@@ -80,7 +82,7 @@ async function boot() {
 
   G.input = new Input(renderer.domElement); G.input.enabled = false; G.pad = new Pad(G);
   G.audio = new Audio(G);
-  G.ui = new UI(G); G.nav = new Nav(G); G.social = new Social(G); G.cell = new Cell(G); G.admin = new Admin(G);
+  G.ui = new UI(G); G.nav = new Nav(G); G.social = new Social(G); G.school = new School(G); G.voice = new Voice(G); G.cell = new Cell(G); G.admin = new Admin(G);
   G.sky = new SkySystem(G);
   G.world = new World(G);
   scene.add(G.world.group);
@@ -212,7 +214,7 @@ G.applySettings = () => {
   applyQuality(G); saveDeviceGfx(G);
   G.npcs.setCount(s.pedestrians);
   G.traffic.target = s.traffic;
-  G.audio.setVolume(s.sound);
+  G.audio.setVolume(s.sound); G.voice?.setVol();
   G.timeScale = G.net?.online ? 1 : (s.timeSpeed || 1);
   G.scene.traverse(o => { if (o.material && o.material.needsUpdate !== undefined && o.isMesh && o.receiveShadow) { } });
 };
@@ -280,6 +282,7 @@ function globalKeys() {
   if (inp.pressed('KeyG')) ui.openPhone('deeds');
   if (inp.pressed('KeyI')) ui.openPhone('inventory');
   if (inp.pressed('KeyV')) ui.openPhone('vehicles'); ui.byKey = false;
+  if (inp.pressed('KeyK')) G.voice.key();
   if (inp.pressed('KeyP') || (photo && inp.pressed('Mouse0'))) {
     if (!photo) { photo = true; document.body.classList.add('photo'); }
     else { G.missions.takePhoto(); photo = false; setTimeout(() => document.body.classList.remove('photo'), 150); }
@@ -316,7 +319,7 @@ function loop() {
     G.net.update(dt);
     (G.blobs ||= new Blobs(G)).update();
     G.prayer.update();
-    G.interact.update(dt); G.social.update(dt); G.homes.update(dt); G.cars.update(dt); G.shops.update(dt);
+    G.interact.update(dt); G.social.update(dt); G.school.update(dt); G.voice.update(dt); G.homes.update(dt); G.cars.update(dt); G.shops.update(dt);
     G.world.update(dt, G.env);
     G.cam.update(dt);
     G.audio.update(dt);

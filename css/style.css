@@ -276,3 +276,14 @@ kbd.pb.xbox.b0 { background: #2f9e44; } kbd.pb.xbox.b1 { background: #d9363e; } 
 .padhelp h4 { margin: 10px 0 4px; font-size: 13px; opacity: .8; } .padhelp .keys kbd.pb { margin-inline-end: 3px; }
 body.touch.pad #touch { display: none; } body.pad #serve .sb kbd, body.pad #serve [data-stop] kbd { display: none; } body.pad .keyonly { display: none; }
 #deco button kbd.pb { min-width: 20px; height: 20px; line-height: 20px; font-size: 11px; }
+
+/* voice chat button */
+#voiceHud { position: absolute; left: 22px; bottom: 268px; display: flex; gap: 6px; pointer-events: auto; }
+#voiceHud button { background: rgba(10,14,20,.62); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 18px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+#voiceHud button.on { border-color: #3ccf7a; }
+#voiceHud.talk button.on { background: rgba(31,170,89,.85); box-shadow: 0 0 12px rgba(60,207,122,.8); }
+#voiceHud kbd { font-size: 11px; opacity: .7; }
+body.touch #voiceHud { left: auto; right: 12px; bottom: auto; top: 112px; flex-direction: column; align-items: flex-end; }
+body.touch #voiceHud button { padding: 5px 10px; font-size: 12px; }
+.voicecard .vrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.voicecard .vrow .vbtns { margin-inline-start: auto; display: flex; gap: 6px; }

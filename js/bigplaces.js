@@ -53,12 +53,12 @@ const pcol = (I, hex) => { const k = 'pc' + hex; I.mats[k] ||= std({ color: hex,
 
 // ---------- signs: English and Arabic on a lit panel ----------
 const fit = (x, s, px, max, wt = 700) => { do x.font = `${wt} ${px}px Segoe UI, Tahoma, Arial`; while (x.measureText(s).width > max && (px -= 2) > 10); };
-function sign(I, A, key, x, y, z, sw, sh, draw, face = 0, glow = 0.85) {
+export function sign(I, A, key, x, y, z, sw, sh, draw, face = 0, glow = 0.85) {
   const k = 'sg3:' + key; if (!I.mats[k]) { const t = canvasTex(1024, Math.max(64, Math.round(1024 * sh / sw)), draw); I.mats[k] = std({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: glow, roughness: 0.5 }); }
   const nx = Math.sin(face), nz = Math.cos(face), tx = Math.cos(face), tz = -Math.sin(face), q = (a, b) => [x + tx * a * sw / 2 + nx * 0.03, y + b * sh / 2, z + tz * a * sw / 2 + nz * 0.03];
   A(k).quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), [0, 0], [1, 0], [1, 1], [0, 1]);
 }
-const two = (en, ar, bg, fg = '#ffffff', ac = null) => (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); if (ac) { x.fillStyle = ac; x.fillRect(0, h - Math.max(6, h * 0.06), w, Math.max(6, h * 0.06)); } x.fillStyle = fg; x.textBaseline = 'middle';
+export const two = (en, ar, bg, fg = '#ffffff', ac = null) => (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); if (ac) { x.fillStyle = ac; x.fillRect(0, h - Math.max(6, h * 0.06), w, Math.max(6, h * 0.06)); } x.fillStyle = fg; x.textBaseline = 'middle';
   if (ar) { fit(x, en, Math.round(h * 0.5), w * 0.56); x.textAlign = 'left'; x.fillText(en, h * 0.3, h * 0.53); fit(x, ar, Math.round(h * 0.52), w * 0.36); x.textAlign = 'right'; x.fillText(ar, w - h * 0.3, h * 0.53); } else { fit(x, en, Math.round(h * 0.55), w * 0.9); x.textAlign = 'center'; x.fillText(en, w / 2, h * 0.53); } };
 const lines = (head, ar, rows, bg, fg, ac) => (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = ac; x.lineWidth = 8; x.strokeRect(10, 10, w - 20, h - 20); x.textBaseline = 'middle'; x.fillStyle = ac; fit(x, head, 70, w * 0.5); x.textAlign = 'left'; x.fillText(head, 44, 80); fit(x, ar, 70, w * 0.4); x.textAlign = 'right'; x.fillText(ar, w - 44, 80);
   const st = Math.min(74, (h - 170) / Math.max(1, rows.length)); rows.forEach(([a, b], k) => { const y = 170 + k * st; x.fillStyle = fg; fit(x, a, Math.round(st * 0.6), w * 0.55, 500); x.textAlign = 'left'; x.fillText(a, 50, y); if (b) { x.fillStyle = ac; fit(x, b, Math.round(st * 0.6), w * 0.38, 500); x.textAlign = 'right'; x.fillText(b, w - 50, y); } }); };
