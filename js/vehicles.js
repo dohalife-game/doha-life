@@ -278,7 +278,7 @@ export class Vehicle {
     this.speed += a * dt;
     this.braking = brk > 0 && this.speed > 0.5 ? 1 : 0;
     // steering (+steer = left turn)
-    const v2 = this.speed * this.speed, maxSteer = Math.min(S.steer / (1 + Math.abs(this.speed) * 0.045), this.G.player.vehicle === this && v2 > 1 ? Math.atan(16 * S.wb / v2) : 9); // your own car: fast turns stay safe
+    const v2 = this.speed * this.speed, maxSteer = Math.min(S.steer / (1 + Math.abs(this.speed) * 0.045), this.G.player.vehicle === this && v2 > 1 ? Math.atan(26 * S.wb / v2) : 9); // your own car: fast turns stay safe
     this.steer = damp(this.steer, ctl.steer * maxSteer, 8, dt);
     const yawRate = this.speed / S.wb * Math.tan(this.steer);
     const grip = S.grip * (ctl.handbrake ? 0.25 : 1) * (desert ? 0.6 : 1) * (1 - this.G.env.wet * 0.3);

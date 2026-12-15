@@ -259,7 +259,7 @@ export class Player {
     const ax = modal ? { x: 0, y: 0 } : inp.axes(true), tr = inp.throttle();
     let throttle = Math.max(0, ax.y) + tr.t, brake = Math.max(0, -ax.y) + tr.b;
     // keys turn the wheel step by step (a quick tap is a small correction), sticks and touch steer directly
-    const kx = modal ? 0 : inp.keyX(), ks = this.kSteer || 0, back = !kx || Math.sign(kx) !== Math.sign(ks); this.kSteer = ks + clamp(kx - ks, -(back ? 6 : 2.2) * dt, (back ? 6 : 2.2) * dt);
+    const kx = modal ? 0 : inp.keyX(), ks = this.kSteer || 0, back = !kx || Math.sign(kx) !== Math.sign(ks); let k2 = ks + clamp(kx - ks, -(back ? 7 : 3.5) * dt, (back ? 7 : 3.5) * dt); if (kx && !back && Math.abs(k2) < 0.42) k2 = 0.42 * kx; this.kSteer = k2; // a press turns at once, holding turns more
     const ctl = { throttle: clamp(throttle, 0, 1), brake: clamp(brake, 0, 1), steer: -clamp(ax.x - kx + this.kSteer, -1, 1), handbrake: !modal && inp.down('Space') };
     if (G.cutscene) { ctl.throttle = 0; ctl.brake = 1; }
     v.drive(dt, ctl);
