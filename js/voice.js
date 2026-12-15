@@ -94,22 +94,26 @@ export class Voice {
       if (d.k === 'bye') { this.close(id); return; }
       if (d.k === 'offer') {
         this.close(id); const p = this.peer(id, false);
-        await p.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
+        await p.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp }); this.flush(p);
         const tc = p.pc.getTransceivers().find(t => t.receiver.track?.kind === 'audio'); if (tc) { tc.direction = 'sendrecv'; p.sender = tc.sender; if (this.track) await tc.sender.replaceTrack(this.track); }
         await p.pc.setLocalDescription(await p.pc.createAnswer()); await this.gathered(p.pc);
-        if (this.peers.get(id) === p) this.G.net.send({ t: 'rtc', to: id, d: { k: 'answer', sdp: p.pc.localDescription.sdp } });
+        this.flush(p); this.sendDesc(p, 'answer');
       }
-      if (d.k === 'answer') { const p = this.peers.get(id); if (p && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }); }
+      if (d.k === 'answer') { const p = this.peers.get(id); if (p && p.pc.signalingState === 'have-local-offer') { await p.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }); this.flush(p); } }
+      if (d.k === 'cand' && d.c) { const p = this.peers.get(id); if (p) { if (p.pc.remoteDescription) p.pc.addIceCandidate(d.c).catch(() => { }); else p.q.push(d.c); } }
     } catch (e) { console.warn('voice', e); this.close(id); }
   }
 
   // ---------- connections ----------
   peer(id, offer) {
-    const pc = new RTCPeerConnection({ iceServers: this.ice, bundlePolicy: 'max-bundle' }), p = { id, pc, sender: null, t0: performance.now(), level: 0, speak: 0, offer };
+    const pc = new RTCPeerConnection({ iceServers: this.ice, bundlePolicy: 'max-bundle' }), p = { id, pc, sender: null, t0: performance.now(), level: 0, speak: 0, offer, q: [], sent: false, ok: false, lost: 0 };
+    // addresses found after the offer or answer was sent follow it one by one, so a slow network still connects
+    pc.onicecandidate = e => { if (e.candidate && p.sent && this.peers.get(id) === p) this.G.net.send({ t: 'rtc', to: id, d: { k: 'cand', c: e.candidate.toJSON() } }); };
     pc.ontrack = e => this.hear(p, e.streams[0] || new MediaStream([e.track]));
     pc.onconnectionstatechange = () => {
-      const s = pc.connectionState; if (s === 'connected') { this.failed.delete(id); this.tries.delete(id); }
-      if (s === 'failed' || s === 'closed') { if (s === 'failed') { this.failed.add(id); this.tries.set(id, performance.now() + 15000); } if (this.peers.get(id) === p) this.close(id); }
+      const s = pc.connectionState, now = performance.now(); if (s === 'connected') { p.ok = true; p.lost = 0; this.failed.delete(id); this.tries.delete(id); }
+      if (s === 'disconnected' && p.ok) p.lost ||= now; // a short break of the network: the browser usually reconnects by itself
+      if (s === 'failed' || s === 'closed') { if (s === 'failed') { if (p.ok) this.tries.set(id, now + 2000); else { this.failed.add(id); this.tries.set(id, now + 15000); } } if (this.peers.get(id) === p) this.close(id); }
     };
     this.peers.set(id, p); return p;
   }
@@ -118,9 +122,11 @@ export class Voice {
     try {
       if (this.track) await tc.sender.replaceTrack(this.track);
       await p.pc.setLocalDescription(await p.pc.createOffer()); await this.gathered(p.pc);
-      if (this.peers.get(id) === p) this.G.net.send({ t: 'rtc', to: id, d: { k: 'offer', sdp: p.pc.localDescription.sdp } });
+      this.sendDesc(p, 'offer');
     } catch (e) { console.warn('voice', e); this.close(id); }
   }
+  sendDesc(p, k) { if (this.peers.get(p.id) !== p) return; p.sent = true; this.G.net.send({ t: 'rtc', to: p.id, d: { k, sdp: p.pc.localDescription.sdp } }); }
+  flush(p) { for (const c of p.q.splice(0)) p.pc.addIceCandidate(c).catch(() => { }); }
   gathered(pc) { // the addresses are sent with the offer and the answer, in one message each
     if (pc.iceGatheringState === 'complete') return Promise.resolve();
     return new Promise(res => { const t = setTimeout(res, GATHER); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
@@ -177,7 +183,10 @@ export class Voice {
       if (this.me < id) { this.tries.set(id, now + 6000); this.call(id); }
       else if ((this.hiAt.get(id) || 0) < now) { this.hiAt.set(id, now + 6000); G.net.send({ t: 'rtc', to: id, d: { k: 'hi' } }); }
     }
-    for (const p of this.peers.values()) if (p.pc.connectionState !== 'connected' && now - p.t0 > 20000) { this.failed.add(p.id); this.tries.set(p.id, now + 15000); this.close(p.id); }
+    for (const p of this.peers.values()) {
+      if (!p.ok && now - p.t0 > 20000) { this.failed.add(p.id); this.tries.set(p.id, now + 15000); this.close(p.id); } // never connected: the networks block a direct link
+      else if (p.ok && p.lost && p.pc.connectionState !== 'connected' && now - p.lost > 12000) { this.tries.set(p.id, now + 2000); this.close(p.id); } // lost for a while: connect again
+    }
     this.renderHud();
   }
 

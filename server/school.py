@@ -21,9 +21,21 @@ FILE = None
 # STUN finds the public address of each browser; a TURN server (optional, set TURN_URL, TURN_USER and TURN_PASS) carries
 # the sound when two players' networks do not allow a direct connection.
 ICE = [{'urls': ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}]
-if os.environ.get('TURN_URL'):
-    ICE.append({'urls': [u.strip() for u in os.environ['TURN_URL'].split(',') if u.strip()],
-                'username': os.environ.get('TURN_USER', ''), 'credential': os.environ.get('TURN_PASS', '')})
+
+
+def turn_urls(v):
+    """TURN_URL is either full addresses separated by commas, or only a host name such as standard.relay.metered.ca:
+    then the usual ports are used (80 and 443, over UDP and TCP, and TLS on 443 for strict networks)."""
+    v = [u.strip() for u in (v or '').split(',') if u.strip()]
+    if len(v) == 1 and ':' not in v[0]:
+        h = v[0]
+        return ['turn:%s:80' % h, 'turn:%s:80?transport=tcp' % h, 'turn:%s:443' % h, 'turns:%s:443?transport=tcp' % h]
+    return v
+
+
+if turn_urls(os.environ.get('TURN_URL')):
+    ICE.append({'urls': turn_urls(os.environ.get('TURN_URL')),
+                'username': os.environ.get('TURN_USER', '').strip(), 'credential': os.environ.get('TURN_PASS', '').strip()})
 
 
 def init(pois, data_dir):

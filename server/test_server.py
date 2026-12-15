@@ -268,6 +268,8 @@ class Rules(unittest.TestCase):
         S.voice(a, {'on': 1, 'mic': 1}); S.rtc(a, {'to': b.uid, 'd': {'k': 'offer', 'sdp': 'x'}}); self.assertEqual(len(b.ws.out), n + 1)
         S.voice(b, {'on': 1, 'mic': 0}); S.rtc(a, {'to': b.uid, 'd': {'k': 'offer', 'sdp': 'x'}}); self.assertEqual(b.ws.out[-1], {'t': 'rtc', 'from': a.uid, 'd': {'k': 'offer', 'sdp': 'x'}})
         S.rtc(a, {'to': b.uid, 'd': {'k': 'offer', 'sdp': 'x' * 20000}}); S.rtc(a, {'to': a.uid, 'd': {}}); self.assertEqual(b.ws.out[-1]['d']['sdp'], 'x')
+        self.assertEqual(S.turn_urls(' relay.example.org '), ['turn:relay.example.org:80', 'turn:relay.example.org:80?transport=tcp', 'turn:relay.example.org:443', 'turns:relay.example.org:443?transport=tcp'])
+        self.assertEqual([S.turn_urls('turn:x:3478, turns:x:5349'), S.turn_urls(''), S.turn_urls(None)], [['turn:x:3478', 'turns:x:5349'], [], []])
         self.assertIsNone(S.report(b, {'who': a.uid, 'why': 'noise'})); self.assertIsNotNone(S.report(b, {'who': a.uid, 'why': 'noise'})); self.assertEqual(S.REPORTS[-1]['name'], 'aaa')
 
     def test_admin_is_one_account_only(self):
