@@ -612,7 +612,8 @@ export class Character {
         for (const { m, y0, y1, base } of this.hangs) { const a = m.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const k0 = smoothstep(y0, y1, base[i + 1]), p1 = -pi * k0, w1 = -yw * k0 * 0.85, cp = Math.cos(p1), spn = Math.sin(p1), cw = Math.cos(w1), sw = Math.sin(w1), y = base[i + 1] - y0, z = base[i + 2], x = base[i], z2 = z * cp + y * spn; a[i] = x * cw + z2 * sw; a[i + 1] = y0 + y * cp - z * spn; a[i + 2] = z2 * cw - x * sw; } m.geometry.attributes.position.needsUpdate = true; m.geometry.computeVertexNormals(); } }
     }
     this.blink -= dt; if (this.blink < 0) this.blink = 2 + Math.random() * 3.5; const bl = this.blink < 0.13 ? 1 : 0; if (this.lids) for (const l of this.lids) l.rotation.x = this.lidX + bl * 0.58;
-    if (this.skirt && (st.deform !== false || !this._cloth)) this.drape(sp);
+    // far away the robe follows the legs less often, but it always follows: a robe that keeps an old pose lets the legs come through
+    if (this.skirt && (st.deform !== false || !this._cloth || this._modeT < 0.6 || (this._dn = ((this._dn ?? (Math.random() * 6 | 0)) + 1) % 6) === 0)) this.drape(sp);
   }
 
   // The robe is a tube wrapped around both legs: every ring is centred between the legs at that height and is

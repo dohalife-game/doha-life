@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GeoAccum } from './geo.js';
 import * as T from './textures.js';
 import { model, mat, playTV, CHANNELS, DEFAULT_COLOUR } from './furniture.js';
-import { FOOD } from './economy.js';
+import { FOOD, ITEMS, RECIPES } from './economy.js';
 import { fmtQAR, clamp } from './util.js';
 import { esc } from './net.js';
 
@@ -192,7 +192,12 @@ export class Homes {
   wash() { this.busy('carry', 2.5, '💧 Making wudu…', () => { const S = this.G.state; S.stamina = Math.min(100, S.stamina + 15); this.G.ui.toast('💧 Fresh and ready for prayer.'); }); }
   read() { this.busy('carry', 3, '📚 Reading…', () => { const F = ['Qatar\'s dhows still sail every autumn in the traditional dhow festival at Katara.', 'The sidra tree on Qatar\'s logo gave shade to travellers and scholars for centuries.', 'Before oil, pearl divers of Doha stayed at sea for about four months every summer.', 'Al Zubarah fort in the north-west was Qatar\'s first UNESCO World Heritage Site.', 'The oryx, Qatar\'s national animal, can live for weeks without drinking.', 'The Museum of Islamic Art stands on its own island in Doha Bay.']; this.G.ui.toast('📚 ' + F[Math.floor(Math.random() * F.length)], 7); }); }
   fridge() { const G = this.G, S = G.state, items = Object.entries(S.inventory).filter(([k, n]) => n > 0 && FOOD[k]); G.ui.menu({ title: '🧊 Fridge', subtitle: items.length ? 'Choose something to eat or drink.' : 'The fridge is empty. Buy food in a grocery, or cook a meal.', items: [...items.map(([k, n]) => ({ label: `${FOOD[k].icon} ${FOOD[k].name} ×${n}`, sub: `+${FOOD[k].heal} health, +${FOOD[k].stam} energy`, action: () => { G.eco.eat(k); G.ui.closeAll(); } })), { label: '🍳 Cook a meal', action: () => this.cook() }] }); }
-  cook() { const G = this.G; G.ui.menu({ title: '🍳 Cook at home', subtitle: 'Fresh halal ingredients are delivered to your kitchen. Cheaper than a restaurant, and enough to share.', items: [['balaleet', 9], ['machboos', 18], ['fish', 28], ['luqaimat', 5], ['karak', 1]].map(([k, c]) => ({ label: `${FOOD[k].icon} ${FOOD[k].name} ×2`, sub: `Ingredients ${fmtQAR(c * 2)}`, action: () => { if (!G.eco.spend(c * 2, 'Ingredients')) return; G.ui.closeAll(); this.busy('help', 3, `🍳 Cooking ${FOOD[k].name.toLowerCase()}…`, () => { G.eco.addItem(k, 2); G.quests?.emit('cook'); G.ui.toast(`${FOOD[k].icon} Two portions are ready — eat from the fridge, or share one with someone.`, 5); }); } })) }); }
+  // with ingredients from a supermarket the meal costs nothing more; without them, fresh ingredients are delivered for a price
+  cook() { const G = this.G, inv = G.state.inventory, has = i => (inv[i] || 0) > 0, short = n => n.replace(/ \(\d.*\)$/, '');
+    G.ui.menu({ title: '🍳 Cook at home', subtitle: 'Cook with groceries from a supermarket, or have fresh halal ingredients delivered. Two portions, enough to share.', items: [['balaleet', 9], ['machboos', 18], ['shawarma', 7], ['fish', 28], ['luqaimat', 5], ['karak', 1]].map(([k, c]) => { const use = RECIPES[k].map(g => g.find(has)), ok = use.every(Boolean);
+      return { label: `${FOOD[k].icon} ${FOOD[k].name} ×2`, sub: ok ? `With your groceries: ${use.map(i => short(ITEMS[i].name)).join(', ')}` : `Ingredients delivered ${fmtQAR(c * 2)} · or buy ${RECIPES[k].map(g => short(ITEMS[g[0]].name)).join(', ')} at a supermarket`, action: () => {
+        if (ok) { for (const i of use) if (!--inv[i]) delete inv[i]; } else if (!G.eco.spend(c * 2, 'Ingredients')) return;
+        G.ui.closeAll(); this.busy('help', 3, `🍳 Cooking ${FOOD[k].name.toLowerCase()}…`, () => { G.eco.addItem(k, 2); G.quests?.emit('cook'); G.ui.toast(`${FOOD[k].icon} Two portions are ready — eat from the fridge, or share one with someone.`, 5); }); } }; }) }); }
 
   // ---------- control panel ----------
   panel() {

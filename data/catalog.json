@@ -283,6 +283,13 @@
   {"id": "f12", "type": "fuel", "name": "Sidra Fuel", "ar": "محطة سدرة", "x": -3596.1, "z": 5373.3, "rot": -0.882, "w": 26, "h": 5},
   {"id": "f13", "type": "fuel", "name": "Sidra Fuel", "ar": "محطة سدرة", "x": 6629.7, "z": 12298.9, "rot": -0.284, "w": 26, "h": 5},
   {"id": "f14", "type": "fuel", "name": "Sidra Fuel", "ar": "محطة سدرة", "x": -9207.3, "z": -2087.6, "rot": 0.229, "w": 26, "h": 5},
-  {"id": "f16", "type": "fuel", "name": "Sidra Fuel", "ar": "محطة سدرة", "x": -1560.3, "z": -4187.8, "rot": 3.11, "w": 26, "h": 5}
+  {"id": "f16", "type": "fuel", "name": "Sidra Fuel", "ar": "محطة سدرة", "x": -1560.3, "z": -4187.8, "rot": 3.11, "w": 26, "h": 5},
+  {"id": "m1", "type": "mall", "name": "Aspire Park Mall", "ar": "مول أسباير بارك", "x": -9362.8, "z": 3254.7, "rot": -1.118, "w": 29.5, "h": 10.0, "market": "pearl"},
+  {"id": "m2", "type": "mall", "name": "Lusail Boulevard Mall", "ar": "مول بوليفارد لوسيل", "x": -1183.5, "z": -12708.6, "rot": -0.059, "w": 20.3, "h": 15.9, "market": "pearl"},
+  {"id": "m3", "type": "mall", "name": "Duhail Grand Mall", "ar": "مول الدحيل الكبير", "x": -9131.8, "z": -10473.1, "rot": -0.308, "w": 43.5, "h": 12.3, "market": "pearl"},
+  {"id": "m4", "type": "mall", "name": "Gharrafa Mall", "ar": "مول الغرافة", "x": -6568.7, "z": -5241.0, "rot": 1.984, "w": 135.6, "h": 8.0, "market": "pearl"},
+  {"id": "m5", "type": "mall", "name": "Nuaija Mall", "ar": "مول النعيجة", "x": -2648.2, "z": 5851.8, "rot": -2.429, "w": 41.8, "h": 15.9, "market": "pearl"},
+  {"id": "m6", "type": "mall", "name": "Old Airport Mall", "ar": "مول المطار القديم", "x": 2566.0, "z": 3084.2, "rot": -0.888, "w": 176.1, "h": 14.2, "market": "pearl"},
+  {"id": "m7", "type": "mall", "name": "Al Wukair Mall", "ar": "مول الوكير", "x": 3533.2, "z": 12412.2, "rot": 1.638, "w": 23.9, "h": 13.4, "market": "pearl"}
  ]
 }

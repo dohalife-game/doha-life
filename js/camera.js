@@ -81,7 +81,7 @@ export class CameraRig {
     if (want < this.curDist) this.curDist = want; else this.curDist = damp(this.curDist, want, 3, dt);
     const cam = this.cam;
     cam.position.set(this.pivot.x + _dir.x * this.curDist, this.pivot.y + _dir.y * this.curDist, this.pivot.z + _dir.z * this.curDist);
-    if (inside) cam.position.y = Math.min(cam.position.y, (G.interiors.ceiling || 4) - 0.3);
+    if (inside) cam.position.y = Math.min(cam.position.y, (G.interiors.ceilAt?.(cam.position.x, cam.position.z) || G.interiors.ceiling || 4) - 0.3);
     const gh = inside ? 0 : G.world.heightAt(cam.position.x, cam.position.z);
     if (cam.position.y < gh + 0.35) cam.position.y = gh + 0.35;
     if (this.shake > 0) { cam.position.x += (Math.random() - 0.5) * this.shake; cam.position.y += (Math.random() - 0.5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2); }

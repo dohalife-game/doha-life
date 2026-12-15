@@ -48,11 +48,11 @@ export function decorate(I, poi, w, d, h, A) {
     for (const [x, z, sx, sz] of [[0, -d / 2 + b, w - 2 * b, 0.05], [0, d / 2 - b, w - 2 * b, 0.05], [-w / 2 + b, 0, 0.05, d - 2 * b], [w / 2 - b, 0, 0.05, d - 2 * b]]) A('light').box(x, h - 0.38, z, sx, 0.03, sz); }
   // windows to the street on both sides of the door
   { const top = Math.min(h - 0.7, type === 'mall' || type === 'dealer' ? 6 : 2.7), bot = type === 'dealer' ? 0.25 : 0.9, z = d / 2 - 0.05;
-    for (const s of [-1, 1]) { const x0 = 1.7, x1 = w / 2 - 0.9; if (x1 - x0 < 1) continue; const cx = s * (x0 + x1) / 2, len = x1 - x0; A('win').box(cx, (top + bot) / 2, z, len, top - bot, 0.03); A('dark').box(cx, top + 0.04, z - 0.02, len + 0.1, 0.08, 0.08); A('dark').box(cx, bot - 0.04, z - 0.02, len + 0.1, 0.08, 0.12); const n = Math.max(1, Math.round(len / 1.3)); for (let k = 0; k <= n; k++) A('dark').box(s * (x0 + k * len / n), (top + bot) / 2, z - 0.02, 0.06, top - bot, 0.07); } }
+    for (const s of [-1, 1]) { const x0 = type === 'mosque' ? 2.4 : 1.7, x1 = type === 'mall' ? 7.6 : type === 'mosque' ? 4.6 : w / 2 - 0.9; if (x1 - x0 < 1) continue; const cx = s * (x0 + x1) / 2, len = x1 - x0; A('win').box(cx, (top + bot) / 2, z, len, top - bot, 0.03); A('dark').box(cx, top + 0.04, z - 0.02, len + 0.1, 0.08, 0.08); A('dark').box(cx, bot - 0.04, z - 0.02, len + 0.1, 0.08, 0.12); const n = Math.max(1, Math.round(len / 1.3)); for (let k = 0; k <= n; k++) A('dark').box(s * (x0 + k * len / n), (top + bot) / 2, z - 0.02, 0.06, top - bot, 0.07); } }
   // pictures on the side walls
   const art = (x, z, face, k, sw = 1.2, sh = 0.9, y = 1.95) => { const nx = Math.sin(face), nz = Math.cos(face), tx = Math.cos(face), tz = -Math.sin(face), q = (a, b) => [x + tx * a * sw / 2 + nx * 0.047, y + b * sh / 2, z + tz * a * sw / 2 + nz * 0.047];
     A('frame').box(x + nx * 0.02, y, z + nz * 0.02, Math.abs(nz) > 0.5 ? sw + 0.1 : 0.04, sh + 0.1, Math.abs(nz) > 0.5 ? 0.04 : sw + 0.1); A('art' + (k % ART.length)).quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), [0, 0], [1, 0], [1, 1], [0, 1]); };
-  const seed = Math.abs(Math.round(poi.x * 3 + poi.z * 7)), sides = type !== 'mall' && type !== 'mosque' && type !== 'dealer';
+  const seed = Math.abs(Math.round(poi.x * 3 + poi.z * 7)), sides = type !== 'mall' && type !== 'mosque' && type !== 'dealer' && type !== 'grocery';
   if (sides) for (const f of [-1, 1]) for (const zz of [-d / 4, d / 4]) if (!(type === 'clothing' && f > 0)) art(f * (w / 2 - 0.02), zz, f > 0 ? -Math.PI / 2 : Math.PI / 2, seed + (f > 0 ? 2 : 0) + (zz > 0 ? 1 : 0));
   const rug = (x, z, sx, sz) => A('rug').quad([x - sx / 2, 0.012, z + sz / 2], [x + sx / 2, 0.012, z + sz / 2], [x + sx / 2, 0.012, z - sz / 2], [x - sx / 2, 0.012, z - sz / 2], [0, 0], [1, 0], [1, 1], [0, 1]);
   const pot = (x, z, big = 1) => { A('cream').place(new THREE.CylinderGeometry(0.3 * big, 0.22 * big, 0.62 * big, 14), x, 0.31 * big, z); A('frame').place(new THREE.CylinderGeometry(0.27 * big, 0.27 * big, 0.03, 14), x, 0.6 * big, z);
@@ -69,7 +69,7 @@ export function decorate(I, poi, w, d, h, A) {
       A('glass').box(2.2, 1.3, d / 2 - 4.2, 1.2, 0.5, 0.6); for (let k = 0; k < 4; k++) A('prod' + ((k + seed) % 9)).place(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 12), 1.75 + k * 0.3, 1.12, d / 2 - 4.2);
       pot(-w / 2 + 0.7, -d / 2 + 0.7); break;
     }
-    case 'grocery': case 'petrol': {
+    case 'petrol': {
       A('dark').box(0, 1.15, -d / 2 + 0.2, w - 2, 2.3, 0.2); A('fridge').box(0, 1.15, -d / 2 + 0.31, w - 2.2, 2.1, 0.02);
       for (let lv = 0; lv < 4; lv++) for (let k = 0; k < (w - 2.4) / 0.2; k++) A('prod' + ((k * 7 + lv * 3 + seed) % 9)).place(new THREE.CylinderGeometry(0.05, 0.05, 0.26, 8), -w / 2 + 1.25 + k * 0.2, 0.35 + lv * 0.5, -d / 2 + 0.5);
       for (let k = 0; k <= Math.round((w - 2) / 1.1); k++) A('dark').box(-w / 2 + 1 + k * (w - 2) / Math.round((w - 2) / 1.1), 1.15, -d / 2 + 0.92, 0.05, 2.25, 0.05);
@@ -105,18 +105,11 @@ export function decorate(I, poi, w, d, h, A) {
       A('white').box(-2.6, 0.55, d / 2 - 0.45, 0.4, 1.1, 0.4); A('glass').place(new THREE.CylinderGeometry(0.15, 0.15, 0.45, 12), -2.6, 1.32, d / 2 - 0.45); col.box(-2.85, d / 2 - 0.7, -2.35, d / 2, 1.5);
       rug(w / 2 - 2.1, 1, 2.2, 6); break;
     }
-    case 'mall': {
-      const shops = [['Fashion', 'أزياء', '#7a2a4a'], ['Food court', 'المطاعم', '#9a5a12'], ['Hypermarket', 'هايبر ماركت', '#1d6a3a'], ['Oud & perfume', 'عود وعطور', '#4a2a7a']];
-      shops.forEach(([n, a, c], k) => sign('mall' + k, -w / 2 + 6 + k * 10, 4.4, -d / 2 + 0.47, 7.6, 0.75, x => { x.fillStyle = c; x.fillRect(0, 0, 1024, 101); x.font = '700 64px Segoe UI, Arial'; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText(n, 30, 52); x.textAlign = 'right'; x.fillText(a, 994, 52); }, 0, 1.1));
-      A('water').place(new THREE.CylinderGeometry(2.7, 2.7, 0.04, 32), 0, 0.6, 0); A('white').place(new THREE.CylinderGeometry(0.12, 0.2, 1.6, 10), 0, 1.3, 0); A('glass').place(new THREE.SphereGeometry(0.5, 12, 8), 0, 2.1, 0, 0, 1, 0.5, 1);
-      for (const s of [-1, 1]) { A('red').box(s * 9, h - 2.4, 6, 1.2, 4, 0.03); A('white').box(s * 9, h - 2.4, 6.02, 0.25, 4, 0.03); A('dark').box(s * 9, h - 0.2, 6, 1.3, 0.06, 0.06); }
-      break;
-    }
     case 'dealer': if (!poi.business) sign('name' + poi.id, 0, 5.6, -d / 2 + 0.05, 9, 1.2, x => { x.fillStyle = '#111'; x.fillRect(0, 0, 1024, 137); fit(x, name, 76, 980); x.fillStyle = '#e9edf2'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 512, 72); }, 0, 1); pot(-w / 2 + 1, d / 2 - 1.5, 1.4); break;
     case 'mosque': {
       for (const s of [-1, 1]) for (let z = -d / 2 + 4; z < d / 2 - 3; z += 5) { lit('lattice', M.pattern.map); M.lattice.emissiveIntensity = 0.45 + 0.6 * day; A('lattice').box(s * (w / 2 - 0.03), 5.4, z, 0.03, 2.6, 1.6); A('gold').box(s * (w / 2 - 0.05), 6.75, z, 0.05, 0.1, 1.7); A('gold').box(s * (w / 2 - 0.05), 4.05, z, 0.05, 0.1, 1.7); }
       for (const s of [-1, 1]) { const x = s * 3.6; for (let lv = 0; lv < 3; lv++) { A('wood').box(x, 0.12 + lv * 0.36, d / 2 - 0.4, 2.6, 0.04, 0.45); for (let k = 0; k < 6; k++) { if ((k + lv + (s > 0 ? 1 : 0)) % 3 === 0) continue; for (const o of [-0.06, 0.06]) A(k % 2 ? 'dark' : 'frame').box(x - 1.1 + k * 0.44 + o, 0.19 + lv * 0.36, d / 2 - 0.4, 0.1, 0.09, 0.28); } } A('wood').box(x - 1.32, 0.55, d / 2 - 0.4, 0.04, 1.1, 0.45); A('wood').box(x + 1.32, 0.55, d / 2 - 0.4, 0.04, 1.1, 0.45); col.box(x - 1.35, d / 2 - 0.7, x + 1.35, d / 2, 1.2); }
-      sign('prayers', -6, 2.3, -d / 2 + 0.05, 2.6, 1.6, board(PRAYERS.map(p => [`${p.name}  ${p.ar}`, hm(p.t)]), 'Prayer times', 'مواقيت الصلاة', 1024, 630, '#0d3324', '#f5efe0', '#e8c46a'), 0, 0.9);
+      sign('prayers', -6, 2.3, -d / 2 + 0.12, 2.6, 1.6, board(PRAYERS.map(p => [`${p.name}  ${p.ar}`, hm(p.t)]), 'Prayer times', 'مواقيت الصلاة', 1024, 630, '#0d3324', '#f5efe0', '#e8c46a'), 0, 0.9);
       break;
     }
   }

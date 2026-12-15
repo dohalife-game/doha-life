@@ -167,7 +167,7 @@ export class Player {
     else ch.root.rotation.z = 0;
     // head looks toward camera direction while idle on foot
     if (this.state === 'foot') { const rel = wrapAngle(G.cam.yaw - this.yaw); anim.lookYaw = Math.abs(rel) < 1.9 ? clamp(rel, -1, 1) * 0.8 : 0; anim.lookPitch = G.cam.pitch * -0.4; }
-    anim.carry = this.carry; if (this.texting) anim.phone = 2;
+    anim.carry = this.carry || !!this.cartOn; if (this.texting) anim.phone = 2;
     this.lastAnim = anim;
     ch.update(dt, anim);
   }
@@ -197,7 +197,7 @@ export class Player {
     const moving = len > 0.1;
     this.sprinting = !modal && inp.sprint() && (fast || S.stamina > 2) && moving;
     const slow = inp.down('AltLeft') || inp.down('ControlLeft');
-    const maxSp = (this.sprinting ? (fast ? 27 : 6.9) : slow ? 1.2 : fast ? 5 : 2.5) * (this.carry ? 0.7 : 1);
+    const maxSp = (this.sprinting ? (fast ? 27 : 6.9) : slow ? 1.2 : fast ? 5 : 2.5) * (this.carry ? 0.7 : this.cartOn ? 0.85 : 1);
     if (this.sprinting && !fast) S.stamina = Math.max(0, S.stamina - dt * 11);
     const ox = this.pos.x, oz = this.pos.z;
     const lam = moving ? 9 : 12;

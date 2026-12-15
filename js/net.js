@@ -98,8 +98,8 @@ class Remote {
     }
     this.root.visible = visible;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
-    const cell = this.anim === 'phone' || this.anim === 'sitphone', mode = this.anim === 'sitphone' ? 'sit' : POSES.has(this.anim) ? this.anim : 'move'; hold(this, cell ? 'phone' : null);
-    this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0, phone: cell ? 2 : 0, ...(mode !== 'drive' ? {} : this.vehicle ? this.vehicle.sit : this.guest ? { drop: this.guest.spec.drop } : {}) });
+    const cell = this.anim === 'phone' || this.anim === 'sitphone', mode = this.anim === 'sitphone' ? 'sit' : POSES.has(this.anim) ? this.anim : 'move'; hold(this, cell ? 'phone' : this.anim === 'cart' ? 'cart' : null);
+    this.char.update(dt, { mode, speed: mode === 'move' ? this.speed : 0, phone: cell ? 2 : 0, carry: this.anim === 'cart', ...(mode !== 'drive' ? {} : this.vehicle ? this.vehicle.sit : this.guest ? { drop: this.guest.spec.drop } : {}) });
     // keep name tags readable at distance
     const d = this.pos.distanceTo(G.camera.position);
     const k = clamp(d / 12, 0.45, 7); this.tag.scale.set(1.9 * k, 0.48 * k, 1);
@@ -319,7 +319,7 @@ export class Net {
   sendState(force) {
     const G = this.G, P = G.player; if (!this.online || !P) return;
     const v = P.vehicle && P.state === 'drive' ? P.vehicle : null;
-    const msg = { t: 's', p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], y: +P.yaw.toFixed(3), a: P.state === 'foot' ? (P.lastAnim?.mode || 'move') : P.state === 'drive' ? (v && v.type === 'moto' ? 'ride' : 'drive') : (P.lastAnim?.mode || P.busyMode || 'move'), sp: +(P.speedH || 0).toFixed(2),
+    const msg = { t: 's', p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], y: +P.yaw.toFixed(3), a: P.state === 'foot' ? (P.cartOn && (P.lastAnim?.mode || 'move') === 'move' ? 'cart' : P.lastAnim?.mode || 'move') : P.state === 'drive' ? (v && v.type === 'moto' ? 'ride' : 'drive') : (P.lastAnim?.mode || P.busyMode || 'move'), sp: +(P.speedH || 0).toFixed(2),
       v: v ? [v.model.id, v.color, +v.pos.x.toFixed(2), +v.pos.y.toFixed(2), +v.pos.z.toFixed(2), +v.heading.toFixed(3), +v.speed.toFixed(2), +v.steer.toFixed(3), [v.opt.rim || '', v.opt.rimCol || '', v.opt.tint || '', v.opt.cabin || '', v.opt.plate || '', v.opt.finish || ''].join('|'), (v.braking ? 1 : 0) + (v.signal === 1 ? 2 : v.signal === -1 ? 4 : 0) + (v.hazard ? 8 : 0)] : 0,
       i: G.interiors.key(), rd: P.state === 'ride' ? P.rideId : 0 };
     if (P.state === 'ride') msg.a = 'drive'; else if (P.texting) msg.a = msg.a === 'move' ? 'phone' : msg.a === 'sit' ? 'sitphone' : msg.a;

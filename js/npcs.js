@@ -49,9 +49,13 @@ function props() {
   GEO.cup = make([[Y(0.032, 0.024, 0.085, 10), '#f4efe2', 0, 0, 0], [Y(0.0285, 0.0285, 0.004, 10), '#8a5a2c', 0, 0.041, 0]]);
   GEO.phone = make([[B(0.074, 0.15, 0.009), '#15171a', 0, 0, 0], [B(0.066, 0.138, 0.002), '#9fc4e8', 0, 0, -0.0055]]);
   GEO.table = make([[Y(0.36, 0.36, 0.03, 18), '#6b4527', 0, 0.74, 0], [Y(0.03, 0.03, 0.7, 8), '#2b2e33', 0, 0.38, 0], [Y(0.24, 0.26, 0.03, 14), '#2b2e33', 0, 0.02, 0], [Y(0.018, 0.018, 1.5, 6), '#d8d2c2', 0, 1.5, 0], [new THREE.ConeGeometry(1.25, 0.42, 8, 1, true), '#8a1c34', 0, 2.36, 0], ...[-1, 1].flatMap(s => [[B(0.42, 0.04, 0.42), '#b98a52', s * 0.82, 0.46, 0], [B(0.04, 0.46, 0.42), '#b98a52', s * 1.02, 0.71, 0], ...[-1, 1].flatMap(a => [-1, 1].map(b => [B(0.03, 0.45, 0.03), '#2b2e33', s * 0.82 + a * 0.18, 0.225, b * 0.18]))]), ...[-1, 1].map(s => [Y(0.032, 0.024, 0.085, 8), '#f4efe2', s * 0.17, 0.8, 0.08])]);
+  { const W = '#aeb4ba', p = [[Y(0.018, 0.018, 0.56, 8), '#c62828', 0, 1.0, 0.42, 0, Math.PI / 2], [B(0.54, 0.015, 0.78), W, 0, 0.52, 0.9], [B(0.46, 0.012, 0.7), W, 0, 0.2, 0.92]];
+    for (const s of [-1, 1]) { p.push([B(0.02, 0.02, 0.22), W, s * 0.27, 0.98, 0.5], [B(0.015, 0.015, 0.8), W, s * 0.27, 0.95, 0.9], [B(0.012, 0.012, 0.8), W, s * 0.27, 0.74, 0.9], [B(0.025, 0.45, 0.025), W, s * 0.24, 0.3, 0.55], [B(0.025, 0.45, 0.025), W, s * 0.2, 0.3, 1.25], [Y(0.05, 0.05, 0.035, 10), '#1b1c1e', s * 0.22, 0.05, 0.55, 0, Math.PI / 2], [Y(0.05, 0.05, 0.035, 10), '#1b1c1e', s * 0.18, 0.05, 1.25, 0, Math.PI / 2]); for (let k = 0; k < 8; k++) p.push([B(0.012, 0.42, 0.012), W, s * 0.27, 0.73, 0.52 + k * 0.105]); }
+    for (let k = 0; k < 7; k++) p.push([B(0.012, 0.42, 0.012), W, -0.26 + k * 0.087, 0.73, 1.3], [B(0.012, 0.3, 0.012), W, -0.26 + k * 0.087, 0.8, 0.5]); p.push([B(0.56, 0.015, 0.015), W, 0, 0.95, 1.3], [B(0.56, 0.015, 0.015), W, 0, 0.95, 0.5]); GEO.cart = make(p); }
   for (const k in GEO) if (k !== 'm') GEO[k].userData.keep = true; return GEO;
 }
 // show or hide something in a person's hands
+export function propMesh(what) { const m = new THREE.Mesh(props()[what], vm()); m.userData.keepGeo = true; return m; }
 export function hold(n, what) {
   if (n.held === what) return; n.held = what; if (n.prop) { n.prop.removeFromParent(); n.prop = null; } if (!what) return; const g = props(), m = n.prop = new THREE.Mesh(g[what === 'umb' ? 'umb' + (n.id || 0) % 3 : what], vm()), B = n.char.B; m.userData.keep = true;
   if (what === 'umb') { m.position.set(-0.185, 1.26, 0.37); n.char.body.add(m); } else if (what === 'bag') B.wrL.add(m); else if (what === 'phone') { m.position.set(0.012, -0.09, 0.035); m.rotation.set(0.5, 0, 0); B.wrR.add(m); } else if (what === 'cup') { m.position.set(0.01, -0.08, 0.05); B.wrR.add(m); } else n.char.body.add(m);

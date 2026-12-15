@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { PRAYERS, SUN } from './config.js';
 import { openStudio } from './studio.js';
 import { fmtQAR, fmtTime, clamp, mapFetch } from './util.js';
-import { FOOD, GOODS, OUTFITS, Economy } from './economy.js';
+import { FOOD, GOODS, GROCERY, OUTFITS, Economy } from './economy.js';
 import { CATALOG, catalog } from './vehicles.js';
 import { SKIN } from './character.js';
 import { esc } from './net.js';
@@ -262,7 +262,7 @@ export class UI {
       case 'inventory': {
         const items = Object.entries(S.inventory).filter(([k, n]) => n > 0 && FOOD[k]);
         const goods = Object.entries(S.goods).filter(([k, g]) => g.n > 0);
-        return `<div class="grid2"><div class="card"><h3>🍽 Food & drink</h3>${items.length ? items.map(([k, n]) => `<div class="row"><span>${FOOD[k].icon} ${FOOD[k].name} ×${n}</span><button class="btn sm" data-eat="${k}">Eat</button></div>`).join('') : '<i>Empty. Buy food at groceries, cafés and restaurants.</i>'}</div>
+        return `<div class="grid2"><div class="card"><h3>🍽 Food & drink</h3>${items.length ? items.map(([k, n]) => `<div class="row"><span>${FOOD[k].icon} ${FOOD[k].name} ×${n}</span><button class="btn sm" data-eat="${k}">Eat</button></div>`).join('') : '<i>Empty. Buy food at groceries, cafés and restaurants.</i>'}${(g => g.length ? `<h3 style="margin-top:10px">🧺 Groceries for cooking</h3>${g.map(([k, n]) => `<div class="row"><span>${GROCERY[k].icon} <span>${GROCERY[k].name}</span> ×${n}</span></div>`).join('')}<small>Cook them at home: kitchen → Cook a meal.</small>` : '')(Object.entries(S.inventory).filter(([k, n]) => n > 0 && GROCERY[k]))}</div>
           <div class="card"><h3>🧺 Trade goods</h3>${goods.length ? goods.map(([k, g]) => `<div class="row"><span>${GOODS[k].name} ×${g.n}</span><b>avg ${fmtQAR(g.cost / g.n)}</b></div>`).join('') : '<i>None. Buy at Spice Route Traders (Souq), sell at Pearl market.</i>'}</div></div>`;
       }
       case 'vehicles': {

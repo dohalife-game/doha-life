@@ -121,7 +121,8 @@ export class Interact {
         r.scale.setScalar(1 + Math.sin(t * 3 + p.x) * 0.06);
       }
     } else {
-      for (const s of [...G.interiors.spots, ...G.quests.insideSpots()]) { if (k >= this.rings.length) break; if (s.quiet) continue; const r = this.rings[k++]; r.visible = true; r.position.set(s.x, 0.03, s.z); r.scale.setScalar(1 + Math.sin(t * 3) * 0.06); }
+      const L = [...G.interiors.spots, ...G.quests.insideSpots()].filter(s => !s.quiet); if (L.length > this.rings.length) L.sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z));
+      for (const s of L) { if (k >= this.rings.length) break; const r = this.rings[k++]; r.visible = true; r.position.set(s.x, 0.03, s.z); r.scale.setScalar(1 + Math.sin(t * 3) * 0.06); }
     }
     for (; k < this.rings.length; k++) this.rings[k].visible = false;
     this.ringMat.opacity = 0.55 + Math.sin(t * 4) * 0.2;

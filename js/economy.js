@@ -62,7 +62,23 @@ export const FOOD = {
   sandwich: { name: 'Halal sandwich', price: 9, heal: 15, stam: 20, icon: '🥪' },
   juice: { name: 'Fresh mango juice', price: 10, heal: 8, stam: 30, icon: '🥭' },
   iftarbox: { name: 'Iftar meal box', price: 20, heal: 30, stam: 40, icon: '🍱' },
+  khubz: { name: 'Arabic bread (khubz)', price: 2, heal: 8, stam: 15, icon: '🫓' },
+  laban: { name: 'Laban drink', price: 3, heal: 5, stam: 20, icon: '🥤' },
+  milk: { name: 'Fresh milk', price: 6, heal: 6, stam: 15, icon: '🥛' },
+  banana: { name: 'Bananas', price: 5, heal: 10, stam: 20, icon: '🍌' },
+  apples: { name: 'Apples', price: 7, heal: 10, stam: 15, icon: '🍎' },
+  chocolate: { name: 'Chocolate bar', price: 4, heal: 3, stam: 25, icon: '🍫' },
+  honey: { name: 'Sidr honey', price: 45, heal: 25, stam: 35, icon: '🍯' },
 };
+// ingredients from the supermarket: not eaten as they are, cooked at home (js/homes.js)
+export const GROCERY = {
+  rice: { name: 'Basmati rice (2 kg)', price: 14, icon: '🍚' }, chicken: { name: 'Fresh chicken', price: 18, icon: '🍗' }, lamb: { name: 'Lamb meat (1 kg)', price: 45, icon: '🥩' },
+  fishf: { name: 'Fresh hammour (1 kg)', price: 50, icon: '🐟' }, eggs: { name: 'Eggs (12)', price: 9, icon: '🥚' }, flour: { name: 'Flour (2 kg)', price: 6, icon: '🌾' },
+  sugar: { name: 'Sugar (1 kg)', price: 4, icon: '🍬' }, vermicelli: { name: 'Vermicelli', price: 4, icon: '🍝' }, spices: { name: 'Machboos spice mix', price: 6, icon: '🧂' }, tea: { name: 'Tea leaves', price: 8, icon: '🍵' },
+};
+export const ITEMS = { ...FOOD, ...GROCERY };
+// what two portions of a dish need: one of each group
+export const RECIPES = { machboos: [['rice'], ['lamb'], ['spices']], shawarma: [['chicken'], ['khubz'], ['spices']], fish: [['fishf'], ['rice'], ['spices']], balaleet: [['vermicelli'], ['eggs'], ['sugar']], luqaimat: [['flour'], ['sugar']], karak: [['tea'], ['milk'], ['sugar']] };
 
 export const GOODS = {
   spices: { name: 'Saffron & spices (kg)', base: 120 },

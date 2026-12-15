@@ -1,4 +1,4 @@
-"""Adds homes, shops, fuel stations and workshops at real buildings of the packed map (data/map/t/*.json).
+"""Adds homes, shops, fuel stations, workshops and malls at real buildings of the packed map (data/map/t/*.json).
 
 Run from the folder that holds data/:  python tools/more_places.py
 It writes the list "more" in data/catalog.json, which the game and the server both read. Business names are fictional;
@@ -52,6 +52,12 @@ NEAR = [  # type, name, arabic, lat, lon, smallest building
 CARS = [
     ('dealer', 'Lusail Auto Gallery', 'معرض لوسيل للسيارات', 25.3960, 51.5200, 500), ('workshop', 'Oryx Auto Care', 'أوريكس للعناية بالسيارات', 25.2690, 51.5060, 120), ('workshop', 'Salwa Road Garage', 'كراج طريق سلوى', 25.2480, 51.4650, 120),
     ('workshop', 'Pearl Car Studio', 'ستوديو سيارات اللؤلؤة', 25.3640, 51.5330, 120), ('workshop', 'Wakra Motor Works', 'ورشة الوكرة', 25.1690, 51.6030, 120),
+]
+MALLS = [  # id, name, arabic, x, z: the centre of one of the large shop buildings of the packed map (fictional names)
+    ('m1', 'Aspire Park Mall', 'مول أسباير بارك', -9108, 3045), ('m2', 'Lusail Boulevard Mall', 'مول بوليفارد لوسيل', -1300, -12914),
+    ('m3', 'Duhail Grand Mall', 'مول الدحيل الكبير', -9325, -10898), ('m4', 'Gharrafa Mall', 'مول الغرافة', -6756, -5218),
+    ('m5', 'Nuaija Mall', 'مول النعيجة', -2697, 6035), ('m6', 'Old Airport Mall', 'مول المطار القديم', 2585, 3069),
+    ('m7', 'Al Wukair Mall', 'مول الوكير', 3429, 12376),
 ]
 BIZ = {  # existing places that can now be bought: id -> [price, usual profit per day]
     'poi33': [900000, 16000], 'poi50': [1300000, 21000], 'poi69': [650000, 11500], 'poi48': [360000, 6800], 'poi67': [45000, 1250], 'poi68': [85000, 2200], 'poi70': [80000, 2100],
@@ -254,6 +260,13 @@ def main():
             print('no free plot for', name)
             continue
         out.append(dict(id='f%d' % (n + 1), type='fuel', name='Sidra Fuel', ar='محطة سدرة', **p))
+    # malls: the door of a big shop building, on the wall that faces a street
+    for pid, name, ar, x, z in MALLS:
+        p = pick(x, z, lambda t, a, h: t == 4 and a > 6000, far=40)
+        if not p:
+            print('no building for', name)
+            continue
+        out.append(dict(id=pid, type='mall', name=name, ar=ar, **p, market='pearl'))
     return out
 
 

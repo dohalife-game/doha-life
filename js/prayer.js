@@ -55,7 +55,7 @@ export class Prayer {
   }
 
   // Perform the prayer: inMosque gives the congregation reward
-  pray(inMosque, mosqueName) {
+  pray(inMosque, mosqueName, yaw) {
     const G = this.G, S = this.S;
     const cur = this.current();
     const P = G.player;
@@ -73,7 +73,7 @@ export class Prayer {
       pts = 2;
     }
     P.state = 'pray'; G.ui.closeAll(); P.vel.set(0, 0, 0); P.speedH = 0;
-    P.prayYaw = inMosque ? Math.PI : QIBLA; P.prayPos = this.roomFor(P, P.prayYaw);
+    P.prayYaw = yaw ?? (inMosque ? Math.PI : QIBLA); P.prayPos = this.roomFor(P, P.prayYaw);
     let k = 0;
     G.ui.toast('🕌 ' + (name ? `Praying ${label.split(' prayer')[0]}…` : 'Praying…'), 3); const place = G.mode === 'inside' ? G.interiors.poi?.id : null;
     const step = () => {

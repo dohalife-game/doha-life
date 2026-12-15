@@ -89,7 +89,7 @@ export class Social {
     }
     if (P.gesture && ((P.gesture.t -= dt) <= 0 || P.state !== 'foot' || P.speedH > 0.35 || !P.grounded)) P.gesture = null;
     // the phone in your hand, also seen by others
-    P.texting = G.cell.on && (P.state === 'foot' || P.state === 'sit') && !P.gesture && !P.carry; if (P.char) hold(P, P.texting ? 'phone' : null);
+    P.texting = G.cell.on && (P.state === 'foot' || P.state === 'sit') && !P.gesture && !P.carry && !P.cartOn; if (P.char) hold(P, P.texting ? 'phone' : P.cartOn ? 'cart' : null);
     // keep the way to a friend up to date
     if ((this.ft -= dt) < 0) { this.ft = 2; const w = ui.waypoint; if (w?.follow) { const r = G.net.players.get(w.follow); if (!r) ui.waypoint = { ...w, follow: 0 }; else { const p = r.vehicle ? r.vehicle.pos : r.pos; if (!r.inside && Math.hypot(p.x - w.x, p.z - w.z) > 35) ui.waypoint = { x: p.x, z: p.z, name: r.name, follow: w.follow }; } } }
     if ((this.et -= dt) < 0) { this.et = 5; if (this.on && !this.ready) this.load(); const t = Date.now() / 1000; for (const e of this.d.events) { const k = e.id + (e.t < t ? 'b' : 'a'); if (e.me && e.me !== 'here' && e.t - t < 120 && e.t - t > -600 && !this.told.has(k)) { this.told.add(k); G.cell.alert('📅', e.name, `${e.t > t ? 'Starts in a moment' : 'It has started'} at ${e.place}.`, () => ui.setWaypoint(e.x, e.z, e.place)); } } const o = G.nav.here, e = this.on && !this.coming && this.d.events.find(e => e.me === 'yes' && e.t <= t && Math.hypot(e.x - o.x, e.z - o.z) < G.life.social.near - 4); if (e) this.arrive(e); // guests who said they come are noticed by themselves

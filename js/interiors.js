@@ -8,6 +8,7 @@ import { FOOD, GOODS, OUTFITS } from './economy.js';
 import { fmtQAR, mulberry32 } from './util.js';
 import { SKIN } from './character.js';
 import { decorate } from './decor.js';
+import { roomSize, buildMosque, buildMall, buildMarket } from './bigplaces.js';
 
 const std = o => new THREE.MeshStandardMaterial(o);
 function rep(tex, s) { const t = tex.clone(); t.repeat.set(s, s); t.needsUpdate = true; return t; }
@@ -44,9 +45,9 @@ export class Interiors {
     if (!this.canEnter(poi)) return false;
     G.ui.fade(() => {
       this.outside = { x: poi.x + Math.sin(poi.rot) * 1.5, z: poi.z + Math.cos(poi.rot) * 1.5, yaw: poi.rot };
-      const home = poi.type === 'property', gar = poi.type === 'garage'; if (this.group) { G.homes.leave(); this.clear(); } G.homes.guest = (home || gar) && guest || null; this.poi = poi; this.spots = []; this.col.clear(); if (home) G.homes.build(this, poi); else if (gar) G.cars.buildGarage(this, poi); else this.build(poi);
+      const home = poi.type === 'property', gar = poi.type === 'garage'; G.cart?.drop(true); if (this.group) { G.homes.leave(); this.clear(); } G.homes.guest = (home || gar) && guest || null; this.poi = poi; this.spots = []; this.col.clear(); if (home) G.homes.build(this, poi); else if (gar) G.cars.buildGarage(this, poi); else this.build(poi);
       G.mode = 'inside'; G.world.group.visible = false; G.vehicles.group.visible = false; G.deeds.group.visible = false;
-      const [w, d] = home ? G.homes.size(poi) : gar ? G.cars.size(poi) : SIZES[poi.type], gx = gar ? w / 2 - 1.3 : 0;
+      const [w, d] = home ? G.homes.size(poi) : gar ? G.cars.size(poi) : this.size(poi), gx = gar ? w / 2 - 1.3 : 0;
       P.teleport(gx, 0, gar ? 3.4 : d / 2 - 1.6, gar ? -2.2 : Math.PI); P.state = 'foot';
       G.cam.yaw = gar ? -2.2 : Math.PI; G.cam.pitch = 0.12;
       G.missions.onEvent('enter:' + poi.type);
@@ -69,7 +70,7 @@ export class Interiors {
 
   build(poi) {
     const G = this.G, M = this.mats, type = poi.type;
-    const [w, d, h] = SIZES[type]; this.ceiling = h;
+    const [w, d, h] = this.size(poi); this.ceiling = h; this.lay = {}; this.pillars = []; this.staff = []; const big = type === 'mosque' || type === 'mall';
     const g = new THREE.Group(); this.group = g; G.scene.add(g);
     this.spots = []; this.col.clear();
     const bins = new Map();
@@ -85,16 +86,15 @@ export class Interiors {
     W.quad([-w / 2, 0, d / 2], [-w / 2, 0, -d / 2], [-w / 2, wallH, -d / 2], [-w / 2, wallH, d / 2]); // left faces +x
     W.quad([w / 2, 0, -d / 2], [w / 2, 0, d / 2], [w / 2, wallH, d / 2], [w / 2, wallH, -d / 2]); // right faces -x
     // ceiling (faces down)
-    const C = A('plaster'); C.quad([-w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, d / 2], [-w / 2, h - 0.01, d / 2]);
+    const C = A('plaster'); if (!big) C.quad([-w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, d / 2], [-w / 2, h - 0.01, d / 2]);
     // decorative pattern band & skirting
-    const band = A('pattern');
+    const band = A(type === 'mall' ? 'plaster' : 'pattern');
     band.quad([-w / 2, 2.6, -d / 2 + 0.02], [w / 2, 2.6, -d / 2 + 0.02], [w / 2, 3.0, -d / 2 + 0.02], [-w / 2, 3.0, -d / 2 + 0.02], [0, 0], [w / 2, 0], [w / 2, 0.2], [0, 0.2]);
     band.quad([-w / 2 + 0.02, 2.6, d / 2], [-w / 2 + 0.02, 2.6, -d / 2], [-w / 2 + 0.02, 3.0, -d / 2], [-w / 2 + 0.02, 3.0, d / 2], [0, 0], [d / 2, 0], [d / 2, 0.2], [0, 0.2]);
     band.quad([w / 2 - 0.02, 2.6, -d / 2], [w / 2 - 0.02, 2.6, d / 2], [w / 2 - 0.02, 3.0, d / 2], [w / 2 - 0.02, 3.0, -d / 2], [0, 0], [d / 2, 0], [d / 2, 0.2], [0, 0.2]);
-    A('dark').box(0, 1.25, d / 2 - 0.05, 2.2, 2.5, 0.1); // door
-    A('gold').box(0.8, 1.2, d / 2 - 0.12, 0.05, 0.3, 0.05);
+    if (!big) { A('dark').box(0, 1.25, d / 2 - 0.05, 2.2, 2.5, 0.1); A('gold').box(0.8, 1.2, d / 2 - 0.12, 0.05, 0.3, 0.05); } // door
     // ceiling lights
-    for (let x = -w / 2 + 3; x < w / 2 - 1; x += 4) for (let z = -d / 2 + 3; z < d / 2 - 1; z += 4) A('light').box(x, h - 0.03, z, 0.9, 0.04, 0.9);
+    if (!big) for (let x = -w / 2 + 3; x < w / 2 - 1; x += 4) for (let z = -d / 2 + 3; z < d / 2 - 1; z += 4) A('light').box(x, h - 0.03, z, 0.9, 0.04, 0.9);
     // walls collision
     this.col.box(-w / 2 - 1, -d / 2 - 1, w / 2 + 1, -d / 2, 10); this.col.box(-w / 2 - 1, d / 2, w / 2 + 1, d / 2 + 1, 10);
     this.col.box(-w / 2 - 1, -d / 2, -w / 2, d / 2, 10); this.col.box(w / 2, -d / 2, w / 2 + 1, d / 2, 10);
@@ -103,7 +103,7 @@ export class Interiors {
     const pl1 = new THREE.PointLight(0xffe6c0, 40, Math.max(w, d) * 1.2, 1.4); pl1.position.set(0, h - 0.5, -d / 4); g.add(pl1);
     const pl2 = new THREE.PointLight(0xffe6c0, 30, Math.max(w, d), 1.4); pl2.position.set(0, h - 0.5, d / 4); g.add(pl2);
     // exit spot
-    this.spot(0, d / 2 - 0.9, 1.6, 'Exit to the street', () => this.exit());
+    this.spot(0, d / 2 - 0.9, 1.6, 'Exit to the street', () => G.cart.leave(() => this.exit()));
     // ---- per type content ----
     const counter = (x, z, len, rot = 0) => { A('wood').box(x, 0.5, z, len, 1.0, 0.8, rot); A('marble').box(x, 1.02, z, len + 0.1, 0.05, 0.9, rot); this.col.rbox(x, z, len, 0.8, rot, 1.1); };
     const staff = (x, z, yaw, kind) => { const c = new Character(randomLook(rng, kind)); c.root.position.set(x, 0, z); c.root.rotation.y = yaw; c.update(0.1, { mode: 'move', speed: 0 }); g.add(c.root); this.staff = this.staff || []; this.staff.push(c); return c; };
@@ -130,10 +130,12 @@ export class Interiors {
       this.col.rbox(cx, cz, len, 0.9, rot, 0.6);
     };
     const S = this.G.state;
+    const ctx = () => ({ A, w, d, h, staff, plant, table, counter, shelf, majlis, menuFor, foodItems, rng });
     const menuFor = (title, items) => () => this.G.ui.menu({ title, items: typeof items === 'function' ? items() : items });
     const foodItems = ids => ids.map(id => ({ label: `${FOOD[id].icon} ${FOOD[id].name}`, sub: fmtQAR(FOOD[id].price), action: () => this.buyFood(id, poi) }));
     switch (type) {
-      case 'grocery': case 'petrol': case 'trader': {
+      case 'grocery': buildMarket(this, poi, ctx(), { x0: -w / 2, z0: -d / 2, x1: w / 2, z1: d / 2, door: 0, room: true, tills: 3 }); break;
+      case 'petrol': case 'trader': {
         for (let k = 0; k < 3; k++) shelf(-w / 2 + 3 + k * 3.2, -1, 7, Math.PI / 2);
         counter(w / 2 - 3, d / 2 - 4, 3, Math.PI / 2); staff(w / 2 - 2, d / 2 - 4, -Math.PI / 2, 'casual');
         A('glass').box(0, 1.1, -d / 2 + 0.5, w - 2, 2.2, 0.8);
@@ -141,7 +143,7 @@ export class Interiors {
           for (let k = 0; k < 6; k++) { A('cream').place(new THREE.CylinderGeometry(0.35, 0.42, 0.8, 10), -4 + k * 1.4, 0.4, d / 2 - 3); A('prod' + (k % 4 + 1)).place(new THREE.SphereGeometry(0.34, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), -4 + k * 1.4, 0.8, d / 2 - 3); }
           this.col.box(-4.6, d / 2 - 3.5, 3.6, d / 2 - 2.5, 1);
           this.spot(w / 2 - 4, d / 2 - 4, 2.2, 'Trade goods', () => this.tradeMenu(poi));
-        } else this.spot(w / 2 - 4, d / 2 - 4, 2.2, 'Buy food & drinks', menuFor('🛒 ' + poi.name, () => foodItems(['water', 'dates', 'sandwich', 'juice', 'iftarbox'])));
+        } else this.spot(w / 2 - 4, d / 2 - 4, 2.2, 'Buy food & drinks', menuFor('🛒 ' + poi.name, () => foodItems(['water', 'dates', 'sandwich', 'juice', 'iftarbox', 'khubz', 'chocolate', 'laban'])));
         if (type === 'petrol') this.spot(-w / 2 + 2, d / 2 - 2, 2, 'Car repairs and insurance', () => G.cars.workshop(poi));
         break;
       }
@@ -188,17 +190,7 @@ export class Interiors {
         this.spot(0, -d / 2 + 5.2, 2.6, 'Reception', () => this.hotelMenu());
         break;
       }
-      case 'mall': {
-        for (let k = 0; k < 4; k++) { const x = -w / 2 + 6 + k * 10; A('glass').box(x, 2, -d / 2 + 0.5, 8, 4, 0.1); A('prod' + k).box(x, 4.4, -d / 2 + 0.3, 8, 0.8, 0.3); }
-        A('marble').place(new THREE.CylinderGeometry(3, 3, 0.6, 32), 0, 0.3, 0); this.col.circle(0, 0, 3, 1);
-        for (let k = 0; k < 6; k++) table(-w / 2 + 5 + k * 6, d / 2 - 8, 0.6, 4);
-        for (let k = 0; k < 6; k++) plant(-w / 2 + 4 + k * 7, 4);
-        this.spot(-w / 2 + 6, -d / 2 + 2, 2.5, 'Fashion store', () => this.G.ui.openCharacter(true));
-        this.spot(-w / 2 + 16, -d / 2 + 2, 2.5, 'Food court', menuFor('🍔 Food court', () => foodItems(['shawarma', 'machboos', 'karak', 'juice', 'luqaimat'])));
-        this.spot(-w / 2 + 26, -d / 2 + 2, 2.5, 'Hypermarket', menuFor('🛒 Hypermarket', () => foodItems(['water', 'dates', 'sandwich', 'juice', 'iftarbox'])));
-        this.spot(-w / 2 + 36, -d / 2 + 2, 2.5, 'Perfume & oud', () => this.tradeMenu({ ...poi, name: 'Mall Oud Boutique', market: 'mall' }));
-        break;
-      }
+      case 'mall': buildMall(this, poi, ctx()); break;
       case 'dealer': {
         const models = CATALOG.filter(c => !c.hidden);
         models.slice(0, 6).forEach((c, k) => {
@@ -212,26 +204,7 @@ export class Interiors {
         break;
       }
       case 'workshop': G.cars.buildWorkshop(this, A, w, d, h, staff, rng); break;
-      case 'mosque': {
-        // columns, mihrab, minbar, chandeliers, Quran shelves, donation box
-        for (let x = -w / 2 + 5; x <= w / 2 - 5; x += 6) for (let z = -d / 2 + 6; z <= d / 2 - 6; z += 7) { A('cream').place(new THREE.CylinderGeometry(0.35, 0.4, h, 14), x, h / 2, z); A('gold').place(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 14), x, h - 0.4, z); this.col.circle(x, z, 0.4, h); }
-        A('pattern').box(0, 2.4, -d / 2 + 0.3, 3.2, 4.8, 0.6); A('dark').place(new THREE.CylinderGeometry(1.2, 1.2, 0.62, 20, 1, false, 0, Math.PI), 0, 3.6, -d / 2 + 0.3, 0, 1, 1, 1, null, Math.PI / 2);
-        A('gold').box(0, 4.9, -d / 2 + 0.6, 3.4, 0.2, 0.2);
-        for (let k = 0; k < 6; k++) A('wood').box(3.5, 0.15 + k * 0.3, -d / 2 + 1.2 + k * 0.35, 1.2, 0.3 + k * 0.3 * 0 + 0.3, 0.4);
-        A('wood').box(3.5, 1.3, -d / 2 + 1.2, 1.2, 2.6, 0.2); this.col.box(2.9, -d / 2, 4.1, -d / 2 + 3.4, 3);
-        for (const [x, z] of [[-5, -2], [5, -2], [0, 4]]) { A('gold').place(new THREE.TorusGeometry(1.4, 0.06, 8, 32), x, h - 2.4, z, 0, 1, 1, 1, null, Math.PI / 2); for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; A('light').place(new THREE.SphereGeometry(0.1, 8, 6), x + Math.cos(a) * 1.4, h - 2.25, z + Math.sin(a) * 1.4); } A('gold').box(x, h - 1.2, z, 0.04, 2.4, 0.04); }
-        A('wood').box(-w / 2 + 0.4, 1.0, 0, 0.6, 2.0, 5); for (let k = 0; k < 18; k++) A(k % 2 ? 'green' : 'red').box(-w / 2 + 0.5, 0.6 + Math.floor(k / 9) * 0.7, -2.2 + (k % 9) * 0.5, 0.25, 0.35, 0.08);
-        this.col.box(-w / 2, -2.5, -w / 2 + 0.8, 2.5, 2);
-        A('wood').box(w / 2 - 1.2, 0.5, d / 2 - 3, 0.6, 1.0, 0.6); A('gold').box(w / 2 - 1.2, 1.02, d / 2 - 3, 0.3, 0.04, 0.05);
-        this.col.box(w / 2 - 1.5, d / 2 - 3.3, w / 2 - 0.9, d / 2 - 2.7, 1.2);
-        const imam = staff(0, -d / 2 + 2.6, 0, 'thobe');
-        this.imam = imam;
-        this.spot(0, -d / 2 + 6.5, 3, 'Pray (salah)', () => this.G.prayer.pray(true, poi.name));
-        this.spot(w / 2 - 2.2, d / 2 - 3, 1.8, 'Donate to the mosque', () => this.mosqueDonate(poi));
-        this.spot(-w / 2 + 1.8, 0, 2, 'Read Qur\'an', () => this.readQuran());
-        this.spot(-w / 2 + 3, d / 2 - 3, 2, 'Help clean the mosque', () => this.cleanMosque(poi));
-        break;
-      }
+      case 'mosque': buildMosque(this, poi, ctx()); break;
     }
     // business management spot
     if (poi.business) { this.spot(-w / 2 + 2, d / 2 - 2, 1.8, S.businesses.includes(poi.id) ? 'Manage your business' : (G.net?.partners || []).some(x => x.biz === poi.id) ? 'Partner business' : `Business for sale (${fmtQAR(poi.business.price)})`, () => this.businessMenu(poi)); G.shops.furnish(this, poi, w, d, h, A, plant); }
@@ -353,7 +326,10 @@ export class Interiors {
     }) });
   }
   businessMenu(poi) { this.G.shops.open(poi); }
-  sizeOf(type) { return SIZES[type]; }
+  size(poi) { return roomSize(poi, SIZES); }
+  sizeOf(p) { return typeof p === 'string' ? SIZES[p] : this.size(p); }
+  // the ceiling above a point: shops in a mall are lower than the promenade
+  ceilAt(x, z) { const m = this.lay?.mall; return m && Math.abs(z) > 14 && !(Math.abs(x) < 8 && z > 14) ? this.lay.mallCeil : this.ceiling; }
   partnerInvite(poi) {
     const G = this.G;
     const near = G.net.nearby(25);
