@@ -264,4 +264,5 @@ html[dir=rtl] :not([translate=no]) { letter-spacing: normal !important; font-sty
 #cartbox .cbr button { width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: #fff; cursor: pointer; font-size: 16px; line-height: 1; }
 #cartbox .cbt { display: flex; justify-content: space-between; margin: 8px 0 2px; font-size: 16px; } #cartbox .cbt b { color: #9ef0a8; }
 #cartbox small { display: block; opacity: .7; margin-bottom: 8px; } #cartbox i { opacity: .7; font-size: 13px; }
-body.touch #cartbox { top: 110px; width: 200px; font-size: 12px; max-height: 38vh; padding: 8px 10px; }
+body.touch #cartbox { top: 184px; width: 190px; font-size: 12px; max-height: calc(100vh - 200px); padding: 6px 10px; } body.touch #cartbox .cbh { margin: 0; cursor: pointer; } body.touch #cartbox .cbh::after { content: '▾'; opacity: .7; }
+body.touch #cartbox:not(.open) > :not(.cbh) { display: none; } body.touch #cartbox.open .cbh { margin-bottom: 6px; } body.touch #cartbox.open .cbh::after { content: '▴'; }

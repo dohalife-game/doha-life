@@ -81,9 +81,9 @@ export class Cart {
     if (!this.on) return; const G = this.G;
     if (!this.el) { const e = this.el = document.createElement('div'); e.id = 'cartbox'; e.innerHTML = '<div class="cbh">🛒 <b>Your cart</b><span id="cbN"></span></div><div id="cbL"></div><div class="cbt"><span>Total</span><b id="cbT"></b></div><small>Pay at a till before you leave.</small><button class="btn sm ghost" data-leave>Return the cart</button>'; document.body.appendChild(e);
       e.querySelector('[data-leave]').onclick = () => this.count ? G.ui.confirm('Return the cart?', 'The products go back on the shelves.', () => this.drop()) : this.drop();
-      e.addEventListener('click', ev => { const b = ev.target.closest('[data-less]'); if (b) this.less(b.dataset.less); }); }
+      e.addEventListener('click', ev => { const b = ev.target.closest('[data-less]'); if (b) this.less(b.dataset.less); else if (ev.target.closest('.cbh')) e.classList.toggle('open'); }); }
     const L = Object.entries(this.items), e = this.el;
-    e.querySelector('#cbN').textContent = `${this.count}/${MAX}`; e.querySelector('#cbT').textContent = fmtQAR(this.total);
+    e.querySelector('#cbN').textContent = `${this.count}/${MAX} · ${fmtQAR(this.total)}`; e.querySelector('#cbT').textContent = fmtQAR(this.total);
     e.querySelector('#cbL').innerHTML = L.length ? L.map(([k, q]) => `<div class="cbr${k === added ? ' new' : ''}"><span>${ITEMS[k].icon} <span>${ITEMS[k].name}</span> ×${q}</span><b>${fmtQAR(ITEMS[k].price * q)}</b><button data-less="${k}" aria-label="Put one back">−</button></div>`).join('') : '<i>Empty. Walk to a shelf and press E.</i>';
   }
 }
