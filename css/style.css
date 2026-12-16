@@ -285,5 +285,14 @@ body.touch.pad #touch { display: none; } body.pad #serve .sb kbd, body.pad #serv
 #voiceHud kbd { font-size: 11px; opacity: .7; }
 body.touch #voiceHud { left: auto; right: 12px; bottom: auto; top: 112px; flex-direction: column; align-items: flex-end; }
 body.touch #voiceHud button { padding: 5px 10px; font-size: 12px; }
+#lessonHud { position: absolute; left: 22px; bottom: 308px; pointer-events: auto; background: rgba(22,50,79,.85); color: #fff; border: 1px solid #e8c46a; border-radius: 18px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+body.touch #lessonHud { left: 12px; bottom: auto; top: 196px; font-size: 13px; padding: 5px 11px; }
+.panel.lessonview { width: min(940px, 96vw); max-height: 96vh; padding: 12px 14px; }
+.lessonview .ph h2 { font-size: 18px; } .lessonview .sub { margin: 2px 0 8px; font-size: 13px; }
+.lvpage { flex: 1; min-height: 0; overflow: auto; background: #fff; border-radius: 8px; display: flex; justify-content: center; align-items: flex-start; }
+.lvpage img { display: block; height: calc(96vh - 190px); max-width: 100%; object-fit: contain; }
+.lvpage.zoom { display: block; } .lvpage.zoom img { height: auto; width: 100%; max-width: none; }
+.lvbar { align-items: center; justify-content: center; } .lvbar b { min-width: 64px; text-align: center; } .lvbar .btn:disabled { opacity: .4; cursor: default; }
+@media (max-height: 560px) { .lessonview .sub { display: none; } .lvpage img { height: auto; width: 100%; } .lvpage.zoom img { width: 190%; } }
 .voicecard .vrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.08); }
 .voicecard .vrow .vbtns { margin-inline-start: auto; display: flex; gap: 6px; }

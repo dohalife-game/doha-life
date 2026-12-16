@@ -257,6 +257,12 @@ class Rules(unittest.TestCase):
         self.assertEqual([err(b, op='mute', c='c1', who=[a.uid], on=1), err(b, op='end', c='c1'), err(b, op='board', c='c1', text='x')], ['Only teachers can do this.'] * 3)
         self.assertIsNone(err(a, op='mute', c='c1', who=[b.uid, a.uid, 99999, 'x'], on=1)); self.assertIsNone(err(a, op='board', c='c1', text='<b>' + 'x' * 400))
         cl = a.room.school['classes'][sid + ':c1']; self.assertEqual([cl['muted'], len(cl['board']) <= 160], [[b.uid], True])
+        self.assertEqual([cl['lesson'], cl['page']], [S.today(), 0]); self.assertEqual(b.ws.out[-1]['day'], S.today())
+        self.assertIsNone(err(a, op='page', c='c1', page=3)); self.assertEqual(err(b, op='page', c='c1', page=1), 'Only teachers can do this.')
+        self.assertEqual([err(a, op='page', c='c1', page=v) for v in (-1, 300, '2', True, None)], ['bad request'] * 5)
+        self.assertIsNone(err(a, op='start', c='c1')); self.assertEqual(a.room.school['classes'][sid + ':c1']['page'], 3)  # starting again keeps the page
+        self.assertEqual(err(a, op='page', c='c2', page=1), 'This is not your class.')
+        cl = a.room.school['classes'][sid + ':c1']
         self.assertEqual(err(a, op='start', c='c9'), 'bad request'); self.assertIsNone(err(b, op='door', d='c1', open=False)); self.assertEqual(err(b, op='door', d='zz', open=True), 'bad request')
         self.assertEqual(b.ws.out[-1]['t'], 'school'); self.assertEqual(b.ws.out[-1]['doors'], {sid + ':c1': False})
         asyncio.run(s.handle_msg(b, {'t': 's', 'p': [0, 0, 0], 'i': None}))  # the student walked out: no role any more

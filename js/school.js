@@ -1,9 +1,11 @@
 // The school: reception, principal's office, four classrooms, corridors with lockers, library, cafeteria, sports hall
 // and toilets. Teachers and students are real players only: the server (server/school.py) keeps who is a teacher or a
 // student, which classes are on, what each whiteboard says, who a teacher muted and which doors are open.
+// Lessons: every day one worksheet (data/lessons.json, pictures in data/lessons/NN/) is on the screen of every classroom.
+// The teacher of a class turns its pages for everybody in the class; without a class each player reads every page alone.
 import * as THREE from 'three';
 import { sign, two } from './bigplaces.js';
-import { tr } from './i18n.js';
+import { tr, current } from './i18n.js';
 
 const std = o => new THREE.MeshStandardMaterial(o), PI = Math.PI;
 export const SCHOOL_SIZE = [60, 48, 4.6];
@@ -16,6 +18,8 @@ const DOORS = [['b', -26.5, 13, -1], ['g', -19.5, 13, -1], ['o', -11, 13, -1], [
 const OPEN0 = new Set(['l', 'c1', 'c2', 'c3', 'c4']); // open when nobody has closed them yet
 const AR_NUM = ['', '١', '٢', '٣', '٤'];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const qatarDay = () => Math.floor((Date.now() / 1000 + 3 * 3600) / 86400); // the lesson changes at midnight in Doha
+const fitText = (x, s, size, maxW, weight = 600) => { do x.font = `${weight} ${size}px Segoe UI, Tahoma, Arial`; while (x.measureText(s).width > maxW && (size -= 2) > 12); };
 
 function mats(I) {
   const M = I.mats, set = (k, f) => M[k] ||= f();
@@ -31,7 +35,15 @@ function mats(I) {
 }
 
 export class School {
-  constructor(G) { Object.assign(this, { G, st: { roles: {}, classes: {}, doors: {} }, seats: [], doors: [], boards: {}, poi: null, bt: 0 }); }
+  constructor(G) {
+    Object.assign(this, { G, st: { roles: {}, classes: {}, doors: {} }, seats: [], doors: [], boards: {}, screens: {}, view: {}, imgs: new Map(), L: null, dayOff: 0, rd: null, poi: null, bt: 0 });
+    // a button to read today's lesson, shown while you are in a classroom
+    const b = this.btn = document.createElement('button'); b.id = 'lessonHud'; b.className = 'hidden'; b.textContent = '📖 Today’s lesson'; document.getElementById('hud')?.appendChild(b);
+    b.onclick = () => this.reader(this.myZone());
+    addEventListener('lang', () => { for (const c in this.boards) this.drawBoard(c); for (const c in this.screens) this.drawScreen(c); this.renderReader(); }); // the writing on the boards and screens in the new language
+    addEventListener('keydown', e => { if (!this.readerOpen()) return; const rtl = document.dir === 'rtl', k = e.key;
+      const d = k === 'PageDown' || k === (rtl ? 'ArrowLeft' : 'ArrowRight') ? 1 : k === 'PageUp' || k === (rtl ? 'ArrowRight' : 'ArrowLeft') ? -1 : 0; if (d) { e.preventDefault(); e.stopPropagation(); this.turn(d); } }, true);
+  }
   get here() { const p = this.G.interiors.poi; return this.G.mode === 'inside' && p && p.type === 'school' ? p : null; }
   get online() { return !!this.G.net?.online; }
   get me() { return this.G.net?.me?.id; }
@@ -46,11 +58,12 @@ export class School {
     if (!this.online) { this.G.ui.toast('Teachers and students are real players, so this needs the online game.', 5); return false; }
     this.G.net.send({ t: 'school', op, ...o }); return true;
   }
-  clear() { this.seats = []; this.doors = []; this.boards = {}; this.poi = null; }
+  clear() { this.seats = []; this.doors = []; this.boards = {}; this.screens = {}; this.poi = null; }
+  myZone() { const P = this.G.player.pos, z = this.here ? this.zoneAt(P.x, P.z) : null; return CLASSES.includes(z) ? z : null; }
 
   // ---------- what the server says ----------
   onState(m) {
-    const G = this.G, old = this.st, me = this.me; this.st = { roles: m.roles || {}, classes: m.classes || {}, doors: m.doors || {} };
+    const G = this.G, old = this.st, me = this.me; this.st = { roles: m.roles || {}, classes: m.classes || {}, doors: m.doors || {} }; if (m.day) this.dayOff = m.day - qatarDay();
     for (const k of new Set([...Object.keys(old.roles), ...Object.keys(this.st.roles)])) if (old.roles[k] !== this.st.roles[k]) {
       if (+k === me) { const r = this.st.roles[k]; G.ui.toast(r === 'teacher' ? '🧑‍🏫 You are a teacher now. Go to the teacher’s desk in a classroom to start a class.' : r === 'student' ? '🎒 You are a student now. Sit at a desk when a class starts.' : '🏫 You have no role at the school now.', 5); }
       else G.net.players.get(+k)?.refreshTag();
@@ -59,8 +72,11 @@ export class School {
     if (p) for (const c of CLASSES) {
       const k = p.id + ':' + c, a = old.classes[k], b = this.st.classes[k], n = c.slice(1);
       if (!a && b) G.ui.toast(`🔔 Classroom ${n}: ${b.name} started a class.`, 5); else if (a && !b) G.ui.toast(`🔕 Classroom ${n}: the class has ended.`, 4);
-      if (JSON.stringify(a) !== JSON.stringify(b)) this.drawBoard(c);
+      if (JSON.stringify(a) !== JSON.stringify(b)) { this.drawBoard(c); this.drawScreen(c); }
+      // a student reading the lesson goes with the page the teacher shows
+      if (this.rd?.c === c && b && b.teacher !== me && b.page !== a?.page) this.rd.p = b.page || 0;
     }
+    this.renderReader();
     if (me && this.mutedNow(me) !== (old.muted || false)) { const mu = this.mutedNow(me); G.ui.toast(mu ? '🔇 Your teacher muted your microphone for this class.' : '🎤 Your teacher lets you talk again.', 4); }
     this.st.muted = me ? this.mutedNow(me) : false;
     G.voice?.applyMic(); G.voice?.retag();
@@ -80,9 +96,10 @@ export class School {
     if (!this.online) { G.ui.toast('Teachers and students are real players, so this needs the online game.', 5); return; }
     if (this.myRole !== 'teacher') { G.ui.toast('Only teachers can use the teacher’s desk. Choose your role at the reception.', 5); return; }
     if (cl && cl.teacher !== me) { G.ui.toast(`${esc(cl.name)} is teaching in this classroom.`, 4); return; }
-    const items = [];
-    if (!cl) items.push({ label: '🔔 Start the class', sub: 'Everybody in the school sees that your class has started', action: () => this.send('start', { c }) });
+    const items = [], les = this.lessonFor(c), lt = les ? `<span translate="no">${esc(this.title(les))}</span>` : 'Loading today’s lesson…'; this.loadLessons();
+    if (!cl) items.push({ label: '🔔 Start the class', sub: 'Everybody in the school sees that your class has started', action: () => this.send('start', { c }) }, { label: '📖 Look at today’s lesson', sub: lt, action: () => this.reader(c) });
     else {
+      items.push({ label: '📖 Show today’s lesson and turn its pages', sub: lt, action: () => this.reader(c) });
       items.push({ label: '✏️ Write on the whiteboard', sub: cl.board ? `<span translate="no">${esc(cl.board)}</span>` : 'Everybody in the classroom can read it', action: () => this.write(c) });
       if (cl.board) items.push({ label: '🧽 Clean the whiteboard', action: () => this.send('board', { c, text: '' }) });
       const kids = this.inRoom(c);
@@ -108,6 +125,68 @@ export class School {
     const G = this.G; G.homes.busy('point', 1.3, '🏀 Shooting…', () => { const ok = Math.random() < 0.45; G.ui.toast(ok ? '🏀 Swish! Great shot.' : '🏀 Missed. Try again!', 2.5); if (ok) G.audio?.clap?.(); });
   }
 
+  // ---------- lessons ----------
+  today() { return qatarDay() + this.dayOff; }
+  loadLessons() {
+    if (this.L || this._lp) return;
+    const done = j => { this._lp = null; this.L = j?.lessons?.length ? j : false; for (const c in this.screens) this.drawScreen(c); this.renderReader(); };
+    this._lp = fetch('/data/lessons.json').then(r => r.ok ? r.json() : null).then(done, () => done(null));
+  }
+  lessonFor(c) {
+    const L = this.L; if (!L) return null; const n = L.lessons.length, [y, mo, d] = L.start.split('-').map(Number), s = Math.round(Date.UTC(y, mo - 1, d) / 86400000), day = this.cls(c)?.lesson ?? this.today();
+    return L.lessons[((day - s) % n + n) % n];
+  }
+  title(les) { return les[current()] || les.en; }
+  pageOf(c, les) { const cl = this.cls(c); return Math.max(0, Math.min(les.n - 1, cl ? cl.page || 0 : this.view[c] || 0)); }
+  src(les, p) { return '/data/lessons/' + les.id + '/' + (p + 1) + '.jpg'; }
+  img(les, p) {
+    const k = this.src(les, p); let im = this.imgs.get(k); if (im) return im;
+    im = new Image(); im.decoding = 'async'; im.onload = () => { for (const c in this.screens) this.drawScreen(c); }; im.onerror = () => { im.bad = true; for (const c in this.screens) this.drawScreen(c); };
+    im.src = k; this.imgs.set(k, im); if (this.imgs.size > 24) this.imgs.delete(this.imgs.keys().next().value); return im;
+  }
+  // the screen next to the whiteboard: the title of today's lesson, the page and who is teaching
+  drawScreen(c) {
+    const s = this.screens[c]; if (!s) return; const x = s.ctx, W = 800, H = 1160, les = this.lessonFor(c), cl = this.cls(c);
+    x.direction = document.dir === 'rtl' ? 'rtl' : 'ltr'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillStyle = '#0d1b2a'; x.fillRect(0, 0, W, H);
+    if (!les) { const t = tr(this.L === false ? 'The lessons could not be loaded.' : 'Loading today’s lesson…'); x.fillStyle = '#9fb3c8'; fitText(x, t, 38, W - 80); x.fillText(t, W / 2, H / 2); s.tex.needsUpdate = true; return; }
+    const p = this.pageOf(c, les), t = this.title(les), head = `${tr('Today’s lesson')} · ${p + 1} / ${les.n}`;
+    x.fillStyle = '#16324f'; x.fillRect(0, 0, W, 104); x.fillStyle = '#e8c46a'; x.fillRect(0, 100, W, 4); fitText(x, head, 28, W - 40); x.fillText(head, W / 2, 28);
+    x.fillStyle = '#ffffff'; fitText(x, t, 38, W - 40, 700); x.fillText(t, W / 2, 70);
+    const im = this.img(les, p), top = 116, aw = W - 32, ah = H - 64 - top;
+    if (im.complete && im.naturalWidth) { const k = Math.min(aw / im.naturalWidth, ah / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k, l = (W - w) / 2, u = top + (ah - h) / 2; x.fillStyle = '#ffffff'; x.fillRect(l, u, w, h); x.drawImage(im, l, u, w, h); }
+    else { const m = tr(im.bad ? 'This page could not be loaded.' : 'Loading…'); x.fillStyle = '#f4f6f8'; x.fillRect(16, top, aw, ah); x.fillStyle = '#8a929a'; fitText(x, m, 40, aw - 40); x.fillText(m, W / 2, top + ah / 2); }
+    if (p + 1 < les.n) this.img(les, p + 1); // ready for the next page
+    const foot = cl ? `${tr('Teacher')}: ${cl.name}` : tr('No class right now'); x.fillStyle = cl ? '#3ccf7a' : '#9fb3c8'; fitText(x, foot, 30, W - 40); x.fillText(foot, W / 2, H - 32);
+    s.tex.needsUpdate = true;
+  }
+  // reading the lesson on your own screen, page by page
+  readerOpen() { return !!this.rd && !!document.getElementById('lvImg') && !document.getElementById('modal').classList.contains('hidden'); }
+  reader(c) {
+    const G = this.G; if (!c) return; if (this.L === false) this.L = null; this.loadLessons();
+    const les = this.lessonFor(c); this.rd = { c, p: les ? this.pageOf(c, les) : 0, zoom: false }; G.ui.closeAll();
+    const m = G.ui.showModal(`<div class="panel lessonview"><div class="ph"><h2 id="lvTitle">📖 Today’s lesson</h2><button class="x" data-close>✕</button></div><p class="sub" id="lvSub"></p><div class="lvpage" id="lvPage"><img id="lvImg" alt=""></div>
+      <div class="btns lvbar"><button class="btn" data-lv="-1">Previous page</button><b id="lvNum"></b><button class="btn" data-lv="1">Next page</button><button class="btn ghost" data-lv="zoom">🔍 Zoom</button></div></div>`, 'wide');
+    m.querySelector('.lvbar').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b || b.disabled) return; G.audio?.click?.(); if (b.dataset.lv === 'zoom') { this.rd.zoom = !this.rd.zoom; this.renderReader(); } else this.turn(+b.dataset.lv); };
+    this.renderReader();
+  }
+  renderReader() {
+    if (!this.readerOpen()) return; const $ = id => document.getElementById(id), c = this.rd.c, les = this.lessonFor(c), cl = this.cls(c), set = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+    set('lvSub', !les ? (this.L === false ? 'The lessons could not be loaded. Check the internet connection and try again.' : 'Loading today’s lesson…')
+      : cl && cl.teacher === this.me ? 'You are the teacher: the screen in the classroom and your students follow the page you show.'
+      : cl ? `${cl.name} is teaching: you see the page your teacher shows. You can also look at other pages.` : 'No class right now. You can read every page yourself.');
+    if (!les) { $('lvImg').removeAttribute('src'); set('lvNum', ''); return; }
+    const p = this.rd.p = Math.max(0, Math.min(les.n - 1, this.rd.p)), h = `📖 <span translate="no">${esc(this.title(les))}</span>`, im = $('lvImg'), src = this.src(les, p);
+    if (this.rd.h !== h) { this.rd.h = h; $('lvTitle').innerHTML = h; }
+    if (im.getAttribute('src') !== src) { im.src = src; $('lvPage').scrollTop = 0; }
+    $('lvPage').classList.toggle('zoom', this.rd.zoom); set('lvNum', `${p + 1} / ${les.n}`);
+    document.querySelector('[data-lv="-1"]').disabled = p === 0; document.querySelector('[data-lv="1"]').disabled = p >= les.n - 1;
+    if (!cl && this.view[c] !== p) { this.view[c] = p; this.drawScreen(c); } // without a class the screen shows the page you read
+  }
+  turn(d) {
+    const c = this.rd?.c, les = c && this.lessonFor(c); if (!les) return; const p = Math.max(0, Math.min(les.n - 1, this.rd.p + d)); if (p === this.rd.p) return;
+    this.rd.p = p; const cl = this.cls(c); if (cl && cl.teacher === this.me) this.send('page', { c, page: p }); this.renderReader();
+  }
+
   // ---------- whiteboards ----------
   drawBoard(c) {
     const b = this.boards[c]; if (!b) return; const cl = this.cls(c), x = b.ctx, W = 1024, H = 340, n = c.slice(1);
@@ -126,13 +205,15 @@ export class School {
 
   // ---------- every frame ----------
   update(dt) {
+    const show = !!this.myZone() && !this.G.ui.modalOpen; if (show !== this._bs) { this._bs = show; this.btn.classList.toggle('hidden', !show); }
+    if (this.here && this.L && (this._dt = (this._dt || 0) + dt) > 10) { this._dt = 0; const d = this.today(); if (d !== this._day) { this._day = d; for (const c in this.screens) this.drawScreen(c); } }
     if (!this.here || !this.doors.length) return;
     for (const d of this.doors) { const o = this.doorOpen(d.id), t = o ? d.swing * 1.55 : 0; d.a += (t - d.a) * Math.min(1, dt * 7); d.piv.rotation.y = d.a; d.col.y0 = o ? -100 : 0; }
   }
 
   // ---------- the building ----------
   build(I, poi, c) {
-    const { A, w, d, h } = c, G = this.G, col = I.col, seats = this.seats = [], g = I.group; mats(I); this.poi = poi; this.doors = []; this.boards = {};
+    const { A, w, d, h } = c, G = this.G, col = I.col, seats = this.seats = [], g = I.group; mats(I); this.poi = poi; this.doors = []; this.boards = {}; this.screens = {}; this.loadLessons();
     const box = (k, x0, y0, z0, x1, y1, z1) => A(k).box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
     // floors of the rooms over the corridor tiles
     for (const r of ROOMS) { const k = r[0][0] === 'c' && r[0].length === 2 ? 'svinyl' : { library: 'wood', office: 'wood', lobby: 'marble', gym: 'scourt' }[r[0]]; if (k) A(k).flat(r[1], r[2], r[3], r[4], 0.004, 1); }
@@ -194,7 +275,13 @@ export class School {
       const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 340; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const bm = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.2), std({ map: tex, roughness: 0.25 })); bm.position.set(cx, 1.65, z0 + 0.168); g.add(bm); this.boards[cid] = { ctx: cv.getContext('2d'), tex }; this.drawBoard(cid);
       clock(cx, 2.85, z0 + 0.12, 0); flag(cx + 3.4, 2.55, z0 + 0.1, 0, 1.0);
-      label(cid + 'in', `Classroom ${n}`, 'الفصل ' + AR_NUM[n], cx - 3.6, 2.6, z0 + 0.1, 0, '#1f5f7a', 1.8);
+      label(cid + 'in', `Classroom ${n}`, 'الفصل ' + AR_NUM[n], cx - 4.75, 3.3, z0 + 0.1, 0, '#1f5f7a', 1.8);
+      // the lesson screen: today's worksheet, its pages turned by the teacher of the class
+      box('dark', cx - 5.6, 0.56, z0 + 0.1, cx - 3.9, 2.94, z0 + 0.15);
+      const sc = document.createElement('canvas'); sc.width = 800; sc.height = 1160; const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace; stex.anisotropy = 4;
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.32), std({ map: stex, emissive: 0xffffff, emissiveMap: stex, emissiveIntensity: 0.7, roughness: 0.35 })); sm.position.set(cx - 4.75, 1.75, z0 + 0.155); g.add(sm);
+      this.screens[cid] = { ctx: sc.getContext('2d'), tex: stex }; this.drawScreen(cid);
+      I.spot(cx - 4.75, z0 + 1.2, 1.3, 'Read today’s lesson', () => this.reader(cid));
       // teacher's desk with a computer and the teacher's chair
       const tx = cx + 3.2, tz = z0 + 2.4; box('sdesk', tx - 0.8, 0.72, tz - 0.38, tx + 0.8, 0.76, tz + 0.38); box('wood', tx - 0.78, 0.05, tz + 0.3, tx + 0.78, 0.72, tz + 0.36); for (const s of [-1, 1]) box('wood', tx + s * 0.76 - 0.03, 0, tz - 0.36, tx + s * 0.76 + 0.03, 0.72, tz + 0.36); col.box(tx - 0.8, tz - 0.38, tx + 0.8, tz + 0.38, 0.8);
       pc(tx + 0.35, tz - 0.12, PI); box('white', tx - 0.6, 0.76, tz - 0.1, tx - 0.3, 0.79, tz + 0.12); chair(tx, tz - 0.85, 0, 'schair2');

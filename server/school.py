@@ -3,6 +3,8 @@
 School: real players choose to be a teacher or a student while they are inside the school. A teacher starts and ends a
 class in a classroom, writes on its whiteboard and can mute students during the class. The doors of the school are
 shared by everybody in a session. Each session (room) keeps its own school state; it is sent to everybody in it.
+Lessons: every day the classrooms show one worksheet (data/lessons.json, chosen by the day in Qatar). A class keeps
+the day it started on and the page its teacher shows, so all its students see the same page.
 
 Voice chat: the sound goes straight from browser to browser (WebRTC). The server only passes the connection messages
 between two players of the same session who both switched voice chat on, says who has voice chat on, and keeps the
@@ -38,6 +40,11 @@ if turn_urls(os.environ.get('TURN_URL')):
                 'username': os.environ.get('TURN_USER', '').strip(), 'credential': os.environ.get('TURN_PASS', '').strip()})
 
 
+def today():
+    """The day number in Qatar time (UTC+3): the lessons change at midnight in Doha."""
+    return int((time.time() + 3 * 3600) // 86400)
+
+
 def init(pois, data_dir):
     global FILE
     SCHOOLS.update(k for k, v in pois.items() if v.get('type') == 'school')
@@ -61,7 +68,7 @@ def state(r):
 
 def payload(r):
     s = state(r)
-    return {'t': 'school', 'roles': {str(k): v for k, v in s['roles'].items()}, 'classes': s['classes'], 'doors': s['doors']}
+    return {'t': 'school', 'roles': {str(k): v for k, v in s['roles'].items()}, 'classes': s['classes'], 'doors': s['doors'], 'day': today()}
 
 
 def drop(p, r=None):
@@ -100,7 +107,7 @@ def handle(p, m, clean_text):
         if m.get('d') not in DOORS:
             return 'bad request'
         s['doors'][sid + ':' + m['d']] = bool(m.get('open'))
-    elif op in ('start', 'end', 'board', 'mute'):
+    elif op in ('start', 'end', 'board', 'mute', 'page'):
         c = m.get('c')
         if c not in CLASSES:
             return 'bad request'
@@ -113,7 +120,8 @@ def handle(p, m, clean_text):
                 return '%s is teaching in this classroom.' % cl['name']
             for o in [o for o, q in s['classes'].items() if q['teacher'] == p.uid and o != k]:  # one class at a time
                 s['classes'].pop(o)
-            s['classes'][k] = {'teacher': p.uid, 'name': p.name, 'on': True, 'muted': [], 'board': cl['board'] if cl else ''}
+            s['classes'][k] = {'teacher': p.uid, 'name': p.name, 'on': True, 'muted': [], 'board': cl['board'] if cl else '',
+                               'lesson': cl.get('lesson', today()) if cl else today(), 'page': cl.get('page', 0) if cl else 0}
         else:
             if not cl or cl['teacher'] != p.uid:
                 return 'This is not your class.'
@@ -121,6 +129,11 @@ def handle(p, m, clean_text):
                 s['classes'].pop(k)
             elif op == 'board':
                 cl['board'] = clean_text(m.get('text', ''), 160)
+            elif op == 'page':
+                pg = m.get('page')
+                if not isinstance(pg, int) or isinstance(pg, bool) or not 0 <= pg < 300:
+                    return 'bad request'
+                cl['page'] = pg
             else:
                 who = m.get('who')
                 who = who if isinstance(who, list) else [who]
