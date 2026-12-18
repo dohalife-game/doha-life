@@ -180,7 +180,7 @@ export class Admin {
     } finally { this.busy = false; }
     this.show();
   }
-  freshCars() { for (const r of this.G.state.vehicles) { const v = this.G.cars.live(r.id); if (v) { v.fuel = r.fuel; v.damage = 0; v.dry = v.wreck = false; } } }
+  freshCars() { for (const r of this.G.state.vehicles) { const v = this.G.cars.live(r.id); if (v) { v.fuel = r.fuel; v.damage = 0; v.fix?.(); v.dry = v.wreck = false; } } }
 
   // appear somewhere else; the car you drive comes along
   jump(x, z, name, text = `${this.mark} ${name}`) {

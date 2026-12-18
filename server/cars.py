@@ -3,8 +3,11 @@
 The numbers come from data/life.json ("cars"). Driving itself happens on the player's device; the server limits how
 much a report can change (distance per second, damage only upwards) and does all the calculations with money.
 """
-import math, secrets, time
+import math, re, secrets, time
 from life import LIFE, action, cash_out, kind_of, num, s
+
+
+DENTS = re.compile(r'[A-Za-z0-9_-]{0,80}')
 
 
 def C():
@@ -104,6 +107,9 @@ def cuse(p, st, m, out):
     if not s.admin.power(p, 'car'):
         car['fuel'] = round(max(0, car['fuel'] - km * C()['use'][type_of(car)]), 2)
         car['damage'] = round(max(car['damage'], num(m.get('dmg', 0), 0, 100)), 1)
+        d = m.get('dents')
+        if isinstance(d, str) and DENTS.fullmatch(d) and len(d) % 5 == 0 and len(d) >= len(car.get('dents', '')):
+            car['dents'] = d  # where the car is dented: 5 letters for each dent, only more or deeper until a repair
     car.pop('at', None)
 
 
@@ -144,10 +150,11 @@ def chelp(p, st, m, out):
 def crepair(p, st, m, out):
     car = my_car(p, m.get('car'))
     s.need(inside(p, ('workshop', 'petrol', 'dealer')) or near(p, ('workshop',), 60), 'Visit a workshop')
-    s.need(car['damage'] >= 1, 'This car does not need repairs')
+    s.need(car['damage'] >= 1 or car.get('dents'), 'This car does not need repairs')
     full, pay = repair_price(car)
     cash_out(st, pay, 'Car repair')
     car['damage'] = 0
+    car.pop('dents', None)
     note(car, 'Repaired' + (' (insurance paid QAR %d)' % (full - pay) if full > pay else ''), -pay)
     out['amt'] = pay
 
@@ -270,4 +277,4 @@ def tune_price(st, car, what, val):
 
 def garage_cars(st, pid):
     """What guests may see in somebody's garage."""
-    return [{k: c.get(k) for k in ('id', 'model', 'color', 'opt')} for c in stored(st, pid)]
+    return [{k: c.get(k) for k in ('id', 'model', 'color', 'opt', 'dents')} for c in stored(st, pid)]

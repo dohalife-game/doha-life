@@ -43,10 +43,10 @@ export class Cars {
     const G = this.G, S = G.state, C = this.C, no = t => { throw Object.assign(new Error(t), { rule: true }); }, r = this.rec(m.car), now = Math.floor(Date.now() / 1000);
     if (!r) no('This is not your car'); this.fillIn(r); const pay = (n, why) => { if (n && !G.eco._payFunds(n)) no('Not enough funds (cash + bank)'); if (n) G.eco.log(-n, why); }, note = (t, n = 0) => { r.log.unshift([now, t, n]); r.log.length = Math.min(12, r.log.length); };
     switch (a) {
-      case 'cuse': r.odo = +(r.odo + m.km).toFixed(2); r.fuel = +Math.max(0, r.fuel - m.km * C.use[this.type(r)]).toFixed(2); r.damage = +Math.max(r.damage, m.dmg || 0).toFixed(1); delete r.at; return;
+      case 'cuse': r.odo = +(r.odo + m.km).toFixed(2); r.fuel = +Math.max(0, r.fuel - m.km * C.use[this.type(r)]).toFixed(2); r.damage = +Math.max(r.damage, m.dmg || 0).toFixed(1); if (typeof m.dents === 'string' && /^[A-Za-z0-9_-]{0,80}$/.test(m.dents) && m.dents.length % 5 === 0 && m.dents.length >= (r.dents || '').length) r.dents = m.dents; delete r.at; return;
       case 'cfuel': { const l = Math.min(m.l ?? 999, this.tank(r) - r.fuel); if (l < 0.05) no('The tank is full'); const n = Math.ceil(l * C.litre); pay(n, `Fuel ${l.toFixed(0)} L`); r.fuel = +(r.fuel + l).toFixed(2); return { amt: n }; }
       case 'chelp': { const i = this.insured(r); if (m.what === 'fuel') { if (r.fuel >= C.can) no('There is still fuel in the tank'); const n = i && i.share === 1 ? 0 : C.canPrice; pay(n, 'Emergency fuel'); r.fuel = C.can; return { amt: n }; } if (r.damage <= 30) no('The car drives fine. Visit a workshop for small dents'); const n = i ? 0 : C.road; pay(n, 'Roadside assistance'); r.damage = 30; note('Roadside repair', -n); return { amt: n }; }
-      case 'crepair': { if (r.damage < 1) no('This car does not need repairs'); const [full, n] = this.repairPrice(r); pay(n, 'Car repair'); r.damage = 0; note('Repaired' + (full > n ? ` (insurance paid QAR ${full - n})` : ''), -n); return { amt: n }; }
+      case 'crepair': { if (r.damage < 1 && !r.dents) no('This car does not need repairs'); const [full, n] = this.repairPrice(r); pay(n, 'Car repair'); r.damage = 0; delete r.dents; note('Repaired' + (full > n ? ` (insurance paid QAR ${full - n})` : ''), -n); return { amt: n }; }
       case 'cins': { const n = this.insPrice(r, m.plan), o = r.ins || {}, st = o.p === m.plan && o.u > now ? o.u : now; if (st > now + 30 * 86400) no('Already insured for a long time'); pay(n, 'Car insurance'); r.ins = { p: m.plan, u: st + C.insDays * 86400 }; note(C.ins[m.plan].n, -n); return { amt: n }; }
       case 'csell': { const n = this.value(r); S.vehicles = S.vehicles.filter(v => v !== r); if (S.activeCar === r.id) S.activeCar = S.vehicles[0]?.id || null; S.bank += n; S.stats.carsSold = (S.stats.carsSold || 0) + 1; G.eco.log(n, 'Sold car: ' + this.name(r)); return { amt: n }; }
       case 'cstore': if (r.at === m.prop) return; if (this.inGarage(m.prop).length >= this.room(m.prop)) no('This garage is full'); r.at = m.prop; return;
@@ -72,8 +72,8 @@ export class Cars {
     if (v.fuel <= 0 && !v.dry) { v.dry = true; G.ui.notify('⛽ The tank is empty.', [['Order emergency fuel', () => this.help(r, 'fuel')], ['Later', null]], 30); } else if (v.fuel > 0) v.dry = false;
   }
   report(v, force) { // distance, fuel and dents since the last report
-    const r = this.rec(v.recId); if (!r) return; const km = this.km; this.km = 0; this.repT = 0; if (km < 0.002 && !force && Math.round(v.damage) <= Math.round(r.damage || 0)) return; const on = this.G.eco.online;
-    const p = this.act('cuse', { car: r.id, km: +km.toFixed(4), dmg: +v.damage.toFixed(1) }, true); if (!on) v.fuel = r.fuel; return p;
+    const r = this.rec(v.recId); if (!r) return; const km = this.km; this.km = 0; this.repT = 0; if (km < 0.002 && !force && Math.round(v.damage) <= Math.round(r.damage || 0) && v.dentStr() === (r.dents || '')) return; const on = this.G.eco.online;
+    const p = this.act('cuse', { car: r.id, km: +km.toFixed(4), dmg: +v.damage.toFixed(1), dents: v.dentStr() }, true); if (!on) v.fuel = r.fuel; return p;
   }
   nearStation() { let b = null, d = 1e9; const o = this.where(); for (const p of this.G.world.pois) if (p.type === 'fuel') { const q = Math.hypot(p.x - o.x, p.z - o.z); if (q < d) { d = q; b = p; } } return b; }
   toStation() { const p = this.nearStation(); if (p) { this.G.ui.setWaypoint(p.x, p.z); this.G.ui.toast(`⛽ ${p.name} marked on your map.`); } }
@@ -115,7 +115,7 @@ export class Cars {
       const x = (k - (n - 1) / 2) * 4.3 + 0.9; for (let j = 0; j < 9; j++) B('door', x, 0.16 + j * 0.3, d / 2 - 0.05, 3.5, 0.27, 0.06); B('dark', x, 2.78, d / 2 - 0.07, 3.8, 0.16, 0.14); for (const s of [-1, 1]) { B('dark', x + s * 1.82, 1.4, d / 2 - 0.07, 0.12, 2.8, 0.14); B('line', x + s * 1.95, 0.006, -0.2, 0.08, 0.008, 6.4); } B('line', x, 0.006, 3, 3.98, 0.008, 0.08);
       for (const s of [-1, 1]) { B('strip', x + s * 1.15, h - 0.05, -0.2, 0.09, 0.05, 5.6); } B('strip', x, h - 0.05, 2.6, 2.4, 0.05, 0.09); B('strip', x, h - 0.05, -3, 2.4, 0.05, 0.09);
       const r = own ? this.inGarage(poi.id)[k] : guest.cars?.[k]; const spot = { x: x + 1.75, z: 0.2, r: 1.5 };
-      if (r) { const v = new Vehicle(G, r.model, r.color, { opt: r.opt || {} }); v.pos.set(x, 0, -0.3); v.heading = 0; v.syncMesh(); g.add(v.group); v.group.traverse(o => { o.userData.keepGeo = true; }); I.col.rbox(x, -0.3, v.spec.w, v.spec.len, 0, v.spec.h); if (own) I.spots.push({ ...spot, label: `${this.name(r)}: drive, papers, service`, action: () => this.garageMenu(r) }); else I.spots.push({ ...spot, quiet: true, label: `Look at the ${this.name(r)}`, action: () => G.ui.toast(`🚗 ${this.name(r)} · plate ${r.opt?.plate || ''}. Masha'Allah!`) }); }
+      if (r) { const v = new Vehicle(G, r.model, r.color, { opt: r.opt || {}, dents: r.dents }); v.pos.set(x, 0, -0.3); v.heading = 0; v.syncMesh(); g.add(v.group); v.group.traverse(o => { o.userData.keepGeo = true; }); I.col.rbox(x, -0.3, v.spec.w, v.spec.len, 0, v.spec.h); if (own) I.spots.push({ ...spot, label: `${this.name(r)}: drive, papers, service`, action: () => this.garageMenu(r) }); else I.spots.push({ ...spot, quiet: true, label: `Look at the ${this.name(r)}`, action: () => G.ui.toast(`🚗 ${this.name(r)} · plate ${r.opt?.plate || ''}. Masha'Allah!`) }); }
       else if (own) I.spots.push({ x, z: 0, r: 1.8, quiet: true, label: 'Empty place: bring a car here', action: () => this.bring(poi) });
     }
     // workbench, tool wall, tyres, shelf
@@ -156,8 +156,8 @@ export class Cars {
       { label: '🛠 Repair a car', sub: 'New parts and paint, as good as new', action: () => this.repairMenu() }, { label: '🎨 Customise a car', sub: 'Paint, finish, rims, tint, interior, power', action: () => this.tuneMenu() },
       { label: '🛡 Insurance', sub: 'Third-party or full cover', action: () => this.pick('🛡 Insurance', r => this.insText(r), r => this.insure(r)) }, { label: '📋 Papers and service history', action: () => this.pick('📋 Papers', r => `${r.odo.toFixed(0)} km`, r => this.papers(r)) }] }));
   }
-  repairMenu() { this.pick('🛠 Repair', r => r.damage < 1 ? 'No damage' : `${Math.round(r.damage)}% damaged · ${fmtQAR(this.repairPrice(r)[1])}${this.insured(r) ? ' with insurance' : ''}`, r => this.repair(r)); }
-  async repair(r) { const G = this.G, q = await this.act('crepair', { car: r.id }); if (!q.ok) return; G.ui.closeAll(); const v = this.live(r.id); if (v) v.damage = 0; G.audio.success(); G.ui.toast(`🔧 ${this.name(r)} is as good as new (${fmtQAR(q.d.amt)}).`); G.quests?.emit('repair'); }
+  repairMenu() { this.pick('🛠 Repair', r => r.damage < 1 && !r.dents ? 'No damage' : `${Math.max(1, Math.round(r.damage))}% damaged · ${fmtQAR(this.repairPrice(r)[1])}${this.insured(r) ? ' with insurance' : ''}`, r => this.repair(r)); }
+  async repair(r) { const G = this.G, q = await this.act('crepair', { car: r.id }); if (!q.ok) return; G.ui.closeAll(); const v = this.live(r.id); if (v) { v.damage = 0; v.fix(); } G.audio.success(); G.ui.toast(`🔧 ${this.name(r)} is as good as new (${fmtQAR(q.d.amt)}).`); G.quests?.emit('repair'); }
   insText(r) { const i = this.insured(r); return i ? `${i.n} until ${day(r.ins.u)}` : 'Not insured'; }
   insure(r) {
     const G = this.G; G.ui.menu({ title: '🛡 Insurance · ' + this.name(r), subtitle: this.insText(r) + `. Each payment covers ${this.C.insDays} days.`, items: Object.entries(this.C.ins).map(([k, i]) => ({ label: `${i.n} · ${fmtQAR(this.insPrice(r, k))}`, sub: i.text, action: async () => { const q = await this.act('cins', { car: r.id, plan: k }); if (q.ok) { G.ui.closeAll(); G.audio.cash(); G.ui.toast(`🛡 ${i.n}: insured until ${day(this.rec(r.id).ins.u)}.`); G.ui.refreshPhone('vehicles'); } } })) });

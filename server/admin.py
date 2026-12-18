@@ -193,6 +193,7 @@ def fix(p, st, m, out):
     for c in st['vehicles']:
         cars.fill_in(c, p.name)
         c['fuel'], c['damage'] = cars.tank(c), 0
+        c.pop('dents', None)
 
 
 def add_place(st, pid):

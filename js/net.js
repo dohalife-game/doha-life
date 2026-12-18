@@ -86,7 +86,7 @@ class Remote {
         G.vehicles.add(this.vehicle);
       }
       const car = this.vehicle;
-      car.pos.set(v[2], v[3], v[4]); car.heading = v[5]; car.speed = v[6]; car.steer = v[7]; const fl = v[9] | 0; car.braking = fl & 1; car.signal = fl & 2 ? 1 : fl & 4 ? -1 : 0; car.hazard = !!(fl & 8);
+      car.pos.set(v[2], v[3], v[4]); car.heading = v[5]; car.speed = v[6]; car.steer = v[7]; const fl = v[9] | 0; car.braking = fl & 1; car.signal = fl & 2 ? 1 : fl & 4 ? -1 : 0; car.hazard = !!(fl & 8); car.damage = fl & 32 ? 90 : fl & 16 ? 65 : 0; car.remote = null; car.setDents(typeof v[10] === 'string' ? v[10] : ''); car.remote = this; // the dents the owner's car has
       car.spin += car.speed * dt / car.spec.wr; for (const w of car.wheels) { w.mesh.rotation.x = car.spin; w.piv.rotation.y = w.front ? car.steer : 0; }
       car.lights = G.env.night > 0.3; car.syncMesh(); car.group.visible = visible && G.mode !== 'inside';
       car.seatWorld(_seat); this.pos.set(_seat.x, _seat.y - 0.5, _seat.z); this.yaw = car.heading;
@@ -111,7 +111,7 @@ class Remote {
 const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 function lerpVeh(a, b, k) {
   if (!a || !b || a[0] !== b[0]) return b || a;
-  return [a[0], a[1], a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k, a[5] + wrap(b[5] - a[5]) * k, b[6], b[7], b[8], b[9]];
+  return [a[0], a[1], a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k, a[5] + wrap(b[5] - a[5]) * k, b[6], b[7], b[8], b[9], b[10]];
 }
 
 // the look of the online character is remembered here, so a new offline game starts with the same person
@@ -329,7 +329,7 @@ export class Net {
     const G = this.G, P = G.player; if (!this.online || !P) return;
     const v = P.vehicle && P.state === 'drive' ? P.vehicle : null;
     const msg = { t: 's', p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], y: +P.yaw.toFixed(3), a: P.state === 'foot' ? (P.cartOn && (P.lastAnim?.mode || 'move') === 'move' ? 'cart' : P.lastAnim?.mode || 'move') : P.state === 'drive' ? (v && v.type === 'moto' ? 'ride' : 'drive') : (P.lastAnim?.mode || P.busyMode || 'move'), sp: +(P.speedH || 0).toFixed(2),
-      v: v ? [v.model.id, v.color, +v.pos.x.toFixed(2), +v.pos.y.toFixed(2), +v.pos.z.toFixed(2), +v.heading.toFixed(3), +v.speed.toFixed(2), +v.steer.toFixed(3), [v.opt.rim || '', v.opt.rimCol || '', v.opt.tint || '', v.opt.cabin || '', v.opt.plate || '', v.opt.finish || ''].join('|'), (v.braking ? 1 : 0) + (v.signal === 1 ? 2 : v.signal === -1 ? 4 : 0) + (v.hazard ? 8 : 0)] : 0,
+      v: v ? [v.model.id, v.color, +v.pos.x.toFixed(2), +v.pos.y.toFixed(2), +v.pos.z.toFixed(2), +v.heading.toFixed(3), +v.speed.toFixed(2), +v.steer.toFixed(3), [v.opt.rim || '', v.opt.rimCol || '', v.opt.tint || '', v.opt.cabin || '', v.opt.plate || '', v.opt.finish || ''].join('|'), (v.braking ? 1 : 0) + (v.signal === 1 ? 2 : v.signal === -1 ? 4 : 0) + (v.hazard ? 8 : 0) + (v.damage >= 85 ? 32 : v.damage >= 60 ? 16 : 0), ...(v.dentStr() ? [v.dentStr()] : [])] : 0,
       i: G.interiors.key(), rd: P.state === 'ride' ? P.rideId : 0 };
     if (P.state === 'ride') msg.a = 'drive'; else if (P.texting) msg.a = msg.a === 'move' ? 'phone' : msg.a === 'sit' ? 'sitphone' : msg.a;
     this.send(msg);

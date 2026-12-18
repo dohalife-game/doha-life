@@ -1288,7 +1288,7 @@ async def handle_msg(p, m):
         p.anim = str(m.get('a', 'move'))[:10]
         p.sp = float(m.get('sp', 0)) if isinstance(m.get('sp'), (int, float)) else 0
         v = m.get('v')
-        p.veh = v if isinstance(v, list) and len(v) <= 10 and len(json.dumps(v)) < 200 else 0
+        p.veh = v if isinstance(v, list) and len(v) <= 11 and len(json.dumps(v)) < 300 else 0  # v[10]: the dents of the car
         ins = m.get('i')
         was = p.inside
         p.inside, p.place = life.place(p, ins)

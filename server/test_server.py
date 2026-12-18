@@ -137,12 +137,17 @@ class Rules(unittest.TestCase):
         # driving: no more distance than possible in the time, dents never disappear by themselves
         a.drove = s.time.time() - 60; f0 = car['fuel']; do(a, a='cuse', car='car1', km=900, dmg=40); self.assertLess(car['odo'], 7); self.assertGreater(car['odo'], 5); self.assertLess(car['fuel'], f0)
         self.no(a, a='cuse', car='car1', km=-5, dmg=0); do(a, a='cuse', car='car1', km=0, dmg=0); self.assertEqual(car['damage'], 40); self.assertGreater(car['odo'], 5); self.no(a, a='cuse', car='nope', km=1)
+        # dents: 5 letters each, only more of them until a repair; anything else is ignored
+        do(a, a='cuse', car='car1', km=0, dmg=40, dents='AbCdE'); self.assertEqual(car['dents'], 'AbCdE'); do(a, a='cuse', car='car1', km=0, dmg=40, dents='')
+        for bad in ('AbCd', 'AbCd!', 'A' * 85, 5, None): do(a, a='cuse', car='car1', km=0, dmg=40, dents=bad)
+        self.assertEqual(car['dents'], 'AbCdE'); do(a, a='cuse', car='car1', km=0, dmg=40, dents='AbCdEfGh-_'); self.assertEqual(car['dents'], 'AbCdEfGh-_')
         # filling up
         a.x = a.z = 0; self.no(a, a='cfuel', car='car1', l=10); a.x, a.z = gas['x'], gas['z']; m0, f0 = funds(a), car['fuel']; do(a, a='cfuel', car='car1', l=10); self.assertEqual([funds(a), car['fuel']], [m0 - 21, round(f0 + 10, 2)])
         self.no(a, a='cfuel', car='car1', l=float('inf')); do(a, a='cfuel', car='car1'); self.assertEqual(car['fuel'], cars.tank(car)); self.no(a, a='cfuel', car='car1', l=5); self.no(a, a='chelp', car='car1', what='fuel'); car['fuel'] = 0; m0 = funds(a); do(a, a='chelp', car='car1', what='fuel'); self.assertEqual([car['fuel'], funds(a)], [C['can'], m0 - C['canPrice']])
         # repairs and insurance
         self.no(a, a='crepair', car='car1'); a.inside = shop; full, pay = cars.repair_price(car); self.assertEqual(full, pay); self.no(a, a='cins', car='car1', plan='gold'); do(a, a='cins', car='car1', plan='full'); car['damage'] = 90; full, pay = cars.repair_price(car); self.assertEqual(pay, 150); self.assertGreater(full, pay)
-        m0 = funds(a); do(a, a='crepair', car='car1'); self.assertEqual([car['damage'], funds(a)], [0, m0 - 150]); self.no(a, a='crepair', car='car1')
+        m0 = funds(a); do(a, a='crepair', car='car1'); self.assertEqual([car['damage'], funds(a), car.get('dents')], [0, m0 - 150, None]); self.no(a, a='crepair', car='car1')
+        car['dents'] = 'AbCdE'; do(a, a='crepair', car='car1'); self.assertNotIn('dents', car); self.no(a, a='crepair', car='car1')  # dents alone can be repaired
         for k in range(6):
             try: s.act(a, dict(a='cins', car='car1', plan='full'))
             except s.Fail: pass
