@@ -76,7 +76,7 @@ EARN = {  # key: (max per event, max per 10 minutes)
 DEED = {  # category: (max points per event, max events per hour)
     'greeting': (1, 40), 'prayer': (27, 14), 'fasting': (70, 8), 'kindness': (20, 12), 'charity': (25, 12),
     'feeding': (35, 12), 'helping': (70, 10), 'honesty': (60, 8), 'cleaning': (2, 80), 'elderly': (40, 10),
-    'neighbours': (30, 10), 'volunteering': (60, 6), 'quran': (5, 20), 'mosque': (15, 6),
+    'neighbours': (30, 10), 'volunteering': (60, 6), 'quran': (5, 20), 'mosque': (15, 6), 'learning': (10, 4),
 }
 SPEND_DEED_CATS = {'charity', 'mosque', 'fairness', 'neighbours', 'feeding', 'kindness'}
 QUIET_DEEDS = {'greeting', 'cleaning', 'prayer', 'quran', 'mission', 'goal'}  # not counted for "10 good deeds"
@@ -84,7 +84,7 @@ PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses',
              'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes', 'goals']
 LAZY = {'homes', 'vehicles', 'bizData'}  # bigger parts the browser never changes by itself: only sent when they changed
 SOFT = {'phone', 'look', 'presets', 'outfits', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
-        'greetDay', 'greetN', 'cleanDay', 'visitDay', 'appts', 'rx', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
+        'greetDay', 'greetN', 'cleanDay', 'visitDay', 'learnDay', 'appts', 'rx', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
 
 def new_state():
     return {

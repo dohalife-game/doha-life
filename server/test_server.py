@@ -262,6 +262,14 @@ class Rules(unittest.TestCase):
         self.assertEqual([err(a, op='page', c='c1', page=v) for v in (-1, 300, '2', True, None)], ['bad request'] * 5)
         self.assertIsNone(err(a, op='start', c='c1')); self.assertEqual(a.room.school['classes'][sid + ':c1']['page'], 3)  # starting again keeps the page
         self.assertEqual(err(a, op='page', c='c2', page=1), 'This is not your class.')
+        # lesson slides: only the teacher turns them; the students hand in once, after the slides are finished
+        self.assertEqual(err(b, op='handin', c='c1'), 'bad request'); self.assertEqual(err(b, op='slide', c='c1', slide=1), 'Only teachers can do this.')
+        self.assertEqual([err(a, op='slide', c='c1', slide=v) for v in (-1, 100, '2', True, None)], ['bad request'] * 5)
+        self.assertIsNone(err(a, op='slide', c='c1', slide=4)); cl = a.room.school['classes'][sid + ':c1']; self.assertEqual([cl['slide'], cl['done']], [4, False])
+        self.assertIsNone(err(a, op='slide', c='c1', slide=9, done=True)); self.assertIsNone(err(a, op='slide', c='c1', slide=2, done=False)); self.assertEqual([cl['slide'], cl['done']], [2, True])
+        self.assertIsNone(err(b, op='handin', c='c1')); self.assertIsNone(err(b, op='handin', c='c1')); self.assertEqual(cl['handed'], [[b.uid, b.name]])
+        self.assertEqual(err(a, op='handin', c='c1'), 'bad request'); self.assertEqual(err(b, op='handin', c='c3'), 'There is no class in this classroom now.')
+        self.assertIsNone(err(a, op='start', c='c1')); self.assertEqual(a.room.school['classes'][sid + ':c1']['handed'], [[b.uid, b.name]])  # starting again keeps them
         cl = a.room.school['classes'][sid + ':c1']
         self.assertEqual(err(a, op='start', c='c9'), 'bad request'); self.assertIsNone(err(b, op='door', d='c1', open=False)); self.assertEqual(err(b, op='door', d='zz', open=True), 'bad request')
         self.assertEqual(b.ws.out[-1]['t'], 'school'); self.assertEqual(b.ws.out[-1]['doors'], {sid + ':c1': False})

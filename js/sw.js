@@ -3,7 +3,7 @@
 // the browser sees a different sw.js, fetches only the changed files and the game switches to them together.
 const FILES = {};
 const VERSION = '';
-const APP = 'app-' + VERSION, LIB = 'engine-0.170.0';
+const APP = 'app-' + VERSION, LIB = 'engine-0.170.0', PAGES = 'lessons-1';
 const HOSTS = ['https://cdn.jsdelivr.net/npm/three@0.170.0/', 'https://fastly.jsdelivr.net/npm/three@0.170.0/', 'https://unpkg.com/three@0.170.0/'];
 const J = 'examples/jsm/', PARTS = ['package.json', 'build/three.module.js', J + 'environments/RoomEnvironment.js', J + 'math/SimplexNoise.js',
   ...['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass', 'GTAOPass', 'SMAAPass', 'Pass', 'ShaderPass', 'MaskPass'].map(n => J + 'postprocessing/' + n + '.js'),
@@ -33,6 +33,11 @@ async function install() {
   ]);
   await c.put('/files', new Response(JSON.stringify(FILES)));
 }
+// the pictures of the worksheets are big, so they are kept apart from the game files and only fetched once
+async function page(p) {
+  const c = await caches.open(PAGES), hit = await c.match(p); if (hit) return hit;
+  const r = await fetch(p); if (r.ok) { const b = await r.arrayBuffer(); await c.put(p, plain(b, r)); return plain(b, r); } return r;
+}
 async function tidy() { for (const k of await caches.keys()) if ((k.startsWith('app-') && k !== APP) || (k.startsWith('engine-') && k !== LIB)) await caches.delete(k); }
 
 addEventListener('install', e => e.waitUntil(install()));
@@ -44,6 +49,7 @@ addEventListener('fetch', e => {
   if (h && PARTS.includes(r.url.slice(h.length))) { e.respondWith(engine(r.url.slice(h.length))); return; }
   if (u.origin !== location.origin) return;
   if (u.pathname === '/version' && !u.search) { e.respondWith(new Response(VERSION)); return; } // the version on this device
+  if (/^\/data\/lessons\/\d+\/\d+\.jpg$/.test(u.pathname)) { e.respondWith(page(u.pathname)); return; } // worksheet pictures, kept once seen
   const p = u.pathname === '/index.html' ? '/' : u.pathname; if (!FILES[p]) return;
   e.respondWith(caches.open(APP).then(c => c.match(p)).then(hit => hit || fetch(r)));
 });
