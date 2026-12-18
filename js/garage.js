@@ -1,467 +1,265 @@
-// Vehicles: fictional brands, procedural 3D models, arcade physics, ownership
+// Owning cars: papers, fuel, wear, repairs, insurance, workshops, home garages, selling, headlight beam and working mirror
 import * as THREE from 'three';
 import { GeoAccum } from './geo.js';
-import { carBody } from './carbody.js';
-import { deform, undent, freeDents, decode, encode, addDent, depthFor, Debris } from './dents.js';
-import { carInterior, steeringWheel, screenMat, cabinMat, clearGlass } from './cabin.js';
-import { clamp, damp, lerp, wrapAngle, mulberry32 } from './util.js';
+import { Vehicle, catalog, CATALOG, PAINTS, TINTS, RIMS, RIMCOL, CABIN, FINISHES, SPECS } from './vehicles.js';
+import { clamp, fmtQAR } from './util.js';
+import * as T from './textures.js';
 
-export const SPECS = {
-  sedan: { len: 4.8, w: 1.86, h: 1.45, wr: 0.34, wb: 2.8, max: 52, accel: 7.5, brake: 15, steer: 0.62, grip: 8, seat: [0.38, 0.42, -0.15], offroad: 0.6 },
-  luxury: { len: 5.1, w: 1.92, h: 1.48, wr: 0.36, wb: 3.05, max: 60, accel: 9, brake: 16, steer: 0.58, grip: 8.5, seat: [0.4, 0.44, -0.1], offroad: 0.6 },
-  suv: { len: 5.0, w: 2.0, h: 1.9, wr: 0.42, wb: 2.9, max: 48, accel: 7, brake: 14, steer: 0.6, grip: 7.5, seat: [0.42, 0.72, -0.05], offroad: 1 },
-  sports: { len: 4.5, w: 1.9, h: 1.25, wr: 0.34, wb: 2.65, max: 74, accel: 12, brake: 18, steer: 0.6, grip: 10, seat: [0.38, 0.28, -0.35], offroad: 0.5 },
-  super: { len: 4.6, w: 2.0, h: 1.12, wr: 0.35, wb: 2.75, max: 92, accel: 15.5, brake: 20, steer: 0.58, grip: 11, seat: [0.4, 0.22, -0.25], offroad: 0.45 },
-  pickup: { len: 5.3, w: 1.95, h: 1.85, wr: 0.4, wb: 3.2, max: 45, accel: 6.5, brake: 13, steer: 0.58, grip: 7, seat: [0.42, 0.7, 0.2], offroad: 1 },
-  taxi: { len: 4.8, w: 1.86, h: 1.45, wr: 0.34, wb: 2.8, max: 50, accel: 7.5, brake: 15, steer: 0.62, grip: 8, seat: [0.38, 0.42, -0.15], offroad: 0.6 },
-  bus: { len: 12, w: 2.55, h: 3.2, wr: 0.52, wb: 6.4, max: 26, accel: 3, brake: 8, steer: 0.55, grip: 6, seat: [0.7, 1.1, 5.0], offroad: 0.4 },
-  moto: { len: 2.1, w: 0.8, h: 1.2, wr: 0.32, wb: 1.42, max: 64, accel: 13, brake: 15, steer: 0.7, grip: 9, seat: [0, 0.95, -0.3], offroad: 0.7 }, // seat: the top of the saddle
-};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const RIM_NAME = { classic: 'Classic 5-spoke', sport: 'Sport 10-spoke', mesh: 'Mesh', deep: 'Deep dish', multi: 'Fine multi-spoke', turbine: 'Turbine', cross: 'Cross-spoke' };
+const FIN_NAME = { gloss: 'Gloss', metallic: 'Metallic flake', pearl: 'Pearl', matte: 'Satin matte', chrome: 'Mirror chrome' };
+const day = t => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export const CATALOG = [
-  { id: 'oryx_sedra', brand: 'Oryx', name: 'Sedra', type: 'sedan', price: 85000, desc: 'Reliable family sedan' },
-  { id: 'lusail_grand', brand: 'Lusail', name: 'Grand Majestic', type: 'luxury', price: 450000, desc: 'Executive luxury saloon' },
-  { id: 'dhow_majlis', brand: 'Dhow Motors', name: 'Majlis V8', type: 'suv', price: 230000, desc: 'Legendary full-size SUV' },
-  { id: 'dhow_fox', brand: 'Dhow Motors', name: 'Desert Fox', type: 'suv', price: 270000, desc: 'Dune-bashing off-roader' },
-  { id: 'falcon_gt', brand: 'Falcon', name: 'GT Shaheen', type: 'sports', price: 380000, desc: 'Twin-turbo sports coupe' },
-  { id: 'falcon_saqr', brand: 'Falcon', name: 'Saqr Hyper', type: 'super', price: 1250000, desc: 'Mid-engine supercar' },
-  { id: 'sidra_hauler', brand: 'Sidra', name: 'Hauler', type: 'pickup', price: 120000, desc: 'Tough work pickup' },
-  { id: 'gazelle_600', brand: 'Gazelle', name: '600 RR', type: 'moto', price: 45000, desc: 'Sport motorcycle' },
-  { id: 'rawa_taxi', brand: 'Rawa', name: 'Taxi', type: 'taxi', price: 0, hidden: true },
-  { id: 'majd_coach', brand: 'Al Majd', name: 'City Bus', type: 'bus', price: 0, hidden: true },
-];
-export const catalog = id => CATALOG.find(c => c.id === id);
-export const PAINTS = ['#f4f4f2', '#111214', '#8a8f96', '#c7cbd0', '#1d3557', '#7a1018', '#0f5c4a', '#b5893c', '#5a4a3a', '#2b5c8a', '#d9d2c3', '#4b0f2e', '#e6a817', '#c4471b', '#2e6f5e', '#5c2a6b', '#9db4c0', '#2f3b2a', '#e9dcc0', '#0b3c5d'];
-
-const PROFILES = {
-  sedan: { lower: [[-2.38, 0.32], [-1.82, 0.32], 'A-1.38', [-0.94, 0.32], [0.94, 0.32], 'A1.42', [1.86, 0.32], [2.38, 0.33], [2.43, 0.55], [2.32, 0.78], [0.95, 0.9], [-1.35, 0.95], [-2.3, 0.92], [-2.42, 0.62]], cabin: [[1.0, 0.88], [0.0, 1.42], [-0.95, 1.43], [-1.82, 0.93]], cw: 0.86 },
-  luxury: { lower: [[-2.52, 0.33], [-1.95, 0.33], 'A-1.5', [-1.05, 0.33], [1.1, 0.33], 'A1.55', [2.0, 0.33], [2.53, 0.34], [2.57, 0.6], [2.45, 0.82], [1.05, 0.93], [-1.45, 0.98], [-2.42, 0.95], [-2.56, 0.64]], cabin: [[1.1, 0.91], [0.05, 1.46], [-1.1, 1.47], [-1.95, 0.96]], cw: 0.86 },
-  suv: { lower: [[-2.48, 0.42], [-2.0, 0.42], 'A-1.48', [-0.98, 0.42], [0.98, 0.42], 'A1.45', [1.95, 0.42], [2.5, 0.45], [2.53, 0.75], [2.45, 1.08], [1.45, 1.14], [-2.35, 1.17], [-2.52, 1.1]], cabin: [[1.5, 1.12], [0.85, 1.83], [-2.28, 1.86], [-2.42, 1.16]], cw: 0.9 },
-  sports: { lower: [[-2.24, 0.25], [-1.78, 0.25], 'A-1.33', [-0.88, 0.25], [0.88, 0.25], 'A1.33', [1.78, 0.25], [2.25, 0.27], [2.28, 0.45], [2.15, 0.64], [0.7, 0.82], [-1.25, 0.88], [-2.2, 0.85], [-2.28, 0.5]], cabin: [[0.75, 0.8], [-0.12, 1.24], [-0.82, 1.24], [-1.95, 0.87]], cw: 0.8 },
-  super: { lower: [[-2.3, 0.2], [-1.85, 0.2], 'A-1.38', [-0.9, 0.2], [0.95, 0.2], 'A1.4', [1.85, 0.2], [2.3, 0.22], [2.34, 0.36], [2.2, 0.55], [0.5, 0.76], [-1.0, 0.86], [-2.25, 0.8], [-2.33, 0.45]], cabin: [[0.55, 0.74], [-0.32, 1.12], [-0.95, 1.1], [-2.0, 0.84]], cw: 0.78 },
-  pickup: { lower: [[-2.62, 0.4], [-2.1, 0.4], 'A-1.6', [-1.1, 0.4], [1.12, 0.4], 'A1.6', [2.08, 0.4], [2.62, 0.43], [2.66, 0.7], [2.6, 1.06], [1.4, 1.15], [-2.62, 1.15], [-2.66, 0.62]], cabin: [[1.4, 1.13], [0.85, 1.82], [-0.32, 1.84], [-0.4, 1.14]], cw: 0.9 },
-};
-PROFILES.taxi = PROFILES.sedan;
-
-function profileShape(list, wr, wy) {
-  const s = new THREE.Shape(); let first = true;
-  const pts = [];
-  for (const p of list) {
-    if (typeof p === 'string') { const cx = parseFloat(p.slice(1)), r = wr + 0.07; for (let k = 0; k <= 10; k++) { const a = Math.PI - k / 10 * Math.PI; pts.push([cx + Math.cos(a) * r, wy + Math.sin(a) * r * 0.98]); } }
-    else pts.push(p);
-  }
-  for (const [x, y] of pts) { if (first) { s.moveTo(x, y); first = false; } else s.lineTo(x, y); }
-  s.closePath();
-  return s;
-}
-
-const geoCache = {};
-const sharedMats = {
-  glass: new THREE.MeshStandardMaterial({ color: 0x0d1720, metalness: 0.9, roughness: 0.05, transparent: true, opacity: 0.82, envMapIntensity: 1.5 }),
-  trim: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6, metalness: 0.3 }),
-  chrome: new THREE.MeshStandardMaterial({ color: 0xdadde0, roughness: 0.12, metalness: 1 }),
-  head: new THREE.MeshStandardMaterial({ color: 0xe8eef5, emissive: 0xfff4dc, emissiveIntensity: 0.2, roughness: 0.1 }),
-  tail: new THREE.MeshStandardMaterial({ color: 0x550608, emissive: 0xff1010, emissiveIntensity: 0.3, roughness: 0.2 }),
-  brake: new THREE.MeshStandardMaterial({ color: 0xaa0505, emissive: 0xff0500, emissiveIntensity: 2, roughness: 0.2 }),
-  blink: new THREE.MeshStandardMaterial({ color: 0x7a4a10, emissive: 0xff9a1a, emissiveIntensity: 0, roughness: 0.3 }),
-  amber: new THREE.MeshStandardMaterial({ color: 0x9a6220, roughness: 0.3 }),
-  wheel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.4 }),
-  taxiSign: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2b0, emissiveIntensity: 0.8 }),
-  hazard: new THREE.MeshStandardMaterial({ color: 0x553300, emissive: 0xffa000, emissiveIntensity: 0 }),
-};
-export { sharedMats };
-const paintCache = new Map();
-export const FINISHES = { gloss: {}, metallic: { metalness: 0.85, roughness: 0.28, clearcoatRoughness: 0.04, envMapIntensity: 1.25 }, pearl: { metalness: 0.45, roughness: 0.22, iridescence: 0.35, iridescenceIOR: 1.5, iridescenceThicknessRange: [300, 380], sheen: 0.5, sheenColor: 0xffffff, sheenRoughness: 0.3 }, matte: { metalness: 0.35, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.65 }, chrome: { metalness: 1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.7 } };
-export function paintMat(hex, fin = 'gloss') {
-  const k = hex + fin; if (!paintCache.has(k)) paintCache.set(k, new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, ...(FINISHES[fin] || {}) }));
-  return paintCache.get(k);
-}
-
-function extrude(shape, depth, bevel = 0.06) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 4 });
-  g.translate(0, 0, -depth / 2); g.rotateY(-Math.PI / 2);
-  return g;
-}
-
-function wheelGeo(r, width, rim0 = 'classic', rc = '#b8bcc2') {
-  const k = r.toFixed(2) + width + rim0 + rc;
-  if (geoCache['w' + k]) return geoCache['w' + k];
-  const parts = [];
-  const add = (g, color) => { const n = g.index ? g.toNonIndexed() : g; const c = new THREE.Color(color); const cols = []; for (let i = 0; i < n.attributes.position.count; i++) cols.push(c.r, c.g, c.b); n.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); if (n.attributes.uv) n.deleteAttribute('uv'); parts.push(n); };
-  const tire = new THREE.CylinderGeometry(r, r, width, 20); tire.rotateZ(Math.PI / 2); add(tire, '#1a1a1a');
-  const tread = new THREE.TorusGeometry(r - 0.03, 0.05, 6, 20); tread.rotateY(Math.PI / 2); add(tread, '#222');
-  const rim = new THREE.CylinderGeometry(r * 0.64, r * 0.64, width + 0.01, 16); rim.rotateZ(Math.PI / 2); add(rim, '#3a3c40'); const lip = new THREE.TorusGeometry(r * 0.64, 0.016, 6, 24); lip.rotateY(Math.PI / 2); for (const e of [-1, 1]) { const l = lip.clone(); l.translate(e * width / 2, 0, 0); add(l, rc); }
-  const ns = { classic: 5, sport: 10, mesh: 9, deep: 4, multi: 15, turbine: 11, cross: 6 }[rim0], wd = { classic: 0.06, sport: 0.026, mesh: 0.02, deep: 0.1, multi: 0.013, turbine: 0.04, cross: 0.05 }[rim0]; for (let s = 0; s < ns; s++) { const sp = new THREE.BoxGeometry(width + (rim0 === 'deep' ? -0.04 : 0.03), r * 1.24, wd); if (rim0 === 'mesh' || rim0 === 'turbine' || rim0 === 'cross') sp.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, { mesh: 0.12, turbine: 0.42, cross: s % 2 ? 0.3 : -0.3 }[rim0])); sp.rotateX(s / ns * Math.PI); add(sp, rc); } const disc = new THREE.CylinderGeometry(r * 0.46, r * 0.46, width * 0.5, 18); disc.rotateZ(Math.PI / 2); add(disc, '#777b80');
-  const hub = new THREE.CylinderGeometry(r * 0.16, r * 0.16, width + 0.05, 8); hub.rotateZ(Math.PI / 2); add(hub, '#888');
-  const g = new THREE.BufferGeometry();
-  const merge = (name, n) => { const arr = []; for (const p of parts) arr.push(...p.attributes[name].array); g.setAttribute(name, new THREE.Float32BufferAttribute(arr, n)); };
-  merge('position', 3); merge('normal', 3); merge('color', 3);
-  geoCache['w' + k] = g; return g;
-}
-
-const tints = new Map();
-export const TINTS = { none: 0.28, light: 0.5, dark: 0.78, black: 0.94 }, RIMS = ['classic', 'sport', 'mesh', 'deep', 'multi', 'turbine', 'cross'], RIMCOL = ['#b8bcc2', '#1a1b1d', '#c79a3a', '#7a1018', '#f0f0ee', '#5d6670', '#8a5a34', '#1d3557'], CABIN = ['#22201f', '#b79a72', '#6b2a22', '#d9d2c4', '#17243a', '#7a2230', '#4a4f55', '#3b4a3a'];
-const glassM = t => { if (!tints.has(t)) tints.set(t, new THREE.MeshPhysicalMaterial({ color: 0x10181d, metalness: 0.1, roughness: 0.03, transparent: true, opacity: TINTS[t] ?? 0.5, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false })); return tints.get(t); };
-const plates = new Map();
-function plateM(txt) { if (plates.size > 60) { const [k, m] = plates.entries().next().value; plates.delete(k); m.map.dispose(); m.dispose(); } if (!plates.has(txt)) { const c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d'); x.fillStyle = '#f6f6f2'; x.fillRect(0, 0, 256, 72); x.fillStyle = '#8a1538'; x.fillRect(0, 0, 58, 72); x.fillStyle = '#fff'; x.font = 'bold 19px Segoe UI, Arial'; x.textAlign = 'center'; x.fillText('قطر', 29, 30); x.font = 'bold 13px Segoe UI, Arial'; x.fillText('QATAR', 29, 54); x.fillStyle = '#151515'; x.font = 'bold 48px Segoe UI, Arial'; x.fillText(txt, 156, 53); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; plates.set(txt, new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); } return plates.get(txt); }
-function interior(type, colour) { // made when the first car of this type and cabin colour comes close
-  const k = 'in' + type + colour; return geoCache[k] || (geoCache[k] = carInterior(type, SPECS[type], geoCache[type].fn, colour));
-}
-// head and shoulders of a driver, for traffic
-function driverGeo(type) { const k = 'dr' + type; if (geoCache[k]) return geoCache[k]; const S = SPECS[type], a = new GeoAccum(), [x, y, z] = S.seat; a.place(new THREE.SphereGeometry(0.125, 12, 10), x, y + 0.79, z - 0.05, 0, 0.95, 1.12, 1.05); a.place(new THREE.SphereGeometry(0.2, 12, 8), x, y + 0.45, z - 0.06, 0, 1.15, 1.3, 0.68); const n = a.count; a.place(new THREE.SphereGeometry(0.095, 12, 10), x, y + 0.775, z + 0.035, 0, 0.85, 1.12, 0.8); const g = a.toGeometry(), m = g.attributes.position.count, c = new Float32Array(m * 3); for (let i = 0; i < m; i++) c.set(i < n ? [0.85, 0.84, 0.8] : [0.4, 0.2, 0.11], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geoCache[k] = g; }
-let driverM = null;
-
-function buildCarGeometry(type) {
-  if (geoCache[type]) return geoCache[type];
-  const S = SPECS[type], P = PROFILES[type];
-  const out = {};
-  if (type === 'bus') {
-    const body = new GeoAccum();
-    body.box(0, 0.85, 0, S.w, 1.1, S.len - 0.1); body.box(0, 2.95, 0, S.w, 0.5, S.len - 0.1);
-    for (let z = -S.len / 2 + 0.6; z < S.len / 2; z += 1.5) { body.box(S.w / 2 - 0.02, 1.95, z, 0.06, 1.5, 0.14); body.box(-S.w / 2 + 0.02, 1.95, z, 0.06, 1.5, 0.14); }
-    out.body = body.toGeometry();
-    const gl = new GeoAccum(); gl.box(0, 1.95, 0, S.w - 0.04, 1.5, S.len - 0.12); out.glass = gl.toGeometry();
-    const tr = new GeoAccum(); tr.box(0, 0.35, 0, S.w + 0.02, 0.3, S.len); out.trim = tr.toGeometry();
-  } else if (type === 'moto') {
-    const body = new GeoAccum();
-    body.place(new THREE.SphereGeometry(0.22, 10, 8), 0, 0.85, 0.15, 0, 1, 0.8, 1.6);
-    body.box(0, 0.62, -0.05, 0.22, 0.28, 0.9);
-    body.place(new THREE.ConeGeometry(0.25, 0.7, 8), 0, 0.72, 0.75, 0, 1, 1, 1, null, Math.PI / 2 + 0.3);
-    body.box(0, 0.8, -0.65, 0.18, 0.12, 0.6);
-    out.body = body.toGeometry();
-    const tr = new GeoAccum();
-    tr.box(0, 0.9, -0.3, 0.26, 0.1, 0.6); // seat
-    tr.place(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 6), 0, 1.05, 0.5, 0, 1, 1, 1, null, 0, Math.PI / 2);
-    tr.place(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 6), 0, 0.68, 0.55, 0, 1, 1, 1, null, -0.45);
-    tr.place(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), 0, 0.5, -0.45, 0, 1, 1, 1, null, 1.2);
-    out.trim = tr.toGeometry();
-    const gl = new GeoAccum(); gl.box(0, 1.08, 0.62, 0.3, 0.2, 0.04, 0); out.glass = gl.toGeometry();
-  } else {
-    const lower = extrude(profileShape(P.lower, S.wr, S.wr), S.w - 0.12);
-    const cabinShape = profileShape(P.cabin);
-    const cab = extrude(cabinShape, (S.w - 0.12) * P.cw, 0.04);
-    out.glass = cab;
-    const body = new GeoAccum();
-    body.addGeometry(lower, new THREE.Matrix4());
-    // roof panel + pillars
-    const c = P.cabin, cw = (S.w - 0.12) * P.cw;
-    const roofF = c[1], roofR = c[2];
-    const rl = roofF[0] - roofR[0];
-    body.box(0, (roofF[1] + roofR[1]) / 2 + 0.03, (roofF[0] + roofR[0]) / 2, cw + 0.1, 0.07, rl + 0.08);
-    const pillar = (a, b, wdt) => {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      for (const sx of [-1, 1]) body.place(new THREE.BoxGeometry(0.07, 0.07, len), sx * (cw / 2 + 0.03), (a[1] + b[1]) / 2, (a[0] + b[0]) / 2, 0, 1, 1, 1, null, -ang, 0);
-      void wdt;
-    };
-    pillar(c[0], c[1]); pillar(c[2], c[3]);
-    const bx = (c[0][0] + c[3][0]) / 2 - 0.1;
-    for (const sx of [-1, 1]) body.box(sx * (cw / 2 + 0.03), (c[0][1] + roofF[1]) / 2 + 0.03, bx, 0.07, roofF[1] - c[0][1] + 0.05, 0.12);
-    if (type === 'pickup') { body.box(0, 1.0, -1.55, S.w - 0.1, 0.32, 2.1); }
-    out.body = body.toGeometry();
-    const tr = new GeoAccum();
-    const fz = S.len / 2, lowY = P.lower[1][1];
-    tr.box(0, lowY + 0.12, fz + 0.02, S.w - 0.2, 0.18, 0.12);           // front bumper lip
-    tr.box(0, lowY + 0.12, -fz - 0.02, S.w - 0.2, 0.18, 0.12);          // rear
-    tr.box(0, lowY + 0.35, fz + 0.03, S.w * 0.45, 0.16, 0.06);           // grille
-    for (const sx of [-1, 1]) tr.box(sx * (S.w / 2 + 0.06), c[0][1] + 0.1, c[0][0] - 0.25, 0.14, 0.09, 0.18); // mirrors
-    if (type === 'pickup') tr.box(0, 1.17, -1.55, S.w - 0.3, 0.02, 2.0);
-    out.trim = tr.toGeometry();
-    // front-left door panel (hinge at front edge) for the enter/exit animation
-    const dl = 1.05, dh = c[0][1] - lowY - 0.05;
-    const dg = new THREE.BoxGeometry(0.05, dh, dl); dg.translate(0, 0, -dl / 2);
-    out.door = dg; out.doorPos = [S.w / 2 - 0.02, lowY + dh / 2 + 0.03, c[0][0] - 0.05];
-  }
-  // lights
-  const hl = new GeoAccum(), tl = new GeoAccum();
-  if (type === 'moto') { hl.box(0, 0.95, 0.95, 0.16, 0.1, 0.05); tl.box(0, 0.85, -0.98, 0.14, 0.06, 0.04); }
-  else if (type === 'bus') { for (const sx of [-1, 1]) { hl.box(sx * (S.w / 2 - 0.3), 0.7, S.len / 2, 0.4, 0.16, 0.06); tl.box(sx * (S.w / 2 - 0.2), 0.9, -S.len / 2, 0.2, 0.4, 0.06); } }
-  else {
-    const Pl = PROFILES[type].lower; const front = Pl.find(p => typeof p !== 'string' && p[0] > S.len / 2 - 0.15 && p[1] > 0.5) || [S.len / 2, 0.7];
-    for (const sx of [-1, 1]) {
-      hl.box(sx * (S.w / 2 - 0.32), front[1] + 0.02, S.len / 2 + 0.02, 0.42, 0.11, 0.08);
-      tl.box(sx * (S.w / 2 - 0.25), (type === 'suv' || type === 'pickup') ? 0.95 : 0.78, -S.len / 2 - 0.03, 0.4, 0.12, 0.06);
-    }
-  }
-  out.head = hl.toGeometry(); out.tail = tl.toGeometry(); out.sig = [-1, 1].map(s => { const a = new GeoAccum(); const y = type === 'moto' ? 0.9 : type === 'bus' ? 0.7 : type === 'suv' || type === 'pickup' ? 0.82 : 0.64, x = s * (S.w / 2 - (type === 'moto' ? 0.2 : 0.12)); a.box(x, y, S.len / 2 + 0.01, 0.15, 0.06, 0.07); a.box(x, y + 0.05, -S.len / 2 - 0.02, 0.13, 0.08, 0.06); return a.toGeometry(); });
-  if (PROFILES[type]) { const a = new GeoAccum(), p = PROFILES[type], lo = p.lower[1][1], be = p.cabin[0][1]; for (const s of [-1, 1]) { for (const z of [p.cabin[0][0] - 0.06, p.cabin[0][0] - 1.12, type === 'sports' || type === 'super' || type === 'pickup' ? null : p.cabin[0][0] - 2.05]) if (z !== null) a.box(s * (S.w / 2 + 0.003), (lo + be) / 2, z, 0.006, be - lo - 0.12, 0.014); a.box(s * (S.w / 2 + 0.012), be - 0.16, p.cabin[0][0] - 0.95, 0.03, 0.025, 0.17); a.box(s * (S.w / 2 + 0.006), lo + 0.1, 0, 0.02, 0.07, S.wb - 0.9); } a.box(0, lo + 0.03, -S.len / 2 + 0.06, S.w * 0.7, 0.1, 0.16); for (const s of [-1, 1]) a.place(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 10), s * S.w * 0.28, lo + 0.04, -S.len / 2 - 0.05, 0, 1, 1, 1, null, Math.PI / 2); out.lines = a.toGeometry(); }
-  const nb = carBody(type, S); if (nb) { Object.assign(out, nb); delete out.lines; S.drop = S.seat[1] - 0.19 - nb.fn.d.yb; }
-  geoCache[type] = out; return out;
-}
-
-let vid = 0;
-export class Vehicle {
-  constructor(G, modelId, color, opts = {}) {
-    this.G = G; this.id = opts.id || ('v' + (++vid));
-    this.model = catalog(modelId) || CATALOG[0];
-    this.type = this.model.type; this.spec = SPECS[this.type];
-    this.color = color || PAINTS[0];
-    this.opt = opts.opt || {}; this.lod = !!opts.lod; this.signal = 0;
-    this.owned = !!opts.owned; this.ai = null; this.parked = !!opts.parked;
-    this.pos = new THREE.Vector3(); this.heading = 0; this.speed = 0; this.vLat = 0; this.steer = 0;
-    this.yv = 0; this.pitch = 0; this.roll = 0; this.damage = opts.damage || 0; this.health = 100;
-    this.lights = null; this.braking = 0; this.hazard = false; this.rpm = 0;
-    this.dents = decode(opts.dents || '', this.spec); this._dc = null; this.broken = {};
-    this.build(); if (this.dents.length) deform(this);
-  }
-  build() {
-    const S = this.spec, g = buildCarGeometry(this.type);
-    this.group = new THREE.Group();
-    this.body = new THREE.Group(); this.group.add(this.body);
-    const paint = this.type === 'taxi' ? paintMat('#1a9a9a') : paintMat(this.color, this.opt.finish);
-    const mk = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; this.body.add(m); return m; };
-    this.paint = paint; const bm = mk(this.lod && g.bodyL || g.body, paint); const gm = this.glass = mk(g.glass, g.fn && !this.lod ? glassM(this.opt.tint || 'light') : g.fn ? glassM('dark') : sharedMats.glass, false); gm.renderOrder = 3; const tm = mk(g.trim, this.type === 'bus' ? paintMat('#c9c3b5') : sharedMats.trim);
-    this.headMesh = mk(g.head, sharedMats.head, false);
-    this.tailMesh = mk(g.tail, sharedMats.tail, false); this.sig = g.sig.map(q => mk(q, sharedMats.amber, false)); const lm = g.lines ? mk(g.lines, sharedMats.trim, false) : null;
-    this.skin = this.type === 'moto' ? null : [bm, gm, tm, this.headMesh, this.tailMesh, ...this.sig, lm].filter(Boolean); this.plates = []; // the parts that dent
-    if (g.fn && !this.lod) { const q = this.inside = interior(this.type, this.opt.cabin || CABIN[0]); mk(q.cabin, cabinMat, false); mk(q.screen, screenMat(), false); const w = this.wheelMesh = mk(steeringWheel(), sharedMats.trim, false); w.position.set(...q.wp); w.rotation.x = 0.35; }
-    if (PROFILES[this.type] && !this.lod) { const t = this.opt.plate || String(100000 + Math.floor(Math.abs(Math.sin(this.id.length * 7.1 + (this.opt.seed || Math.random() * 1e4))) * 899999)), pg = geoCache.plate || (geoCache.plate = new THREE.PlaneGeometry(0.52, 0.146)); for (const s of [-1, 1]) { const m = mk(pg, plateM(t), false); this.plates.push(m); m.position.set(0, s > 0 ? g.plate[0] : g.plate[1], s * (S.len / 2 + 0.045)); if (s < 0) m.rotation.y = Math.PI; } }
-    if (g.door) {
-      this.doorPivot = new THREE.Group(); this.doorPivot.position.set(...g.doorPos);
-      const d = new THREE.Mesh(g.door, paint); d.castShadow = true; this.doorPivot.add(d); this.body.add(this.doorPivot);
-    }
-    if (this.type === 'taxi') {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.3), sharedMats.taxiSign); s.position.set(0, 1.56, -0.35); this.body.add(s);
-    }
-    // wheels
-    this.wheels = [];
-    const wg = wheelGeo(S.wr, this.type === 'moto' ? 0.14 : this.type === 'bus' ? 0.3 : 0.24, this.opt.rim, this.opt.rimCol);
-    const pos = this.type === 'moto' ? [[0, S.wb / 2], [0, -S.wb / 2]] : [[S.w / 2 - 0.15, S.wb / 2], [-(S.w / 2 - 0.15), S.wb / 2], [S.w / 2 - 0.15, -S.wb / 2], [-(S.w / 2 - 0.15), -S.wb / 2]];
-    for (const [x, z] of pos) {
-      const piv = new THREE.Group(); piv.position.set(x, S.wr, z);
-      const w = new THREE.Mesh(wg, sharedMats.wheel); w.castShadow = true; piv.add(w);
-      this.group.add(piv); this.wheels.push({ piv, mesh: w, front: z > 0 });
-    }
-    this.spin = 0;
-  }
-  place(x, z, heading) {
-    this.pos.set(x, this.G.world.heightAt(x, z), z); this.heading = heading;
-    this.syncMesh();
-  }
-  get forward() { return { x: Math.sin(this.heading), z: Math.cos(this.heading) }; }
-  // how a driver sits here: hip height above the floor, and where the steering wheel is (measured from the figure's feet point)
-  get sit() { const S = this.spec, w = this.inside?.wp; if (this.type === 'moto') return { bars: [0.31, 1.06 - S.seat[1] + 0.5, 0.5 - S.seat[2]] }; return { drop: S.drop, wheel: w ? [w[1] - S.seat[1] + 0.5, w[2] - S.seat[2], clamp(this.steer * 2.2, -1.1, 1.1)] : null }; } // bars: the grips of a motorbike, from the rider's feet
-  addDriver() { if (!geoCache[this.type]?.fn || this.driver) return; driverM ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }); this.driver = new THREE.Mesh(driverGeo(this.type), driverM); this.body.add(this.driver); }
-  // driver's view: clear glass and a moving needle
-  cockpit(on) {
-    if (!this.inside) return; const tint = glassM(this.opt.tint || 'light'), m = on ? clearGlass : tint; if (this.glass.material !== m) this.glass.material = m;
-    if (on && !this.needle) { const g = new THREE.BoxGeometry(0.0022, 0.037, 0.0015); g.translate(0, 0.0165, 0); this.needle = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff5a36 })); this.needle.position.set(...this.inside.needle); this.body.add(this.needle); }
-    if (this.needle) { this.needle.visible = on; this.needle.rotation.z = Math.PI * 0.75 * (2 * clamp(Math.abs(this.speed) * 3.6 / 280, 0, 1) - 1); }
-  }
-  seatWorld(out) {
-    const s = this.spec.seat, c = Math.cos(this.heading), sn = Math.sin(this.heading);
-    out.set(this.pos.x + s[0] * c + s[2] * sn, this.pos.y + s[1], this.pos.z - s[0] * sn + s[2] * c);
-    return out;
-  }
-  doorWorld(out) {
-    const S = this.spec; const lx = S.w / 2 + 0.75, lz = S.seat[2] + 0.1;
-    const c = Math.cos(this.heading), sn = Math.sin(this.heading);
-    out.set(this.pos.x + lx * c + lz * sn, this.pos.y, this.pos.z - lx * sn + lz * c);
-    return out;
-  }
-  syncMesh() {
-    this.group.position.copy(this.pos);
-    this.group.rotation.set(0, this.heading, 0);
-    this.body.rotation.set(this.pitch, 0, this.roll);
-    this.body.position.y = this.yv; const tm = this.braking ? sharedMats.brake : sharedMats.tail; if (this.tailMesh.material !== tm) this.tailMesh.material = tm; const bl = sharedMats.blink, hz = this.hazard ? 2 : this.signal; for (const k of [0, 1]) { const on = hz === 2 || hz === (k ? -1 : 1), m = on ? bl : sharedMats.amber; if (this.sig[k].material !== m) this.sig[k].material = m; } if (this.wheelMesh) this.wheelMesh.rotation.z = this.steer * 3.4;
-  }
-
-  // ctl: {throttle, brake, steer(-1..1, +left), handbrake}
-  drive(dt, ctl) {
-    const S = this.spec, W = this.G.world, A = this.G.admin, mine = !!A && this.G.player.vehicle === this, boost = mine && A.has('turbo'); // powers of the admin
-    const broken = !(mine && A.has('car')) && (this.damage >= 100 || this.fuel === 0);
-    let thr = broken ? 0 : ctl.throttle, brk = ctl.brake;
-    const desert = W.desertH(this.pos.x, this.pos.z) > 0.3;
-    const maxV = (boost ? Math.min(125, S.max * 1.8) : S.max) * (desert ? S.offroad : 1), push = boost ? S.accel * 2.2 : S.accel, stop = boost ? S.brake * 1.8 : S.brake;
-    let a = 0;
-    if (thr > 0) { if (this.speed < -0.5) a += stop * thr; else a += push * thr * Math.max(0, 1 - (this.speed / maxV) ** 2); }
-    if (brk > 0) { if (this.speed > 0.5) a -= stop * brk; else a -= S.accel * 0.6 * brk * (this.speed > -14 ? 1 : 0); }
-    a -= this.speed * (desert ? 0.12 : 0.035) + Math.sign(this.speed) * (desert ? 1.2 : 0.25);
-    if (ctl.handbrake) a -= Math.sign(this.speed) * 6;
-    if (Math.abs(this.speed) < 0.3 && !thr && !brk) { this.speed = 0; a = 0; }
-    this.speed += a * dt;
-    this.braking = brk > 0 && this.speed > 0.5 ? 1 : 0;
-    // steering (+steer = left turn)
-    const v2 = this.speed * this.speed, maxSteer = Math.min(S.steer / (1 + Math.abs(this.speed) * 0.045), this.G.player.vehicle === this && v2 > 1 ? Math.atan(26 * S.wb / v2) : 9); // your own car: fast turns stay safe
-    this.steer = damp(this.steer, ctl.steer * maxSteer, 8, dt);
-    const yawRate = this.speed / S.wb * Math.tan(this.steer);
-    const grip = S.grip * (ctl.handbrake ? 0.25 : 1) * (desert ? 0.6 : 1) * (1 - this.G.env.wet * 0.3);
-    this.vLat += -yawRate * this.speed * dt * 0.08 * (ctl.handbrake ? 3 : 1);
-    this.vLat = damp(this.vLat, 0, grip * 0.8, dt);
-    this.heading += yawRate * dt;
-    this.integrate(dt);
-    this.rpm = clamp(Math.abs(this.speed) / maxV, 0, 1);
-  }
-
-  integrate(dt) {
-    const W = this.G.world, S = this.spec;
-    const f = this.forward, rx = -f.z, rz = f.x; // right vector (heading forward = +z)
-    const vx = f.x * this.speed + (-Math.cos(this.heading)) * this.vLat, vz = f.z * this.speed + Math.sin(this.heading) * this.vLat;
-    const ox = this.pos.x, oz = this.pos.z;
-    this.pos.x += vx * dt; this.pos.z += vz * dt;
-    // collisions: circles along the length
-    const r = S.w / 2 + 0.05, n = Math.max(2, Math.round(S.len / (S.w * 0.9)));
-    let pushX = 0, pushZ = 0, hits = 0, nx = 0, nz = 0, deep = 0, at = null;
-    const tmp = { x: 0, z: 0 };
-    for (let k = 0; k < n; k++) {
-      const o = (k / (n - 1) - 0.5) * (S.len - S.w);
-      tmp.x = this.pos.x + f.x * o; tmp.z = this.pos.z + f.z * o;
-      const bx = tmp.x, bz = tmp.z;
-      const h = W.col.resolve(tmp, r, this.pos.y + 0.3, S.h);
-      if (h) { const pen = Math.hypot(tmp.x - bx, tmp.z - bz); pushX += tmp.x - bx; pushZ += tmp.z - bz; nx += h.nx; nz += h.nz; hits++; if (pen >= deep) { deep = pen; at = { x: bx - h.nx * r, z: bz - h.nz * r, nx: h.nx, nz: h.nz }; } } // where it touched most: the dent goes there
-      if (!W.isLand(tmp.x, tmp.z)) { pushX += (ox - this.pos.x); pushZ += (oz - this.pos.z); nx -= vx; nz -= vz; hits++; }
-    }
-    if (hits) {
-      this.pos.x += pushX / hits; this.pos.z += pushZ / hits;
-      const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
-      const impact = -(vx * nx + vz * nz);
-      if (impact > 1.5) this.onImpact(impact, at);
-      const along = vx * f.x + vz * f.z;
-      const newV = (vx + nx * Math.max(0, impact) * 1.25), newVz = (vz + nz * Math.max(0, impact) * 1.25);
-      this.speed = (newV * f.x + newVz * f.z) * 0.92;
-      if (Math.abs(this.speed) > Math.abs(along)) this.speed = along * 0.5;
-    }
-    // ground following + pitch/roll
-    const fl = S.len * 0.4, hw = S.w * 0.45;
-    const hF = W.heightAt(this.pos.x + f.x * fl, this.pos.z + f.z * fl), hB = W.heightAt(this.pos.x - f.x * fl, this.pos.z - f.z * fl);
-    const hL = W.heightAt(this.pos.x - rx * hw, this.pos.z - rz * hw), hR = W.heightAt(this.pos.x + rx * hw, this.pos.z + rz * hw);
-    const gy = Math.max((hF + hB) / 2, -0.2);
-    this.pos.y = damp(this.pos.y, gy, 14, dt);
-    const tp = -Math.atan2(hF - hB, fl * 2), tr = Math.atan2(hR - hL, hw * 2);
-    const accel = (this.speed - (this._ls ?? this.speed)) / Math.max(dt, 1e-3); this._ls = this.speed;
-    this.pitch = damp(this.pitch, tp - clamp(accel, -15, 15) * 0.004, 8, dt);
-    this.roll = damp(this.roll, tr + clamp(this.vLat * 0.02 + this.steer * this.speed * 0.006, -0.08, 0.08), 6, dt);
-    this.spin += this.speed * dt / this.spec.wr;
-    for (const w of this.wheels) {
-      w.mesh.rotation.x = this.spin;
-      w.piv.rotation.y = w.front ? this.steer : 0;
-    }
-    if (this.type === 'moto') { const lat = this.speed * this.speed / this.spec.wb * Math.tan(this.steer); this.roll = damp(this.roll, clamp(-Math.atan(lat / 9.8), -0.7, 0.7) * clamp(this.speed / 6, 0, 1), 5, dt); } // a motorbike leans into the turn as much as the turn needs
-    this.syncMesh();
-  }
-
-  onImpact(v, hit) {
-    const safe = this.G.player.vehicle === this && this.G.admin?.has('car'), dmg = safe ? 0 : Math.max(0, v - 3) * 2.2;
-    this.damage = Math.min(100, this.damage + dmg); if (hit && !safe) this.dentAt(hit.x, hit.z, hit.nx, hit.nz, v, hit.y);
-    if (this.G.player.vehicle === this) {
-      this.wreck = this.damage - dmg >= 100; this.G.audio.crash(Math.min(1, v / 20));
-      this.G.cam.shake = Math.min(0.5, v * 0.02); this.G.input.rumble(160 + v * 8, v / 25, v / 18);
-      if (v > 14) this.G.player.hurt((v - 14) * 2.5);
-      if (this.damage >= 100 && !this.wreck) this.G.ui.notify('🚗 Your car broke down.', [['Order roadside help', () => { const r = this.recId && this.G.cars.rec(this.recId); r ? this.G.cars.help(r, 'road') : this.G.ui.toast('This is not your own car.'); }], ['Later', null]], 30);
-    }
-  }
-
-  // a dent where the car was hit (a point in the world, the direction it was pushed, the speed of the hit)
-  dentAt(wx, wz, nx, nz, sp, y) {
-    if (!this.skin || this.remote) return 0; const S = this.spec, s = depthFor(sp); if (s < 0.012) return 0;
-    const c = Math.cos(this.heading), sn = Math.sin(this.heading), dx = wx - this.pos.x, dz = wz - this.pos.z, hw = S.w / 2, hl = S.len / 2;
-    let x = clamp(dx * c - dz * sn, -hw, hw), z = clamp(dx * sn + dz * c, -hl, hl); const lx = nx * c - nz * sn, lz = nx * sn + nz * c, ex = hw - Math.abs(x), ez = hl - Math.abs(z);
-    if (ex <= ez || ex < 0.25) x = (x < 0 ? -1 : 1) * hw * 0.96; if (ez < ex || ez < 0.25) z = (z < 0 ? -1 : 1) * hl * 0.97; // on the body: a side, an end or a corner
-    const yy = clamp(y ?? S.h * 0.36 + 0.04 + (Math.random() - 0.5) * 0.12, 0.25, S.h * 0.8);
-    addDent(this.dents, x, yy, z, lx, lz, s); this._dc = null; this._dirty = true;
-    this.G.vehicles.debris?.burst(wx, this.pos.y + yy, wz, nx, nz, Math.round(4 + s * 40), this.type === 'taxi' ? '#1a9a9a' : this.color);
-    return s;
-  }
-  dentStr() { return this._dc ??= encode(this.dents, this.spec); }
-  setDents(code) { if ((code || '') === this.dentStr() || !this.skin) return; this.dents = decode(code, this.spec); this._dc = null; if (this.dents.length) deform(this); else undent(this); }
-  fix() { undent(this); this._dc = null; this.broken = {}; } // a workshop took the dents out
-  setNight(n) {
-    // shared materials updated by manager
-  }
-  dispose() { this.group.parent && this.group.parent.remove(this.group); freeDents(this); }
-}
-
-export class VehicleManager {
+export class Cars {
   constructor(G) {
-    this.G = G; this.list = []; this.group = new THREE.Group(); G.scene.add(this.group); this.debris = new Debris(G);
-    this.parkedSpawned = new Set();
+    this.G = G; this.km = 0; this.repT = 0; this.low = false; this.pumps = null; this.fill = null; this.test = null;
+    this.lamp = new THREE.SpotLight(0xfff0d6, 0, 70, 0.52, 0.8, 0.55); this.lamp.position.set(0, -50, 0); G.scene.add(this.lamp, this.lamp.target);
   }
-  add(v) { this.list.push(v); this.group.add(v.group); return v; }
-  remove(v) { const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1); v.dispose(); }
-
-  spawnOwned(rec, x, z, heading) {
-    let v = this.list.find(o => o.recId === rec.id);
-    if (v) { v.place(x, z, heading); v.speed = 0; return v; }
-    v = new Vehicle(this.G, rec.model, rec.color, { owned: true, damage: rec.damage || 0, dents: rec.dents, opt: { ...(rec.opt || {}), seed: rec.id.length * 31 + rec.id.charCodeAt(rec.id.length - 1) } });
-    v.recId = rec.id; v.fuel = rec.fuel; v.place(x, z, heading);
-    if (rec.tuned) v.spec = { ...v.spec, max: v.spec.max * 1.1, accel: v.spec.accel * 1.12 };
-    return this.add(v);
+  get C() { return this.G.life.cars; }
+  get list() { return this.G.state.vehicles; }
+  rec(id) { return this.list.find(v => v.id === id); }
+  live(id) { return this.G.vehicles.list.find(v => v.recId === id); }
+  type(r) { return catalog(r.model)?.type || 'sedan'; }
+  name(r) { const c = catalog(r.model); return c ? `${c.brand} ${c.name}` : r.model; }
+  tank(r) { return this.C.tank[this.type(r)]; }
+  price(r) { return this.G.catalog.cars[r.model] || 0; }
+  // papers for cars of older saves (the server does the same online)
+  fillIn(r, paid) {
+    const rnd = n => Math.floor(Math.random() * n); r.opt ||= {}; r.opt.plate ||= String(100000 + rnd(900000)); r.fuel ??= +(this.tank(r) * 0.6).toFixed(1); r.odo ??= 0; r.damage ??= 0; r.reg ||= 'QA-' + String(rnd(1e6)).padStart(6, '0'); r.since ||= Math.floor(Date.now() / 1000); r.paid ??= paid ?? (r.id === 'car1' ? 0 : this.price(r)); r.owners ||= [this.me()]; r.log ||= []; return r;
   }
+  me() { return this.G.net?.me?.name || 'You'; }
+  start() { for (const r of this.list) this.fillIn(r); this.low = false; this.repT = 0; this.km = 0; this.fill = null; }
+  insured(r) { const i = r.ins; return i && i.u > Date.now() / 1000 && this.C.ins[i.p] ? this.C.ins[i.p] : null; }
+  insPrice(r, plan) { const q = this.C.ins[plan]; return Math.max(q.min, Math.round(this.price(r) * q.rate)); }
+  repairPrice(r) { const full = Math.max(this.C.repairMin, Math.round(this.price(r) * this.C.repair * r.damage / 100)), i = this.insured(r); return [full, !i ? full : i.share === 1 ? Math.min(full, i.excess) : Math.round(full * (1 - i.share))]; }
+  value(r) { const k = this.C, b = this.price(r) * (r.id === 'car1' && (r.owners || []).length < 2 ? k.starter : k.resale) * (1 - Math.min(k.wearMax, r.odo / k.wearKm * k.wearMax)); return Math.floor(b * (1 - r.damage / 100 * k.dmgMax) + (r.mods || 0) * k.modBack); }
 
-  nearest(p, maxD = 4) {
-    let best = null, bd = maxD;
-    for (const v of this.list) {
-      const d = Math.hypot(v.pos.x - p.x, v.pos.z - p.z) - v.spec.len * 0.3;
-      if (d < bd) { bd = d; best = v; }
+  // ---------- every change: the server decides online, the same rules run on the device offline ----------
+  async act(a, m, quiet) {
+    const G = this.G; if (G.eco.online) return G.eco._send(a, m, quiet);
+    try { return { ok: true, d: this.local(a, m) || {} }; } catch (e) { if (!e.rule) throw e; if (!quiet) { G.ui.toast('❌ ' + e.message); G.audio.error(); } return { ok: false, err: e.message }; }
+  }
+  local(a, m) {
+    const G = this.G, S = G.state, C = this.C, no = t => { throw Object.assign(new Error(t), { rule: true }); }, r = this.rec(m.car), now = Math.floor(Date.now() / 1000);
+    if (!r) no('This is not your car'); this.fillIn(r); const pay = (n, why) => { if (n && !G.eco._payFunds(n)) no('Not enough funds (cash + bank)'); if (n) G.eco.log(-n, why); }, note = (t, n = 0) => { r.log.unshift([now, t, n]); r.log.length = Math.min(12, r.log.length); };
+    switch (a) {
+      case 'cuse': r.odo = +(r.odo + m.km).toFixed(2); r.fuel = +Math.max(0, r.fuel - m.km * C.use[this.type(r)]).toFixed(2); r.damage = +Math.max(r.damage, m.dmg || 0).toFixed(1); if (typeof m.dents === 'string' && /^[A-Za-z0-9_-]{0,80}$/.test(m.dents) && m.dents.length % 5 === 0 && m.dents.length >= (r.dents || '').length) r.dents = m.dents; delete r.at; return;
+      case 'cfuel': { const l = Math.min(m.l ?? 999, this.tank(r) - r.fuel); if (l < 0.05) no('The tank is full'); const n = Math.ceil(l * C.litre); pay(n, `Fuel ${l.toFixed(0)} L`); r.fuel = +(r.fuel + l).toFixed(2); return { amt: n }; }
+      case 'chelp': { const i = this.insured(r); if (m.what === 'fuel') { if (r.fuel >= C.can) no('There is still fuel in the tank'); const n = i && i.share === 1 ? 0 : C.canPrice; pay(n, 'Emergency fuel'); r.fuel = C.can; return { amt: n }; } if (r.damage <= 30) no('The car drives fine. Visit a workshop for small dents'); const n = i ? 0 : C.road; pay(n, 'Roadside assistance'); r.damage = 30; note('Roadside repair', -n); return { amt: n }; }
+      case 'crepair': { if (r.damage < 1 && !r.dents) no('This car does not need repairs'); const [full, n] = this.repairPrice(r); pay(n, 'Car repair'); r.damage = 0; delete r.dents; note('Repaired' + (full > n ? ` (insurance paid QAR ${full - n})` : ''), -n); return { amt: n }; }
+      case 'cins': { const n = this.insPrice(r, m.plan), o = r.ins || {}, st = o.p === m.plan && o.u > now ? o.u : now; if (st > now + 30 * 86400) no('Already insured for a long time'); pay(n, 'Car insurance'); r.ins = { p: m.plan, u: st + C.insDays * 86400 }; note(C.ins[m.plan].n, -n); return { amt: n }; }
+      case 'csell': { const n = this.value(r); S.vehicles = S.vehicles.filter(v => v !== r); if (S.activeCar === r.id) S.activeCar = S.vehicles[0]?.id || null; S.bank += n; S.stats.carsSold = (S.stats.carsSold || 0) + 1; G.eco.log(n, 'Sold car: ' + this.name(r)); return { amt: n }; }
+      case 'cstore': if (r.at === m.prop) return; if (this.inGarage(m.prop).length >= this.room(m.prop)) no('This garage is full'); r.at = m.prop; return;
+      case 'ctake': { const p = r.at && G.homes.poiOf(r.at), o = this.where(), near = p && Math.hypot(p.x - o.x, p.z - o.z) < 70, n = near || m.free ? 0 : C.valet; pay(n, 'Valet delivery'); delete r.at; S.activeCar = r.id; return { amt: n }; }
     }
-    return best;
+    no('Unknown action');
   }
+  where() { const G = this.G; return G.mode === 'inside' ? G.interiors.outside || G.player.pos : G.player.vehicle ? G.player.vehicle.pos : G.player.pos; }
 
-  // parked decorative cars near the player (lots, villas, showroom)
-  manageParked() {
-    const W = this.G.world, P = this.G.player.pos;
-    const rng = mulberry32(1);
-    const spots = W.parkSpots(), live = new Set(); spots.forEach((s, idx0) => { const idx = s.key ? Math.floor(Math.abs(Math.sin(s.x * 12.9 + s.z * 7.3)) * 1e5) : idx0;
-      const d = Math.hypot(s.x - P.x, s.z - P.z);
-      const key = s.key || 'p' + idx0; live.add(key);
-      if (d < (this.G.parkD || 170) && !this.parkedSpawned.has(key)) {
-        if (s.kind === 'taxi' && this.G.state.taxiTaken === key) return;
-        const r = mulberry32(idx * 13 + 5);
-        let model = s.kind === 'taxi' ? 'rawa_taxi' : ['oryx_sedra', 'dhow_majlis', 'oryx_sedra', 'lusail_grand', 'sidra_hauler', 'dhow_fox', 'falcon_gt'][Math.floor(r() * 7)];
-        if (s.kind === 'display') model = ['falcon_saqr', 'falcon_gt', 'lusail_grand', 'dhow_majlis', 'gazelle_600'][s.idx % 5];
-        if (r() < 0.25 && s.kind === 'lot') return; // empty bay
-        if (this.list.some(o => Math.abs(o.pos.x - s.x) < 3 && Math.abs(o.pos.z - s.z) < 3)) return;
-        const v = new Vehicle(this.G, model, PAINTS[Math.floor(r() * PAINTS.length)], { parked: true, lod: true });
-        v.place(s.x, s.z, s.rot); v.parkKey = key; v.parkIdx = key; v.display = s.kind === 'display'; v.isTaxiStand = s.kind === 'taxi';
-        this.add(v); this.parkedSpawned.add(key);
-      } else if (d > 240 && this.parkedSpawned.has(key)) {
-        const v = this.list.find(o => o.parkKey === key);
-        if (v && v !== this.G.player.vehicle) this.remove(v);
-        this.parkedSpawned.delete(key);
-      }
-    });
-    for (const key of [...this.parkedSpawned]) if (!live.has(key)) { const v = this.list.find(o => o.parkKey === key); if (v && v !== this.G.player.vehicle) this.remove(v); this.parkedSpawned.delete(key); }
-    void rng;
-  }
-
+  // ---------- driving ----------
   update(dt) {
-    const env = this.G.env;
-    const dk = env.dark ?? env.night; sharedMats.head.emissiveIntensity = 0.2 + dk * 2.5;
-    sharedMats.tail.emissiveIntensity = 0.3 + dk * 1.6;
-    sharedMats.brake.emissiveIntensity = 1.8 + dk * 2; sharedMats.blink.emissiveIntensity = (Math.floor(this.G.clock.total * 2.6) % 2) ? 5 : 0.1; sharedMats.hazard.emissiveIntensity = (Math.floor(this.G.clock.total * 2) % 2) ? 3 : 0;
-    this._t = (this._t || 0) + dt;
-    if (this._t > 1) { this._t = 0; this.manageParked(); }
-    for (const v of this.list) if (v._dirty) { v._dirty = false; deform(v); } // new dents, at most once a frame
-    this.debris.update(dt);
-    // vehicle-vehicle collisions: circles along each car
-    const L = this.list, P = this.G.player.vehicle, circ = v => { const S = v.spec, n = Math.max(2, Math.round(S.len / (S.w * 0.9))), f = v.forward, o = []; for (let k = 0; k < n; k++) { const t = (k / (n - 1) - 0.5) * (S.len - S.w); o.push(v.pos.x + f.x * t, v.pos.z + f.z * t); } return o; }, bumper = v => v.spec.h * 0.36 + 0.04;
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j];
-      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
-      const rr = (a.spec.len + b.spec.len) * 0.5;
-      if (Math.abs(dx) > rr || Math.abs(dz) > rr) continue;
-      let best = null; const ca = circ(a), cb = circ(b), m = (a.spec.w + b.spec.w) * 0.5;
-      for (let p = 0; p < ca.length; p += 2) for (let q = 0; q < cb.length; q += 2) {
-        const ddx = cb[q] - ca[p], ddz = cb[q + 1] - ca[p + 1], d = Math.hypot(ddx, ddz);
-        if (d < m && d > 1e-4 && (!best || m - d > best.p)) best = { p: m - d, nx: ddx / d, nz: ddz / d, x: ca[p] + ddx / d * a.spec.w / 2, z: ca[p + 1] + ddz / d * a.spec.w / 2 };
-      }
-      if (best) {
-        { const push = best.p * 0.5, nx = best.nx, nz = best.nz;
-          const am = a.parked && !a.ai ? 0.15 : 1, bm = b.parked && !b.ai ? 0.15 : 1;
-          a.pos.x -= nx * push * am; a.pos.z -= nz * push * am; b.pos.x += nx * push * bm; b.pos.z += nz * push * bm;
-          const fa = a.forward, fb = b.forward, rel = (a.speed * fa.x - b.speed * fb.x) * nx + (a.speed * fa.z - b.speed * fb.z) * nz; // how fast they came together
-          if (rel > 2) {
-            const now = performance.now(), again = a._hitBy === b && now - a._hitT < 700; a._hitBy = b; b._hitBy = a; a._hitT = b._hitT = now; // one crash, not one every frame while they touch
-            if (!again && (a === P || b === P)) {
-              const me = a === P ? a : b, o = me === a ? b : a, s = me === a ? 1 : -1, y = (bumper(a) + bumper(b)) / 2;
-              me.onImpact(rel, { x: best.x, z: best.z, nx: -nx * s, nz: -nz * s, y }); this.G.npcs?.onCarBump(o);
-              // the other car dents too (a car of another player is dented by that player's own game)
-              if (!o.remote && !(this.G.admin?.has('car'))) { o.dentAt(best.x, best.z, nx * s, nz * s, rel, y); o.damage = Math.min(o.ai ? 95 : 100, o.damage + Math.max(0, rel - 3) * 2.2); if (o.ai) { o.ai.stunned = Math.max(o.ai.stunned || 0, 2 + rel * 0.3); if (o.damage >= 70) { o.ai.stunned = 1e9; o.hazard = true; } } }
-            }
-            a.speed *= 0.4; b.speed *= 0.4; for (const q of [a, b]) if (q.ai) q.ai.speed = Math.min(q.ai.speed, Math.abs(q.speed)); // a traffic car loses its speed too
-          }
-          a.syncMesh(); b.syncMesh();
-        }
-      }
+    const G = this.G, P = G.player, v = P.state === 'drive' ? P.vehicle : null, r = v && v.recId ? this.rec(v.recId) : null;
+    this.beam(v); this.mirror(dt, v); if (this.test) this.testTick(dt, v);
+    if (this.was && this.was !== v) { this.report(this.was); this.fill = null; } this.was = r ? v : null;
+    if (!r) { if (this.hudV !== 0) { this.hudV = 0; document.getElementById('fuelrow').classList.add('hidden'); } return; }
+    if (v.fuel === undefined) v.fuel = r.fuel ?? 30;
+    const d = Math.abs(v.speed) * dt / 1000; this.km += d; if (!G.admin.has('car')) v.fuel = Math.max(0, v.fuel - d * this.C.use[v.type] - (Math.abs(v.speed) < 1 ? dt * 0.0002 : 0)); this.repT += dt;
+    if (this.repT > 15) this.report(v);
+    if (this.fill) { const f = this.fill, cap = this.tank(r); f.l = Math.min(cap - v.fuel, f.l + this.C.flow * dt); if (Math.abs(v.speed) > 0.6 || f.l >= cap - v.fuel - 0.01) this.pumpStop(); }
+    const q = clamp(v.fuel / this.tank(r), 0, 1), k = Math.round(q * 100) + (this.fill ? 1000 + Math.round(this.fill.l * 10) : 0);
+    if (k !== this.hudV) { this.hudV = k; const el = document.getElementById('fuelrow'); el.classList.remove('hidden'); el.classList.toggle('low', q < 0.15); document.getElementById('fuelbar').style.width = clamp(q + (this.fill ? this.fill.l / this.tank(r) : 0), 0, 1) * 100 + '%'; document.getElementById('fueltxt').textContent = this.fill ? `${this.fill.l.toFixed(1)} L · ${fmtQAR(Math.ceil(this.fill.l * this.C.litre))}` : `${Math.round(v.fuel)} L`; }
+    if (q < 0.15 && !this.low) { this.low = true; G.audio.error(); G.ui.notify('⛽ Your fuel is low.', [['Show the nearest station', () => this.toStation()], ['OK', null]], 14); } else if (q > 0.25) this.low = false;
+    if (v.fuel <= 0 && !v.dry) { v.dry = true; G.ui.notify('⛽ The tank is empty.', [['Order emergency fuel', () => this.help(r, 'fuel')], ['Later', null]], 30); } else if (v.fuel > 0) v.dry = false;
+  }
+  report(v, force) { // distance, fuel and dents since the last report
+    const r = this.rec(v.recId); if (!r) return; const km = this.km; this.km = 0; this.repT = 0; if (km < 0.002 && !force && Math.round(v.damage) <= Math.round(r.damage || 0) && v.dentStr() === (r.dents || '')) return; const on = this.G.eco.online;
+    const p = this.act('cuse', { car: r.id, km: +km.toFixed(4), dmg: +v.damage.toFixed(1), dents: v.dentStr() }, true); if (!on) v.fuel = r.fuel; return p;
+  }
+  nearStation() { let b = null, d = 1e9; const o = this.where(); for (const p of this.G.world.pois) if (p.type === 'fuel') { const q = Math.hypot(p.x - o.x, p.z - o.z); if (q < d) { d = q; b = p; } } return b; }
+  toStation() { const p = this.nearStation(); if (p) { this.G.ui.setWaypoint(p.x, p.z); this.G.ui.toast(`⛽ ${p.name} marked on your map.`); } }
+  // what E does while sitting at the wheel
+  spotAtWheel() {
+    const G = this.G, v = G.player.vehicle; if (!v || !v.recId || G.mode === 'inside') return null; const r = this.rec(v.recId); if (!r) return null;
+    if (this.fill) return { label: 'Stop filling', action: () => this.pumpStop() }; if (Math.abs(v.speed) > 1.5) return null;
+    const st = G.world.fuelPumps?.find(p => Math.abs(p.x - v.pos.x) < 5 && Math.abs(p.z - v.pos.z) < 5 && Math.hypot(p.x - v.pos.x, p.z - v.pos.z) < 4.4);
+    if (st) { const need = this.tank(r) - (v.fuel ?? r.fuel); if (need > 0.8) return { label: `Fill up: ${need.toFixed(0)} L, ${fmtQAR(Math.ceil(need * this.C.litre))}`, action: async () => { G.audio.click(); await this.report(v, true); this.fill = { l: 0 }; G.ui.toast('⛽ Filling up. Sit back, the attendant does the work.', 2.5); } }; }
+    const h = G.world.pois.find(p => Math.abs(p.x - v.pos.x) < 18 && Math.abs(p.z - v.pos.z) < 18 && (p.type === 'property' && G.state.properties.includes(p.id) || p.type === 'workshop')); if (!h) return null;
+    if (h.type === 'workshop') return { label: `${h.name}: drive in`, action: () => { this.report(v, true); G.player.exitVehicle(true); G.interiors.enter(h); } };
+    const n = this.inGarage(h.id).length, c = this.room(h.id); return n < c ? { label: `Park in your garage (${n} of ${c} places used)`, action: () => this.park(v, h) } : null;
+  }
+  async pumpStop() {
+    const G = this.G, v = G.player.vehicle, f = this.fill; this.fill = null; if (!f || !v || f.l < 0.1) return; const r = await this.act('cfuel', { car: v.recId, l: +f.l.toFixed(2) });
+    if (r.ok) { v.fuel = this.rec(v.recId).fuel; v.dry = false; G.audio.cash(); G.ui.moneyPop(-r.d.amt); G.ui.toast(`⛽ ${f.l.toFixed(0)} litres for ${fmtQAR(r.d.amt)}. Drive safely!`); G.quests?.emit('refuel'); }
+  }
+  async help(r, what) {
+    const G = this.G, v = this.live(r.id); if (v) await this.report(v, true); const q = await this.act('chelp', { car: r.id, what }); if (!q.ok) return; if (v) { v.fuel = r.fuel = this.rec(r.id).fuel; v.damage = this.rec(r.id).damage; v.dry = false; }
+    G.audio.success(); G.ui.toast(what === 'fuel' ? `⛽ ${this.C.can} litres delivered${q.d.amt ? ' for ' + fmtQAR(q.d.amt) : ', paid by your insurance'}. Fill up soon!` : `🛠 The car runs again${q.d.amt ? ' for ' + fmtQAR(q.d.amt) : ', paid by your insurance'}. A workshop can remove the dents.`, 5); G.ui.refreshPhone('vehicles');
+  }
+
+  // ---------- home garages ----------
+  room(pid) { return this.G.homes.kind(this.G.homes.poiOf(pid)).garage; }
+  inGarage(pid) { return this.list.filter(r => r.at === pid); }
+  async park(v, h) {
+    const G = this.G; await this.report(v, true); const r = await this.act('cstore', { car: v.recId, prop: h.id }); if (!r.ok) return; G.player.exitVehicle(true); G.vehicles.remove(v); G.audio.door(); G.player.teleport(h.x + Math.sin(h.rot) * 1.4, G.world.heightAt(h.x, h.z), h.z + Math.cos(h.rot) * 1.4, h.rot + Math.PI); G.ui.toast(`🚗 Parked in the garage of ${h.name}.`); G.eco.save(true);
+  }
+  enterGarage(home, guest) { this.G.interiors.enter({ ...home, type: 'garage' }, guest); }
+  size(poi) { const n = this.room(poi.id); return [n * 4.3 + 3, 12.5, 3.5]; }
+  buildGarage(I, poi) {
+    const G = this.G, [w, d, h] = this.size(poi), n = this.room(poi.id), g = I.group = new THREE.Group(), guest = G.homes.guest, own = !guest; G.scene.add(g); I.ceiling = h; I.staff = []; this.shown = [];
+    const bins = new Map(), A = k => { let b = bins.get(k); if (!b) bins.set(k, b = new GeoAccum()); return b; }, B = (k, x, y, z, a, b, c, r) => A(k).box(x, y, z, a, b, c, r), std = o => new THREE.MeshStandardMaterial(o);
+    const rep = (t, k) => { t = t.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(k, k); t.needsUpdate = true; return t; }, M = this.gm ||= { floor: std({ color: 0xb9bcbe, roughness: 0.16, metalness: 0.05, map: rep(T.concrete(), 0.2) }), wall: std({ color: 0xe9e9e6, roughness: 0.9, map: rep(T.plaster(), 0.5) }), dark: std({ color: 0x2a2d31, roughness: 0.6 }), strip: std({ color: 0xffffff, emissive: 0xf3f7ff, emissiveIntensity: 3 }), line: std({ color: 0xe9b93a, roughness: 0.6 }), door: std({ color: 0xc9ccce, roughness: 0.45, metalness: 0.5 }), red: std({ color: 0xa01722, roughness: 0.4, metalness: 0.2 }), steel: std({ color: 0xb9bec3, roughness: 0.3, metalness: 0.9 }) };
+    A('floor').flat(-w / 2, -d / 2, w / 2, d / 2, 0, 1); const W = A('wall'), q = (a, b, k, y0, y1) => W.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [0, y0], [Math.hypot(b[0] - a[0], b[1] - a[1]), y0], [Math.hypot(b[0] - a[0], b[1] - a[1]), y1], [0, y1]);
+    q([-w / 2, -d / 2], [w / 2, -d / 2], 0, 0, h); q([w / 2, d / 2], [-w / 2, d / 2], 0, 0, h); q([-w / 2, d / 2], [-w / 2, -d / 2], 0, 0, h); q([w / 2, -d / 2], [w / 2, d / 2], 0, 0, h); A('dark').quad([-w / 2, h, -d / 2], [w / 2, h, -d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2]);
+    B('dark', 0, 0.5, -d / 2 + 0.01, w, 1, 0.02); B('dark', -w / 2 + 0.01, 0.5, 0, 0.02, 1, d); B('dark', w / 2 - 0.01, 0.5, 0, 0.02, 1, d);
+    for (let k = 0; k < n; k++) { // one bay: roller door, floor marks, light rails
+      const x = (k - (n - 1) / 2) * 4.3 + 0.9; for (let j = 0; j < 9; j++) B('door', x, 0.16 + j * 0.3, d / 2 - 0.05, 3.5, 0.27, 0.06); B('dark', x, 2.78, d / 2 - 0.07, 3.8, 0.16, 0.14); for (const s of [-1, 1]) { B('dark', x + s * 1.82, 1.4, d / 2 - 0.07, 0.12, 2.8, 0.14); B('line', x + s * 1.95, 0.006, -0.2, 0.08, 0.008, 6.4); } B('line', x, 0.006, 3, 3.98, 0.008, 0.08);
+      for (const s of [-1, 1]) { B('strip', x + s * 1.15, h - 0.05, -0.2, 0.09, 0.05, 5.6); } B('strip', x, h - 0.05, 2.6, 2.4, 0.05, 0.09); B('strip', x, h - 0.05, -3, 2.4, 0.05, 0.09);
+      const r = own ? this.inGarage(poi.id)[k] : guest.cars?.[k]; const spot = { x: x + 1.75, z: 0.2, r: 1.5 };
+      if (r) { const v = new Vehicle(G, r.model, r.color, { opt: r.opt || {}, dents: r.dents }); v.pos.set(x, 0, -0.3); v.heading = 0; v.syncMesh(); g.add(v.group); v.group.traverse(o => { o.userData.keepGeo = true; }); I.col.rbox(x, -0.3, v.spec.w, v.spec.len, 0, v.spec.h); if (own) I.spots.push({ ...spot, label: `${this.name(r)}: drive, papers, service`, action: () => this.garageMenu(r) }); else I.spots.push({ ...spot, quiet: true, label: `Look at the ${this.name(r)}`, action: () => G.ui.toast(`🚗 ${this.name(r)} · plate ${r.opt?.plate || ''}. Masha'Allah!`) }); }
+      else if (own) I.spots.push({ x, z: 0, r: 1.8, quiet: true, label: 'Empty place: bring a car here', action: () => this.bring(poi) });
     }
+    // workbench, tool wall, tyres, shelf
+    const bx = -w / 2; B('steel', bx + 0.4, 0.88, -2.4, 0.7, 0.05, 2.6); for (const z of [-3.6, -1.2]) for (const x of [0.12, 0.68]) B('dark', bx + x, 0.43, z, 0.05, 0.86, 0.05); B('red', bx + 0.4, 0.42, -2.8, 0.6, 0.78, 0.9); for (let k = 0; k < 4; k++) B('steel', bx + 0.71, 0.18 + k * 0.18, -2.8, 0.02, 0.02, 0.7); B('dark', bx + 0.04, 1.75, -2.4, 0.04, 0.9, 2.6);
+    for (let k = 0; k < 11; k++) B('steel', bx + 0.08, 1.95 - (k % 3) * 0.08, -3.5 + k * 0.22, 0.03, 0.3 + (k % 4) * 0.07, 0.035); for (let k = 0; k < 4; k++) A('tyre').place(new THREE.TorusGeometry(0.26, 0.1, 8, 20), bx + 0.5, 0.12 + k * 0.22, 1.2, 0, 1, 1, 1, null, Math.PI / 2); M.tyre ||= std({ color: 0x17181a, roughness: 0.9 }); B('wall', bx + 0.35, 1.1, 3.6, 0.6, 2.1, 1); I.col.box(bx, -3.8, bx + 0.8, -1, 1); I.col.circle(bx + 0.5, 1.2, 0.4, 1); I.col.box(bx, 3.1, bx + 0.7, 4.1, 2);
+    B('dark', w / 2 - 0.05, 1.05, 3.4, 0.08, 2.1, 0.95); B('steel', w / 2 - 0.12, 1.05, 3.05, 0.06, 0.05, 0.14);
+    for (const [k, a] of bins) { const m = new THREE.Mesh(a.toGeometry(), M[k]); m.receiveShadow = true; m.castShadow = k !== 'strip' && k !== 'floor'; g.add(m); }
+    g.add(new THREE.HemisphereLight(0xf2f6ff, 0x6d6a66, 1.5)); for (let k = 0; k < Math.min(3, Math.ceil(w / 9)); k++) { const l = new THREE.PointLight(0xf1f6ff, 30, 18, 1.4); l.position.set((k - (Math.min(3, Math.ceil(w / 9)) - 1) / 2) * 9, h - 0.6, 0.6); g.add(l); }
+    I.col.box(-w / 2 - 1, -d / 2 - 1, w / 2 + 1, -d / 2, 10); I.col.box(-w / 2 - 1, d / 2, w / 2 + 1, d / 2 + 1, 10); I.col.box(-w / 2 - 1, -d / 2, -w / 2, d / 2, 10); I.col.box(w / 2, -d / 2, w / 2 + 1, d / 2, 10);
+    const home = G.world.pois.find(p => p.id === poi.id); I.spots.push({ x: w / 2 - 0.7, z: 3.4, r: 1.2, label: own ? 'Into the home' : 'Back into the home', action: () => I.enter(home, guest) }, { x: -w / 2 + 1.6, z: d / 2 - 1, r: 1.2, label: 'Go out to the street', action: () => I.exit() });
+  }
+  garageMenu(r) {
+    const G = this.G; G.ui.menu({ title: '🚗 ' + this.name(r), subtitle: `${Math.round(r.fuel)} L fuel · condition ${100 - Math.round(r.damage)}% · plate ${r.opt?.plate}`, items: [
+      { label: '🔑 Drive out', sub: 'Straight onto the street', action: () => this.driveOut(r) }, { label: '📋 Papers and service history', action: () => this.papers(r) }, { label: '🛡 Insurance', sub: this.insText(r), action: () => this.insure(r) }] });
+  }
+  async driveOut(r) {
+    const G = this.G; G.ui.closeAll(); const q = await this.act('ctake', { car: r.id }); if (!q.ok) return;
+    G.interiors.exit(() => { const v = this.deliver(r.id); if (v) this.sitIn(v); });
+  }
+  sitIn(v) { const P = this.G.player; P.vehicle = v; P.state = 'drive'; v.parked = false; this.G.onEnterVehicle(v); this.G.audio.door(); }
+  // put a car on the nearest road lane
+  deliver(id) {
+    const G = this.G, r = this.rec(id), p = G.player.pos, l = G.world.lanePoint(p.x, p.z); if (!r || !l) { G.ui.toast('No street nearby for the car. Walk closer to a road.'); return null; }
+    for (const v of [...G.vehicles.list]) if (v.recId && v.recId !== id && v.owned && v !== G.player.vehicle) G.vehicles.remove(v); const v = G.vehicles.spawnOwned(r, l.x, l.z, l.h); v.fuel = r.fuel; v.damage = r.damage; G.state.activeCar = id; return v;
+  }
+  bring(poi) {
+    const G = this.G, L = this.list.filter(r => r.at !== poi.id); if (!L.length) { G.ui.toast('All your cars are here already.'); return; }
+    G.ui.menu({ title: '🅿 Which car?', subtitle: `A valet parks it here for ${fmtQAR(this.C.valet)}.`, items: L.map(r => ({ label: `${this.name(r)} · ${r.opt?.plate || ''}`, sub: r.at ? 'In another garage' : 'Public storage', action: async () => { G.ui.closeAll(); const v = this.live(r.id); if (v) await this.report(v, true); const t = await this.act('ctake', { car: r.id }); if (!t.ok) return; const q = await this.act('cstore', { car: r.id, prop: poi.id }); if (!q.ok) return; if (v && v !== G.player.vehicle) G.vehicles.remove(v); G.ui.toast(`🚗 ${this.name(r)} is in your garage.`); this.redo(); } })) });
+  }
+  redo() { const I = this.G.interiors; if (this.G.mode !== 'inside' || I.poi?.type !== 'garage') return; const at = this.G.player.pos.clone(); I.clear(); this.buildGarage(I, I.poi); this.G.player.pos.copy(at); }
+
+  // ---------- workshop, dealer, insurance ----------
+  pick(title, sub, act, filter) { const G = this.G, L = this.list.filter(filter || (() => true)); if (!L.length) { G.ui.toast('You have no car for this.'); return; } G.ui.menu({ title, subtitle: 'Choose one of your cars.', items: L.map(r => ({ label: `${this.name(r)} · ${r.opt?.plate || ''}`, sub: sub(r), action: () => act(r) })) }); }
+  async service(fn) { const v = this.G.vehicles.list.find(o => o.recId && o.owned); if (v) await this.report(v, true); this.start2(); fn(); }
+  start2() { for (const r of this.list) this.fillIn(r); }
+  workshop(poi) {
+    const G = this.G; this.service(() => G.ui.menu({ title: '🔧 ' + poi.name, subtitle: 'Repairs, parts and papers. We collect your car wherever it is.', items: [
+      { label: '🛠 Repair a car', sub: 'New parts and paint, as good as new', action: () => this.repairMenu() }, { label: '🎨 Customise a car', sub: 'Paint, finish, rims, tint, interior, power', action: () => this.tuneMenu() },
+      { label: '🛡 Insurance', sub: 'Third-party or full cover', action: () => this.pick('🛡 Insurance', r => this.insText(r), r => this.insure(r)) }, { label: '📋 Papers and service history', action: () => this.pick('📋 Papers', r => `${r.odo.toFixed(0)} km`, r => this.papers(r)) }] }));
+  }
+  repairMenu() { this.pick('🛠 Repair', r => r.damage < 1 && !r.dents ? 'No damage' : `${Math.max(1, Math.round(r.damage))}% damaged · ${fmtQAR(this.repairPrice(r)[1])}${this.insured(r) ? ' with insurance' : ''}`, r => this.repair(r)); }
+  async repair(r) { const G = this.G, q = await this.act('crepair', { car: r.id }); if (!q.ok) return; G.ui.closeAll(); const v = this.live(r.id); if (v) { v.damage = 0; v.fix(); } G.audio.success(); G.ui.toast(`🔧 ${this.name(r)} is as good as new (${fmtQAR(q.d.amt)}).`); G.quests?.emit('repair'); }
+  insText(r) { const i = this.insured(r); return i ? `${i.n} until ${day(r.ins.u)}` : 'Not insured'; }
+  insure(r) {
+    const G = this.G; G.ui.menu({ title: '🛡 Insurance · ' + this.name(r), subtitle: this.insText(r) + `. Each payment covers ${this.C.insDays} days.`, items: Object.entries(this.C.ins).map(([k, i]) => ({ label: `${i.n} · ${fmtQAR(this.insPrice(r, k))}`, sub: i.text, action: async () => { const q = await this.act('cins', { car: r.id, plan: k }); if (q.ok) { G.ui.closeAll(); G.audio.cash(); G.ui.toast(`🛡 ${i.n}: insured until ${day(this.rec(r.id).ins.u)}.`); G.ui.refreshPhone('vehicles'); } } })) });
+  }
+  papers(r) {
+    const c = catalog(r.model), row = (a, b) => `<div><small>${a}</small><b>${b}</b></div>`, i = this.insured(r);
+    this.G.ui.showModal(`<div class="panel narrow"><div class="ph"><h2>📋 Vehicle registration</h2><button class="x" data-close>✕</button></div><div class="istimara"><div class="top"><span>Doha Life · game document</span><span>استمارة مركبة</span></div><div class="plate"><i>قطر<br>QATAR</i>${esc(r.opt?.plate || '')}</div><div class="cells">${row('Make and model', `${c.brand} ${c.name}`)}${row('Registration', esc(r.reg))}${row('Owner', esc(r.owners?.at(-1) || this.me()))}${row('Registered', day(r.since))}${row('Colour', `<span class="sw" style="background:${r.color}"></span> ${FIN_NAME[r.opt?.finish || 'gloss']}`)}${row('Distance', r.odo.toFixed(1) + ' km')}${row('Condition', 100 - Math.round(r.damage) + '%')}${row('Fuel', `${Math.round(r.fuel)} of ${this.tank(r)} L`)}${row('Insurance', i ? `${i.n}<br>until ${day(r.ins.u)}` : 'None')}${row('Dealer value', fmtQAR(this.value(r)))}</div></div><h3>Owners</h3><p class="sub">${(r.owners || []).map(esc).join(' → ')}</p><h3>History</h3>${(r.log || []).length ? r.log.map(l => `<div class="row"><span>${esc(l[1])}<br><small>${day(l[0])}</small></span><span>${l[2] ? fmtQAR(l[2]) : ''}</span></div>`).join('') : '<p class="sub">No entries yet.</p>'}</div>`);
+  }
+  dealer(poi) {
+    const G = this.G; this.service(() => G.ui.menu({ title: '🚗 ' + poi.name, subtitle: 'Fictional brands. Pay with cash or from your bank.', items: [
+      ...CATALOG.filter(c => !c.hidden).map(c => ({ label: `${c.brand} ${c.name}`, sub: `${c.desc} · ${fmtQAR(c.price)}`, action: () => this.model(c, poi) })),
+      { label: '💰 Sell one of my cars', sub: 'Price after distance and condition', action: () => this.pick('💰 Sell a car', r => `${fmtQAR(this.value(r))} · ${r.odo.toFixed(0)} km · condition ${100 - Math.round(r.damage)}%`, r => this.sell(r)) },
+      { label: '🎨 Customise one of my cars', sub: 'Paint, finish, rims, tint, interior, power', action: () => this.tuneMenu() }, { label: '🛡 Insurance', action: () => this.pick('🛡 Insurance', r => this.insText(r), r => this.insure(r)) }] }));
+  }
+  model(c, poi) {
+    const G = this.G, s = SPECS[c.type]; G.ui.menu({ title: `${c.brand} ${c.name}`, subtitle: `${c.desc}. Top speed ${Math.round(s.max * 3.6)} km/h · tank ${this.C.tank[c.type]} L · about ${this.C.use[c.type]} L per km in the game`, items: [
+      { label: '🔑 Buy for ' + fmtQAR(c.price), sub: 'Choose your colour', action: () => this.colours(c) }, { label: '🏁 Test drive', sub: 'Two minutes, free', action: () => this.testDrive(c, poi) }, { label: '← All models', action: () => this.dealer(poi) }] });
+  }
+  colours(c) {
+    const G = this.G; G.ui.menu({ title: `${c.brand} ${c.name}`, subtitle: 'Choose a colour', swatches: true, items: PAINTS.map(col => ({ label: col, swatch: col, action: async () => {
+      G.ui.closeAll(); const r = await G.eco.buy('car', c.id, { color: col }); if (!r.ok) return; const q = this.rec(r.id); if (q) { this.fillIn(q, c.price); if (!G.eco.online) { q.fuel = this.tank(q); q.log.unshift([Math.floor(Date.now() / 1000), 'Bought new from the dealer', -c.price]); } }
+      G.ui.missionBanner('🔑 ' + c.brand + ' ' + c.name, 'Mabrouk! It is parked outside. The papers are in your phone under Vehicles.', true); G.audio.success(); G.interiors.exit(() => this.deliver(r.id));
+    } })) });
+  }
+  sell(r) {
+    const G = this.G, n = this.value(r); G.ui.confirm(`Sell your ${this.name(r)} for ${fmtQAR(n)}?`, `Plate ${r.opt?.plate}. The money goes to your bank. It cannot be undone.`, async () => {
+      G.ui.closeAll(); const q = await this.act('csell', { car: r.id }); if (!q.ok) return; const v = this.live(r.id); if (v) G.vehicles.remove(v); G.audio.cash(); G.ui.missionBanner('💰 Car sold', `${this.name(r)}: ${fmtQAR(q.d.amt)} was paid to your bank.`, true); G.quests?.emit('carsold'); G.eco.save(true);
+    });
+  }
+  testDrive(c, poi) {
+    const G = this.G; G.ui.closeAll(); G.interiors.exit(() => {
+      const p = G.player.pos, l = G.world.lanePoint(p.x, p.z); if (!l) { G.ui.toast('No street nearby.'); return; } const v = new Vehicle(G, c.id, PAINTS[Math.floor(Math.random() * 6)], { opt: { plate: '9' } }); v.missionCar = true; v.place(l.x, l.z, l.h); G.vehicles.add(v); this.test = { v, t: 120, poi, n: 0 }; this.sitIn(v); G.ui.toast(`🏁 Test drive: ${c.brand} ${c.name}. You have two minutes.`, 5);
+    });
+  }
+  testTick(dt, v) {
+    const G = this.G, t = this.test; t.t -= dt; if (t.t < 15 && !t.n) { t.n = 1; G.ui.toast('🏁 15 seconds left of the test drive.'); } if (t.t > 0 && v === t.v) return; if (G.player.state === 'enter' || G.player.state === 'exit') return;
+    this.test = null; G.ui.fade(() => { if (G.player.vehicle === t.v) G.player.exitVehicle(true); G.vehicles.remove(t.v); if (Math.hypot(G.player.pos.x - t.poi.x, G.player.pos.z - t.poi.z) < 900) G.player.teleport(t.poi.x + Math.sin(t.poi.rot) * 1.5, G.world.heightAt(t.poi.x, t.poi.z), t.poi.z + Math.cos(t.poi.rot) * 1.5, t.poi.rot); else G.travel(t.poi.x, t.poi.z, null); G.ui.toast('🏁 Thank you for the test drive. The dealer is inside.', 5); });
+  }
+  tuneMenu() { this.pick('🎨 Customise a car', r => `${r.tuned ? '⚡ ' : ''}${RIM_NAME[r.opt?.rim || 'classic']} rims · ${FIN_NAME[r.opt?.finish || 'gloss'].toLowerCase()} paint`, r => this.tune(r)); }
+  tune(r) {
+    const G = this.G, c = G.catalog.tuning, o = r.opt || {}, moto = this.type(r) === 'moto', back = { label: '← Other car', action: () => this.tuneMenu() };
+    const fit = (what, val, msg) => async () => { const q = await G.eco.buy('tune', r.id, what === 'paint' ? { what, color: val } : { what, val }); if (!q.ok) return; G.audio.success(); G.ui.toast(msg); this.refresh(r.id); this.tune(this.rec(r.id)); }, sw = (title, list, fn) => () => G.ui.menu({ title, swatches: true, items: list.map(col => ({ label: col, swatch: col, action: fn(col) })) });
+    G.ui.menu({ title: `🎨 ${this.name(r)}`, subtitle: 'Changes are fitted at once.', items: [
+      { label: '🎨 Colour', sub: fmtQAR(c.paint), action: sw('Choose a colour', PAINTS, col => fit('paint', col, '🎨 Fresh paint!')) },
+      { label: '✨ Paint finish', sub: FIN_NAME[o.finish || 'gloss'], action: () => G.ui.menu({ title: 'Paint finish', items: Object.entries(this.C.finish).map(([k, n]) => ({ label: FIN_NAME[k] + ((o.finish || 'gloss') === k ? ' ✅' : ''), sub: n ? fmtQAR(n) : 'Free', disabled: (o.finish || 'gloss') === k, action: fit('finish', k, '✨ ' + FIN_NAME[k] + ' finish applied.') })) }) },
+      { label: '🛞 Rims', sub: `${RIM_NAME[o.rim || 'classic']} · ${fmtQAR(c.rims)}`, action: () => G.ui.menu({ title: 'Choose rims', items: RIMS.map(k => ({ label: RIM_NAME[k] + ((o.rim || 'classic') === k ? ' ✅' : ''), action: sw('Rim colour', RIMCOL, col => fit('rims', k + '|' + col, '🛞 New rims fitted.')) })) }) },
+      ...(moto ? [] : [{ label: '🕶 Window tint', sub: `${{ none: 'Clear', light: 'Light', dark: 'Dark', black: 'Limo black' }[o.tint || 'light']} · ${fmtQAR(c.tint)}`, action: () => G.ui.menu({ title: 'Window tint', items: Object.keys(TINTS).map(k => ({ label: { none: 'Clear', light: 'Light', dark: 'Dark', black: 'Limo black' }[k] + ((o.tint || 'light') === k ? ' ✅' : ''), action: fit('tint', k, '🕶 Windows tinted.') })) }) },
+        { label: '💺 Interior', sub: fmtQAR(c.cabin), action: sw('Interior colour', CABIN, col => fit('cabin', col, '💺 Interior re-trimmed.')) }]),
+      { label: '🔢 Number plate', sub: `${o.plate || ''} · ${fmtQAR(c.plate)}`, action: () => { const m = G.ui.showModal(`<div class="panel narrow"><div class="ph"><h2>Number plate</h2><button class="x" data-close>✕</button></div><p class="sub">Up to 6 digits.</p><div class="copyrow"><input id="plateIn" inputmode="numeric" maxlength="6" value="${o.plate || ''}" placeholder="e.g. 2022"><button class="btn" id="plateOk">Order plate</button></div></div>`), i = m.querySelector('#plateIn'); i.onkeydown = e => e.stopPropagation(); m.querySelector('#plateOk').onclick = () => { const t = i.value.replace(/\D/g, '').slice(0, 6); if (t) fit('plate', t, '🔢 New number plate fitted.')(); }; } },
+      { label: '⚡ More power (+10% speed and acceleration)', sub: r.tuned ? 'Installed' : fmtQAR(c.perf), disabled: !!r.tuned, action: fit('perf', '', '⚡ Performance upgrade installed.') }, back] });
+  }
+  refresh(id) { // show changes on the car that stands outside, in the garage or at the workshop
+    const G = this.G, old = this.live(id), r = this.rec(id); if (old && old !== G.player.vehicle) { const { x, z } = old.pos, h = old.heading; G.vehicles.remove(old); const v = G.vehicles.spawnOwned(r, x, z, h); v.fuel = r.fuel; } this.redo(); if (this.lift) this.lift(r);
+  }
+
+  // ---------- selling to another player ----------
+  offerTo(r) { // r = remote player
+    this.service(() => this.pick('🚗 Sell a car to ' + r.name, c => `Dealer value ${fmtQAR(this.value(c))}`, c => {
+      const G = this.G, v = this.value(c), [lo, hi] = this.C.offer.map(k => k * v), m = G.ui.showModal(`<div class="panel narrow"><div class="ph"><h2>${esc(this.name(c))}</h2><button class="x" data-close>✕</button></div><p class="sub">Your price for ${esc(r.name)}: between ${fmtQAR(Math.ceil(lo))} and ${fmtQAR(Math.floor(hi))}.</p><div class="copyrow"><input id="offIn" inputmode="numeric" maxlength="9" value="${v}"><button class="btn" id="offOk">Send the offer</button></div></div>`), i = m.querySelector('#offIn'); i.onkeydown = e => e.stopPropagation();
+      m.querySelector('#offOk').onclick = async () => { const n = +i.value.replace(/\D/g, ''); const q = await G.net.act('coffer', { to: r.id, car: c.id, price: n }); G.ui.toast(q.ok ? `📨 ${r.name} can accept your offer for five minutes.` : '⚠ ' + q.err, 4); if (q.ok) G.ui.closeAll(); };
+    }));
+  }
+  onEvent(m) {
+    const G = this.G; if (m.kind === 'carOffer') { const c = m.car; G.ui.notify(`🚗 ${esc(m.name)} offers you a ${esc(this.name(c))} for ${fmtQAR(m.price)} (dealer value ${fmtQAR(m.value)}; ${(c.odo || 0).toFixed(0)} km, condition ${100 - Math.round(c.damage || 0)}%).`, [['Buy it', () => G.net.act('cbuy', { from: m.from, car: c.id }).then(q => { if (!q.ok) { G.ui.toast('⚠ ' + q.err, 5); return; } G.audio.success(); G.ui.missionBanner('🔑 ' + this.name(c), `It is yours now. The papers show you as the new owner. Mabrouk!`, true); this.deliver(q.d.id); })], ['No, thank you', null]], 120); }
+    else if (m.kind === 'carSold') { const v = this.live(m.car); if (v) { if (G.player.vehicle === v) G.player.exitVehicle(true); G.vehicles.remove(v); } G.audio.cash(); G.ui.missionBanner('💰 Car sold', `${m.name} paid ${fmtQAR(m.price)} for your ${catalog(m.model)?.name || 'car'}.`, true); }
+  }
+
+  // ---------- phone ----------
+  page() {
+    const G = this.G, S = G.state; this.start2(); const bar = (k, q, c) => `<span class="mbar"><i style="width:${clamp(q, 0, 1) * 100}%;background:${c}"></i></span><small>${k}</small>`;
+    return `<p class="sub">Call a car to the nearest road (valet ${fmtQAR(this.C.valet)}; free from the garage of the home you are at).</p>${this.list.map(r => { const at = r.at && G.homes.poiOf(r.at), v = this.live(r.id), f = v?.fuel ?? r.fuel, dmg = v ? v.damage : r.damage; return `<div class="mission car"><div><b><span class="sw" style="background:${r.color}"></span>${esc(this.name(r))} <span class="pl">${esc(r.opt.plate)}</span></b><small>${at ? '🅿 Garage: ' + esc(at.name) : v ? '🛣 On the street' : '🅿 Public storage'} · ${r.odo.toFixed(0)} km · 🛡 ${this.insText(r)}</small><div class="bars">${bar(`⛽ ${Math.round(f)} L`, f / this.tank(r), f / this.tank(r) < 0.15 ? '#ff6b4a' : '#4da3ff')}${bar(`🔧 ${100 - Math.round(dmg)}%`, 1 - dmg / 100, dmg > 60 ? '#ff6b4a' : '#3ddc84')}</div></div><span class="btns sm"><button class="btn sm" data-call="${r.id}">Call</button><button class="btn sm ghost" data-cpap="${r.id}">Papers</button><button class="btn sm ghost" data-cinsu="${r.id}">Insure</button></span></div>`; }).join('') || '<p class="sub">You have no car at the moment.</p>'}
+    <div class="btns"><button class="btn" data-cfind>📍 Find my car</button><button class="btn" data-cgas>⛽ Nearest fuel station</button><button class="btn" data-cshop>🔧 Nearest workshop</button><button class="btn" data-chelp="road">🛠 Roadside repair</button><button class="btn" data-chelp="fuel">⛽ Emergency fuel</button></div><p class="sub">Roadside help works on the car you used last. Buy and sell at Falcon Motors or Lusail Auto Gallery.</p>`;
+  }
+  bind(m) {
+    const G = this.G, S = G.state, on = (a, fn) => m.querySelectorAll(`[data-${a}]`).forEach(b => b.onclick = () => fn(b.dataset[a])), near = t => { const o = this.where(); return G.world.pois.filter(p => p.type === t).sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[0]; };
+    on('call', id => G.callCar(id)); on('cpap', id => this.papers(this.rec(id))); on('cinsu', id => this.insure(this.rec(id))); on('cgas', () => { this.toStation(); G.ui.closeAll(); }); on('cshop', () => { const p = near('workshop'); G.ui.setWaypoint(p.x, p.z); G.ui.closeAll(); G.ui.toast(`🔧 ${p.name} marked on your map.`); });
+    on('cfind', () => { const v = this.live(S.activeCar), r = this.rec(S.activeCar), h = r?.at && G.homes.poiOf(r.at), p = v ? v.pos : h || S.carPos; if (p) { G.ui.setWaypoint(p.x, p.z); G.ui.closeAll(); } }); on('chelp', w => { const r = this.rec(S.activeCar); if (r) this.help(r, w === 'fuel' ? 'fuel' : 'road'); });
+  }
+
+  // ---------- workshop room ----------
+  buildWorkshop(I, A, w, d, h, staff, rng) {
+    const G = this.G, B = (k, ...a) => A(k).box(...a); // three lifts, tools, tyres, a counter
+    B('dark', 0, 0.03, 0, w, 0.02, d); for (let k = 0; k < 3; k++) { const x = -6.4 + k * 5, z = -1.2; for (const s of [-1, 1]) { B('red', x + s * 1.65, 1.5, z, 0.28, 3, 0.4); B('red', x + s * 1.65, 0.06, z, 0.6, 0.08, 0.9); I.col.box(x + s * 1.65 - 0.2, z - 0.25, x + s * 1.65 + 0.2, z + 0.25, 3); } B('red', x, 2.98, z, 3.5, 0.12, 0.3); for (const s of [-1, 1]) B('gold', x + s * 2.2, 0.045, z, 0.08, 0.012, 6); }
+    const put = (r, k, up) => { const v = new Vehicle(G, r.model, r.color, { opt: r.opt || {} }), x = -6.4 + k * 5; v.pos.set(x, up, -1.2); v.heading = 0; v.syncMesh(); v.group.traverse(o => { o.userData.keepGeo = true; }); I.group.add(v.group); for (const s of [-1, 1]) for (const e of [-1, 1]) B2(x + s * 1.05, up + 0.18, -1.2 + e * 0.9); return v; }, arms = [], B2 = (x, y, z) => arms.push([x, y, z]);
+    put({ model: 'dhow_majlis', color: '#d9d2c3' }, 0, 1.5); this.mine = null; const spotCar = r => { if (this.mine) I.group.remove(this.mine.group); this.mine = put(r, 1, 0.55); }; const r0 = this.rec(G.state.activeCar) || this.list[0]; if (r0) spotCar(r0); this.lift = r => { if (G.mode === 'inside' && I.poi?.type === 'workshop') spotCar(r); };
+    for (const [x, y, z] of arms) B('metal', x, y, z, 1.1, 0.07, 0.1); I.col.box(-9, -4, -3.8, 1.6, 1.4); I.col.box(-2.8, -3.8, -0.1, 1.5, 1.2);
+    for (let k = 0; k < 5; k++) { B('red', -w / 2 + 0.4, 0.5, -d / 2 + 1 + k * 1.15, 0.7, 1, 1.05); for (let j = 0; j < 4; j++) B('metal', -w / 2 + 0.76, 0.2 + j * 0.22, -d / 2 + 1 + k * 1.15, 0.02, 0.03, 0.8); } B('metal', -w / 2 + 0.4, 1.04, -d / 2 + 3.3, 0.75, 0.06, 5.8); I.col.box(-w / 2, -d / 2, -w / 2 + 0.8, -d / 2 + 6.4, 1.1); B('dark', -w / 2 + 0.05, 2, -d / 2 + 3.3, 0.05, 1.3, 5.6);
+    for (let k = 0; k < 24; k++) B('metal', -w / 2 + 0.1, 2.1 + (rng() - 0.5) * 0.7, -d / 2 + 0.8 + k * 0.22, 0.03, 0.18 + rng() * 0.25, 0.04); for (let j = 0; j < 3; j++) { B('metal', 1 + 3.4, 0.35 + j * 0.85, -d / 2 + 0.45, 6.4, 0.05, 0.7); for (let k = 0; k < 20; k++) A('dark').place(new THREE.TorusGeometry(0.27, 0.1, 6, 14), 1.5 + k * 0.31, 0.72 + j * 0.85, -d / 2 + 0.45, Math.PI / 2); } I.col.box(1, -d / 2, 7.8, -d / 2 + 0.9, 3);
+    B('wood', w / 2 - 3.2, 0.5, d / 2 - 3.2, 3.4, 1, 0.7); B('marble', w / 2 - 3.2, 1.02, d / 2 - 3.2, 3.5, 0.05, 0.8); B('screen', w / 2 - 3.9, 1.28, d / 2 - 3.3, 0.55, 0.36, 0.04); I.col.box(w / 2 - 4.9, d / 2 - 3.6, w / 2 - 1.5, d / 2 - 2.8, 1.1); staff(w / 2 - 3.2, d / 2 - 4.2, 0, 'casual'); staff(-1.4 - 3, 2.6, Math.PI, 'casual');
+    I.spot(w / 2 - 3.2, d / 2 - 2.2, 1.8, 'Talk to the mechanic', () => this.workshop(I.poi)); I.spot(-1.4, 2.1, 1.6, () => `Your ${r0 ? this.name(this.rec(G.state.activeCar) || r0) : 'car'}: repair or customise`, () => this.service(() => { const r = this.rec(G.state.activeCar) || this.list[0]; if (!r) return; G.ui.menu({ title: '🔧 ' + this.name(r), subtitle: `Condition ${100 - Math.round(r.damage)}%`, items: [{ label: r.damage < 1 ? '🛠 Repair (no damage)' : `🛠 Repair for ${fmtQAR(this.repairPrice(r)[1])}`, disabled: r.damage < 1, action: () => this.repair(r) }, { label: '🎨 Customise', action: () => this.tune(r) }, { label: '🛡 Insurance', sub: this.insText(r), action: () => this.insure(r) }] }); }));
+  }
+
+  // ---------- headlights that light the road, and the inside mirror ----------
+  beam(v) {
+    const n = this.G.env.night, on = v && v.type !== undefined && this.G.mode !== 'inside' && (v.lights ?? n > 0.3), L = this.lamp, I = on ? (this.G.useComposer ? 24 : 60) * clamp(n * 1.4, 0.12, 1) : 0; if (L.intensity !== I) L.intensity = I; if (!on) return;
+    const f = v.forward, y = v.pos.y + (v.type === 'suv' || v.type === 'pickup' ? 2 : 1.75) /* a little higher than the lamps, so the road is lit more than the car in front */; L.position.set(v.pos.x + f.x * v.spec.len * 0.48, y, v.pos.z + f.z * v.spec.len * 0.48); L.target.position.set(v.pos.x + f.x * 24, v.pos.y - 0.4, v.pos.z + f.z * 24);
+  }
+  mirror(dt, v) {
+    const G = this.G, on = v && v.inside?.mirror && G.cam.inCar === v && G.state.settings.mirror !== false && !G.phone; if (!on) { if (this.mm) this.mm.visible = false; return; }
+    if (!this.mt) { this.mt = new THREE.WebGLRenderTarget(320, 76, { type: THREE.HalfFloatType }); this.mc = new THREE.PerspectiveCamera(17, 320 / 76, 0.3, 260); const g = new THREE.PlaneGeometry(0.2, 0.046), u = g.attributes.uv; for (let k = 0; k < 4; k++) u.setX(k, 1 - u.getX(k)); this.mm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.mt.texture })); }
+    const [x, y, z] = v.inside.mirror, m = this.mm; if (m.parent !== v.body) { v.body.add(m); m.position.set(x, y, z); m.rotation.set(-0.1, Math.PI - 0.3, 0, 'YXZ'); } m.visible = true;
+    this.mf = (this.mf || 0) + 1; if (this.mf % 3) return; const c = this.mc, R = G.renderer, f = v.forward, h = v.pos.y + y + 0.05; c.position.set(v.pos.x - f.x * (v.spec.len / 2 - 0.1), h + 0.1, v.pos.z - f.z * (v.spec.len / 2 - 0.1)); c.lookAt(v.pos.x - f.x * 40, h - 1.2, v.pos.z - f.z * 40);
+    const sh = R.shadowMap.autoUpdate, tm = R.toneMapping, old = R.getRenderTarget(); R.shadowMap.autoUpdate = false; v.group.visible = false; const pl = G.player.char.root.visible; G.player.char.root.visible = false; R.setRenderTarget(this.mt); R.render(G.scene, c); R.setRenderTarget(old); v.group.visible = true; G.player.char.root.visible = pl; R.shadowMap.autoUpdate = sh; R.toneMapping = tm;
   }
 }
