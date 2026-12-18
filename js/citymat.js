@@ -44,19 +44,22 @@ const worldPos = s => {
 };
 
 // ground, roads, paving: large soft patches so nothing looks tiled, and wet, reflecting surfaces in the rain
-export function groundMat(m, k = 0.3, wet = 1) {
+export function groundMat(m, k = 0.3, wet = 1, lawn = false) {
   m.onBeforeCompile = s => {
     share(s); worldPos(s);
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec4 gA = texture2D( uNoise, vWP.xz * 0.0031 ), gB = texture2D( uNoise, vWP.xz * 0.021 + gA.gr * 0.35 ); float gF = texture2D( uNoise, vWP.xz * 0.37 ).b;
       diffuseColor.rgb *= 1.0 + ( ( gA.r - 0.5 ) * 0.9 + ( gB.g - 0.5 ) * 0.8 + ( gF - 0.5 ) * 0.45 ) * ${k.toFixed(3)};
+      ${lawn ? `// a watered lawn: soft mowing stripes, patches dried by the sun, small clumps
+      float lSt = smoothstep( 0.35, 0.65, abs( fract( vWP.x * 0.11 + gA.g * 0.4 ) - 0.5 ) * 2.0 ), lDry = smoothstep( 0.56, 0.78, texture2D( uNoise, vWP.xz * 0.013 + 0.4 ).g ), lCl = texture2D( uNoise, vWP.xz * 1.3 + 0.2 ).r;
+      diffuseColor.rgb *= mix( 0.95, 1.06, lSt ) * ( 0.86 + 0.28 * lCl ); diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.45, 1.18, 0.6 ), lDry * 0.55 );` : ''}
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.33 ) ) ) * vec3( 1.03, 1.0, 0.95 ), clamp( ( gB.r - 0.42 ) * 1.6, 0.0, 0.5 ) * ${k.toFixed(3)} );
       float pud = smoothstep( 0.5, 0.62, gB.r ) * uWet * ${wet.toFixed(2)}, damp = uWet * ${wet.toFixed(2)}; diffuseColor.rgb *= mix( 1.0, 0.5, damp );`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, mix( 0.34, 0.03, pud ), damp );')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize( mix( normal, nonPerturbedNormal, pud ) );')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = 1.0 - uMirror * clamp( damp * mix( 0.32, 1.0, pud ), 0.0, 0.98 ); // how much the wet ground mirrors, for wet.js');
   };
-  m.customProgramCacheKey = () => 'ground' + k + wet; return m;
+  m.customProgramCacheKey = () => 'ground' + k + wet + lawn; return m;
 }
 // plaster, stone and concrete: rain streaks, dust near the ground, soft shade where the wall meets the floor
 export function wallMat(m, k = 1) {
@@ -103,7 +106,11 @@ export function facadeMat(f) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize( normal + ( viewMatrix * vec4( wT * ( fH.x - 0.5 ) + vec3( 0.0, fH.w - 0.5, 0.0 ), 0.0 ) ).xyz * 0.026 * fGl );')
       .replace('#include <emissivemap_fragment>', `
       float fOn = step( 1.0 - uLit, fract( fH.w * 0.62 + fFloor * 0.38 + fSeed * 0.013 ) ); vec3 fLamp = mix( vec3( 1.0, 0.66, 0.34 ), vec3( 0.78, 0.9, 1.0 ), step( 1.0 - uCool, fH.y ) );
-      ${f.shop ? 'totalEmissiveRadiance *= textureGrad( map, uvB, fdx, fdy ).rgb * ( fWin * 1.5 + mk.b * 1.6 );' : 'totalEmissiveRadiance *= fLamp * fWin * fOn * ( 0.25 + 0.75 * fH.z ) * ( 0.55 + 0.6 * fIn.y ) * mix( 1.0, 0.45, fBlind ) + textureGrad( map, uvB, fdx, fdy ).rgb * mk.b * 1.4;'}`)
+      // far away a window is smaller than a pixel: light whole groups of windows, at least a pixel big, so the lights stay still instead of flickering
+      float fPix = max( length( fdx * uTile / uCell ), length( fdy * uTile / uCell ) ), fFar = smoothstep( 0.25, 0.7, fPix ), fG = exp2( floor( log2( max( fPix * 1.6, 1.0 ) ) ) );
+      vec4 fGh = hash4( vec3( floor( fC / vec2( fG * 2.0, fG ) ), fSeed + fG ) );
+      vec3 fAvg = mix( vec3( 1.0, 0.66, 0.34 ), vec3( 0.78, 0.9, 1.0 ), step( 1.0 - uCool, fGh.y ) ) * step( fGh.x, uLit ) * ( 0.16 + 0.2 * fGh.z );
+      ${f.shop ? 'totalEmissiveRadiance *= textureGrad( map, uvB, fdx, fdy ).rgb * ( fWin * 1.5 + mk.b * 1.6 );' : 'totalEmissiveRadiance *= mix( fLamp * fWin * fOn * ( 0.25 + 0.75 * fH.z ) * ( 0.55 + 0.6 * fIn.y ) * mix( 1.0, 0.45, fBlind ), fAvg, fFar ) + textureGrad( map, uvB, fdx, fdy ).rgb * mk.b * 1.4;'}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = mix( material.specularColor, uSpec, fGl );');
   };
   m.customProgramCacheKey = () => 'facade' + (f.shop ? 1 : 0) + (f.blind ?? 1); return m;

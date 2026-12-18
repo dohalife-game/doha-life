@@ -10,6 +10,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { GradePass } from './grade.js';
 import { World } from './world.js';
 import { SkySystem } from './sky.js';
 import { Input } from './input.js';
@@ -77,7 +78,7 @@ async function boot() {
   const scenePass = new RenderPass(scene, camera); composer.addPass(scenePass);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.25, 0.5, 1.2);
   const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 }); ao.blendIntensity = 0.85; ao.enabled = false;
-  composer.addPass(ao); composer.addPass(bloom); composer.addPass(new OutputPass()); const smaa = new SMAAPass(innerWidth, innerHeight); smaa.enabled = false; composer.addPass(smaa); Object.assign(G, { ao, smaa });
+  composer.addPass(ao); composer.addPass(bloom); composer.addPass(new OutputPass()); const grade = G.grade = new GradePass(); composer.addPass(grade); const smaa = new SMAAPass(innerWidth, innerHeight); smaa.enabled = false; composer.addPass(smaa); Object.assign(G, { ao, smaa });
   G.composer = composer; G.bloom = bloom; G.wet = wetComposer(G, composer, scenePass); // wet roads and the sea mirror the city
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); G.ui?.onResize(); });
 
@@ -340,7 +341,7 @@ function loop() {
     if (G.sky) { G.env = G.sky.update(dt, G.creating ? 9 * 60 : SUN.set); if (G.world.meshes) G.world.update(dt, G.env); }
   }
   { const m = !!(G.useComposer && G.wet.steps && G.mode !== 'inside'); G.wet.enabled = m; cityU.uMirror.value = m ? 1 : 0; }
-  if (G.useComposer) G.composer.render(); else G.renderer.render(G.scene, G.camera);
+  if (G.useComposer) { G.grade.update(G.env, G.mode === 'inside'); G.composer.render(); } else G.renderer.render(G.scene, G.camera);
   G.input.endFrame();
   fpsN++; fpsT += dt; if (fpsT > 1) {
     $('fps').textContent = fpsN + ' fps';

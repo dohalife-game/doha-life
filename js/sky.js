@@ -175,7 +175,7 @@ export class SkySystem {
     this.sun.color.copy(sunCol);
     this.sun.intensity = 4.5 * day * cloudDim * (1 - W.cloud * 0.45);
     this.sun.castShadow = day > 0.02 && G.state.settings.shadows;
-    this.hemi.intensity = lerp(G.useComposer ? 0.22 : 0.55, 0.22, day) * (1 + W.cloud * 1.4);
+    this.hemi.intensity = lerp(G.useComposer ? 0.3 : 0.55, 0.22, day) * (1 + W.cloud * 1.4);
     this.hemi.color.setRGB(lerp(0.35, 0.8, day) * W.tint[0] + golden * 0.2, lerp(0.42, 0.88, day) * W.tint[1], lerp(0.65, 1.0, day) * W.tint[2]);
     this.hemi.groundColor.setRGB(lerp(0.12, 0.7, day), lerp(0.1, 0.6, day), lerp(0.12, 0.45, day));
     this.moonLight.intensity = night * 0.6;
@@ -189,7 +189,8 @@ export class SkySystem {
     // sky colours; the haze on far buildings is the colour of the sky at the horizon
     const tint = W.tint, mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)), dim = lerp(1, 0.62, W.cloud * (W.rain > 0.2 ? 1 : 0.42)) * lerp(1, 0.72, W.storm) + this.flash * 0.9;
     let zen = mix3([0.072, 0.2, 0.5], tint.map(v => v * 0.62), grey), hor = mix3([0.56, 0.67, 0.76], tint.map(v => v * 0.8), Math.max(grey, 0.15)); zen = zen.map(v => v * dim); hor = hor.map(v => v * dim);
-    zen = mix3(zen, [0.1, 0.15, 0.34], golden * 0.75 * (1 - grey)); hor = mix3(hor, [0.62, 0.43, 0.36], golden * 0.8 * (1 - W.sand)); zen = mix3(zen, [0.0035, 0.006, 0.017], night); hor = mix3(hor, [0.046, 0.041, 0.045], night); if (W.sand > 0.01) { const s = [0.62, 0.44, 0.25].map(v => v * lerp(1, 0.12, night)); zen = mix3(zen, s.map(v => v * 0.85), W.sand); hor = mix3(hor, s, W.sand); }
+    zen = mix3(zen, [0.1, 0.15, 0.34], golden * 0.75 * (1 - grey)); hor = mix3(hor, [0.62, 0.43, 0.36], golden * 0.8 * (1 - W.sand)); zen = mix3(zen, [0.006, 0.011, 0.032], night); hor = mix3(hor, [0.072, 0.06, 0.066], night); /* a navy night with the glow of the city low over the horizon */
+    { const blue = smoothstep(0.02, -0.06, this.sunDir.y) * smoothstep(-0.32, -0.14, this.sunDir.y) * (1 - grey); zen = mix3(zen, [0.02, 0.045, 0.13], blue * 0.85); hor = mix3(hor, [0.24, 0.17, 0.22], blue * 0.7); } // the blue hour after sunset and before dawn if (W.sand > 0.01) { const s = [0.62, 0.44, 0.25].map(v => v * lerp(1, 0.12, night)); zen = mix3(zen, s.map(v => v * 0.85), W.sand); hor = mix3(hor, s, W.sand); }
     const fog = G.scene.fog, fc = new THREE.Color(...hor); fog.color.copy(fc); this.envLook = { zen, hor };
     const look = (m, d) => { const q = m.uniforms; q.uDir.value.copy(this.sunDir); q.uZen.value.setRGB(...zen); q.uHor.value.setRGB(...hor); q.uFogC.value.copy(fc); q.uSunC.value.copy(sunCol); q.uGlow.value = day * (1 - grey) * 0.95; q.uGold.value = golden * (1 - grey); q.uCloud.value = clamp(Math.max(W.cloud, W.sand), 0, 1); q.uLight.value = lerp(0.035, 1, day) * dim; q.uTime.value = G.clock.total; void d; };
     look(this.sky.material); void u;
