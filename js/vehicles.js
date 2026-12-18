@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GeoAccum } from './geo.js';
 import { carBody } from './carbody.js';
+import { deform, undent, freeDents, decode, encode, addDent, depthFor, Debris } from './dents.js';
 import { carInterior, steeringWheel, screenMat, cabinMat, clearGlass } from './cabin.js';
 import { clamp, damp, lerp, wrapAngle, mulberry32 } from './util.js';
 
@@ -199,7 +200,8 @@ export class Vehicle {
     this.pos = new THREE.Vector3(); this.heading = 0; this.speed = 0; this.vLat = 0; this.steer = 0;
     this.yv = 0; this.pitch = 0; this.roll = 0; this.damage = opts.damage || 0; this.health = 100;
     this.lights = null; this.braking = 0; this.hazard = false; this.rpm = 0;
-    this.build();
+    this.dents = decode(opts.dents || '', this.spec); this._dc = null; this.broken = {};
+    this.build(); if (this.dents.length) deform(this);
   }
   build() {
     const S = this.spec, g = buildCarGeometry(this.type);
@@ -207,11 +209,12 @@ export class Vehicle {
     this.body = new THREE.Group(); this.group.add(this.body);
     const paint = this.type === 'taxi' ? paintMat('#1a9a9a') : paintMat(this.color, this.opt.finish);
     const mk = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; this.body.add(m); return m; };
-    mk(this.lod && g.bodyL || g.body, paint); const gm = this.glass = mk(g.glass, g.fn && !this.lod ? glassM(this.opt.tint || 'light') : g.fn ? glassM('dark') : sharedMats.glass, false); gm.renderOrder = 3; mk(g.trim, this.type === 'bus' ? paintMat('#c9c3b5') : sharedMats.trim);
+    this.paint = paint; const bm = mk(this.lod && g.bodyL || g.body, paint); const gm = this.glass = mk(g.glass, g.fn && !this.lod ? glassM(this.opt.tint || 'light') : g.fn ? glassM('dark') : sharedMats.glass, false); gm.renderOrder = 3; const tm = mk(g.trim, this.type === 'bus' ? paintMat('#c9c3b5') : sharedMats.trim);
     this.headMesh = mk(g.head, sharedMats.head, false);
-    this.tailMesh = mk(g.tail, sharedMats.tail, false); this.sig = g.sig.map(q => mk(q, sharedMats.amber, false)); if (g.lines) mk(g.lines, sharedMats.trim, false);
+    this.tailMesh = mk(g.tail, sharedMats.tail, false); this.sig = g.sig.map(q => mk(q, sharedMats.amber, false)); const lm = g.lines ? mk(g.lines, sharedMats.trim, false) : null;
+    this.skin = this.type === 'moto' ? null : [bm, gm, tm, this.headMesh, this.tailMesh, ...this.sig, lm].filter(Boolean); this.plates = []; // the parts that dent
     if (g.fn && !this.lod) { const q = this.inside = interior(this.type, this.opt.cabin || CABIN[0]); mk(q.cabin, cabinMat, false); mk(q.screen, screenMat(), false); const w = this.wheelMesh = mk(steeringWheel(), sharedMats.trim, false); w.position.set(...q.wp); w.rotation.x = 0.35; }
-    if (PROFILES[this.type] && !this.lod) { const t = this.opt.plate || String(100000 + Math.floor(Math.abs(Math.sin(this.id.length * 7.1 + (this.opt.seed || Math.random() * 1e4))) * 899999)), pg = geoCache.plate || (geoCache.plate = new THREE.PlaneGeometry(0.52, 0.146)); for (const s of [-1, 1]) { const m = mk(pg, plateM(t), false); m.position.set(0, s > 0 ? g.plate[0] : g.plate[1], s * (S.len / 2 + 0.045)); if (s < 0) m.rotation.y = Math.PI; } }
+    if (PROFILES[this.type] && !this.lod) { const t = this.opt.plate || String(100000 + Math.floor(Math.abs(Math.sin(this.id.length * 7.1 + (this.opt.seed || Math.random() * 1e4))) * 899999)), pg = geoCache.plate || (geoCache.plate = new THREE.PlaneGeometry(0.52, 0.146)); for (const s of [-1, 1]) { const m = mk(pg, plateM(t), false); this.plates.push(m); m.position.set(0, s > 0 ? g.plate[0] : g.plate[1], s * (S.len / 2 + 0.045)); if (s < 0) m.rotation.y = Math.PI; } }
     if (g.door) {
       this.doorPivot = new THREE.Group(); this.doorPivot.position.set(...g.doorPos);
       const d = new THREE.Mesh(g.door, paint); d.castShadow = true; this.doorPivot.add(d); this.body.add(this.doorPivot);
@@ -297,21 +300,21 @@ export class Vehicle {
     this.pos.x += vx * dt; this.pos.z += vz * dt;
     // collisions: circles along the length
     const r = S.w / 2 + 0.05, n = Math.max(2, Math.round(S.len / (S.w * 0.9)));
-    let pushX = 0, pushZ = 0, hits = 0, nx = 0, nz = 0;
+    let pushX = 0, pushZ = 0, hits = 0, nx = 0, nz = 0, deep = 0, at = null;
     const tmp = { x: 0, z: 0 };
     for (let k = 0; k < n; k++) {
       const o = (k / (n - 1) - 0.5) * (S.len - S.w);
       tmp.x = this.pos.x + f.x * o; tmp.z = this.pos.z + f.z * o;
       const bx = tmp.x, bz = tmp.z;
       const h = W.col.resolve(tmp, r, this.pos.y + 0.3, S.h);
-      if (h) { pushX += tmp.x - bx; pushZ += tmp.z - bz; nx += h.nx; nz += h.nz; hits++; }
+      if (h) { const pen = Math.hypot(tmp.x - bx, tmp.z - bz); pushX += tmp.x - bx; pushZ += tmp.z - bz; nx += h.nx; nz += h.nz; hits++; if (pen >= deep) { deep = pen; at = { x: bx - h.nx * r, z: bz - h.nz * r, nx: h.nx, nz: h.nz }; } } // where it touched most: the dent goes there
       if (!W.isLand(tmp.x, tmp.z)) { pushX += (ox - this.pos.x); pushZ += (oz - this.pos.z); nx -= vx; nz -= vz; hits++; }
     }
     if (hits) {
       this.pos.x += pushX / hits; this.pos.z += pushZ / hits;
       const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
       const impact = -(vx * nx + vz * nz);
-      if (impact > 1.5) this.onImpact(impact);
+      if (impact > 1.5) this.onImpact(impact, at);
       const along = vx * f.x + vz * f.z;
       const newV = (vx + nx * Math.max(0, impact) * 1.25), newVz = (vz + nz * Math.max(0, impact) * 1.25);
       this.speed = (newV * f.x + newVz * f.z) * 0.92;
@@ -336,9 +339,9 @@ export class Vehicle {
     this.syncMesh();
   }
 
-  onImpact(v) {
-    const dmg = this.G.player.vehicle === this && this.G.admin?.has('car') ? 0 : Math.max(0, v - 3) * 2.2;
-    this.damage = Math.min(100, this.damage + dmg);
+  onImpact(v, hit) {
+    const safe = this.G.player.vehicle === this && this.G.admin?.has('car'), dmg = safe ? 0 : Math.max(0, v - 3) * 2.2;
+    this.damage = Math.min(100, this.damage + dmg); if (hit && !safe) this.dentAt(hit.x, hit.z, hit.nx, hit.nz, v, hit.y);
     if (this.G.player.vehicle === this) {
       this.wreck = this.damage - dmg >= 100; this.G.audio.crash(Math.min(1, v / 20));
       this.G.cam.shake = Math.min(0.5, v * 0.02); this.G.input.rumble(160 + v * 8, v / 25, v / 18);
@@ -347,15 +350,29 @@ export class Vehicle {
     }
   }
 
+  // a dent where the car was hit (a point in the world, the direction it was pushed, the speed of the hit)
+  dentAt(wx, wz, nx, nz, sp, y) {
+    if (!this.skin || this.remote) return 0; const S = this.spec, s = depthFor(sp); if (s < 0.012) return 0;
+    const c = Math.cos(this.heading), sn = Math.sin(this.heading), dx = wx - this.pos.x, dz = wz - this.pos.z, hw = S.w / 2, hl = S.len / 2;
+    let x = clamp(dx * c - dz * sn, -hw, hw), z = clamp(dx * sn + dz * c, -hl, hl); const lx = nx * c - nz * sn, lz = nx * sn + nz * c, ex = hw - Math.abs(x), ez = hl - Math.abs(z);
+    if (ex <= ez || ex < 0.25) x = (x < 0 ? -1 : 1) * hw * 0.96; if (ez < ex || ez < 0.25) z = (z < 0 ? -1 : 1) * hl * 0.97; // on the body: a side, an end or a corner
+    const yy = clamp(y ?? S.h * 0.36 + 0.04 + (Math.random() - 0.5) * 0.12, 0.25, S.h * 0.8);
+    addDent(this.dents, x, yy, z, lx, lz, s); this._dc = null; this._dirty = true;
+    this.G.vehicles.debris?.burst(wx, this.pos.y + yy, wz, nx, nz, Math.round(4 + s * 40), this.type === 'taxi' ? '#1a9a9a' : this.color);
+    return s;
+  }
+  dentStr() { return this._dc ??= encode(this.dents, this.spec); }
+  setDents(code) { if ((code || '') === this.dentStr() || !this.skin) return; this.dents = decode(code, this.spec); this._dc = null; if (this.dents.length) deform(this); else undent(this); }
+  fix() { undent(this); this._dc = null; this.broken = {}; } // a workshop took the dents out
   setNight(n) {
     // shared materials updated by manager
   }
-  dispose() { this.group.parent && this.group.parent.remove(this.group); }
+  dispose() { this.group.parent && this.group.parent.remove(this.group); freeDents(this); }
 }
 
 export class VehicleManager {
   constructor(G) {
-    this.G = G; this.list = []; this.group = new THREE.Group(); G.scene.add(this.group);
+    this.G = G; this.list = []; this.group = new THREE.Group(); G.scene.add(this.group); this.debris = new Debris(G);
     this.parkedSpawned = new Set();
   }
   add(v) { this.list.push(v); this.group.add(v.group); return v; }
@@ -364,7 +381,7 @@ export class VehicleManager {
   spawnOwned(rec, x, z, heading) {
     let v = this.list.find(o => o.recId === rec.id);
     if (v) { v.place(x, z, heading); v.speed = 0; return v; }
-    v = new Vehicle(this.G, rec.model, rec.color, { owned: true, damage: rec.damage || 0, opt: { ...(rec.opt || {}), seed: rec.id.length * 31 + rec.id.charCodeAt(rec.id.length - 1) } });
+    v = new Vehicle(this.G, rec.model, rec.color, { owned: true, damage: rec.damage || 0, dents: rec.dents, opt: { ...(rec.opt || {}), seed: rec.id.length * 31 + rec.id.charCodeAt(rec.id.length - 1) } });
     v.recId = rec.id; v.fuel = rec.fuel; v.place(x, z, heading);
     if (rec.tuned) v.spec = { ...v.spec, max: v.spec.max * 1.1, accel: v.spec.accel * 1.12 };
     return this.add(v);
@@ -413,27 +430,34 @@ export class VehicleManager {
     sharedMats.brake.emissiveIntensity = 1.8 + dk * 2; sharedMats.blink.emissiveIntensity = (Math.floor(this.G.clock.total * 2.6) % 2) ? 5 : 0.1; sharedMats.hazard.emissiveIntensity = (Math.floor(this.G.clock.total * 2) % 2) ? 3 : 0;
     this._t = (this._t || 0) + dt;
     if (this._t > 1) { this._t = 0; this.manageParked(); }
-    // vehicle-vehicle collisions (simple circles)
-    const L = this.list;
+    for (const v of this.list) if (v._dirty) { v._dirty = false; deform(v); } // new dents, at most once a frame
+    this.debris.update(dt);
+    // vehicle-vehicle collisions: circles along each car
+    const L = this.list, P = this.G.player.vehicle, circ = v => { const S = v.spec, n = Math.max(2, Math.round(S.len / (S.w * 0.9))), f = v.forward, o = []; for (let k = 0; k < n; k++) { const t = (k / (n - 1) - 0.5) * (S.len - S.w); o.push(v.pos.x + f.x * t, v.pos.z + f.z * t); } return o; }, bumper = v => v.spec.h * 0.36 + 0.04;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
       const rr = (a.spec.len + b.spec.len) * 0.5;
       if (Math.abs(dx) > rr || Math.abs(dz) > rr) continue;
-      // test 2 circles each
-      for (const oa of [-0.25, 0.25]) for (const ob of [-0.25, 0.25]) {
-        const fa = a.forward, fb = b.forward;
-        const ax = a.pos.x + fa.x * oa * a.spec.len, az = a.pos.z + fa.z * oa * a.spec.len;
-        const bx = b.pos.x + fb.x * ob * b.spec.len, bz = b.pos.z + fb.z * ob * b.spec.len;
-        const ddx = bx - ax, ddz = bz - az, d = Math.hypot(ddx, ddz), m = (a.spec.w + b.spec.w) * 0.5;
-        if (d < m && d > 1e-4) {
-          const push = (m - d) * 0.5, nx = ddx / d, nz = ddz / d;
+      let best = null; const ca = circ(a), cb = circ(b), m = (a.spec.w + b.spec.w) * 0.5;
+      for (let p = 0; p < ca.length; p += 2) for (let q = 0; q < cb.length; q += 2) {
+        const ddx = cb[q] - ca[p], ddz = cb[q + 1] - ca[p + 1], d = Math.hypot(ddx, ddz);
+        if (d < m && d > 1e-4 && (!best || m - d > best.p)) best = { p: m - d, nx: ddx / d, nz: ddz / d, x: ca[p] + ddx / d * a.spec.w / 2, z: ca[p + 1] + ddz / d * a.spec.w / 2 };
+      }
+      if (best) {
+        { const push = best.p * 0.5, nx = best.nx, nz = best.nz;
           const am = a.parked && !a.ai ? 0.15 : 1, bm = b.parked && !b.ai ? 0.15 : 1;
           a.pos.x -= nx * push * am; a.pos.z -= nz * push * am; b.pos.x += nx * push * bm; b.pos.z += nz * push * bm;
-          const rel = Math.abs(a.speed - b.speed);
+          const fa = a.forward, fb = b.forward, rel = (a.speed * fa.x - b.speed * fb.x) * nx + (a.speed * fa.z - b.speed * fb.z) * nz; // how fast they came together
           if (rel > 2) {
-            if (a === this.G.player.vehicle || b === this.G.player.vehicle) { (a === this.G.player.vehicle ? a : b).onImpact(rel); this.G.npcs?.onCarBump(a === this.G.player.vehicle ? b : a); }
-            a.speed *= 0.4; b.speed *= 0.4;
+            const now = performance.now(), again = a._hitBy === b && now - a._hitT < 700; a._hitBy = b; b._hitBy = a; a._hitT = b._hitT = now; // one crash, not one every frame while they touch
+            if (!again && (a === P || b === P)) {
+              const me = a === P ? a : b, o = me === a ? b : a, s = me === a ? 1 : -1, y = (bumper(a) + bumper(b)) / 2;
+              me.onImpact(rel, { x: best.x, z: best.z, nx: -nx * s, nz: -nz * s, y }); this.G.npcs?.onCarBump(o);
+              // the other car dents too (a car of another player is dented by that player's own game)
+              if (!o.remote && !(this.G.admin?.has('car'))) { o.dentAt(best.x, best.z, nx * s, nz * s, rel, y); o.damage = Math.min(o.ai ? 95 : 100, o.damage + Math.max(0, rel - 3) * 2.2); if (o.ai) { o.ai.stunned = Math.max(o.ai.stunned || 0, 2 + rel * 0.3); if (o.damage >= 70) { o.ai.stunned = 1e9; o.hazard = true; } } }
+            }
+            a.speed *= 0.4; b.speed *= 0.4; for (const q of [a, b]) if (q.ai) q.ai.speed = Math.min(q.ai.speed, Math.abs(q.speed)); // a traffic car loses its speed too
           }
           a.syncMesh(); b.syncMesh();
         }
