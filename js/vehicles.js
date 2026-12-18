@@ -454,8 +454,8 @@ export class VehicleManager {
             if (!again && (a === P || b === P)) {
               const me = a === P ? a : b, o = me === a ? b : a, s = me === a ? 1 : -1, y = (bumper(a) + bumper(b)) / 2;
               me.onImpact(rel, { x: best.x, z: best.z, nx: -nx * s, nz: -nz * s, y }); this.G.npcs?.onCarBump(o);
-              // the other car dents too (a car of another player is dented by that player's own game)
-              if (!o.remote && !(this.G.admin?.has('car'))) { o.dentAt(best.x, best.z, nx * s, nz * s, rel, y); o.damage = Math.min(o.ai ? 95 : 100, o.damage + Math.max(0, rel - 3) * 2.2); if (o.ai) { o.ai.stunned = Math.max(o.ai.stunned || 0, 2 + rel * 0.3); if (o.damage >= 70) { o.ai.stunned = 1e9; o.hazard = true; } } }
+              // the other car dents too (a car of another player is dented by that player's own game; "Perfect cars" keeps only your own cars perfect)
+              if (!o.remote && !(o.owned && this.G.admin?.has('car'))) { o.dentAt(best.x, best.z, nx * s, nz * s, rel, y); o.damage = Math.min(o.ai ? 95 : 100, o.damage + Math.max(0, rel - 3) * 2.2); if (o.ai) { o.ai.stunned = Math.max(o.ai.stunned || 0, 2 + rel * 0.3); if (o.damage >= 70) { o.ai.stunned = 1e9; o.hazard = true; } } }
             }
             a.speed *= 0.4; b.speed *= 0.4; for (const q of [a, b]) if (q.ai) q.ai.speed = Math.min(q.ai.speed, Math.abs(q.speed)); // a traffic car loses its speed too
           }
