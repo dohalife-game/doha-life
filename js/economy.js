@@ -311,7 +311,7 @@ export class Economy {
   softState() {
     const S = this.S, P = this.G.player;
     const out = {};
-    for (const k of ['phone', 'look', 'presets', 'outfits', 'mapv', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial', 'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'created', 'health', 'stamina']) out[k] = S[k];
+    for (const k of ['phone', 'look', 'presets', 'outfits', 'mapv', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial', 'greetDay', 'greetN', 'cleanDay', 'visitDay', 'appts', 'rx', 'leftDay', 'majlisDay', 'created', 'health', 'stamina']) out[k] = S[k];
     out.pos = S.pos; out.settings = settingsToSave(this.G);
     void P; return out;
   }

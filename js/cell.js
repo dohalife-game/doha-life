@@ -7,20 +7,21 @@ import { esc } from './net.js';
 import { GESTURES, pin } from './social.js';
 import { ROLES } from './npcs.js';
 import { QIBLA } from './prayer.js';
-import { ICON } from './ui.js';
+import { ICON, schoolPin } from './ui.js';
+import { tr } from './i18n.js';
 import { dText } from './nav.js';
 
 const APPS = [ // id, icon, name, colours
   ['contacts', '📇', 'Contacts', '#4d7cff,#2b4fd0'], ['messages', '💬', 'Messages', '#39d06f,#1c9c4b'], ['friends', '👥', 'Friends', '#ff9d42,#e0701c'], ['groups', '🏕', 'Groups', '#8f6bff,#5d3fd0'],
   ['gps', '🧭', 'GPS', '#2fb8ff,#1276d4'], ['map', '🗺', 'City map', '#7fd08a,#3f9a63'], ['bank', '🏦', 'Bank', '#a51d45,#6d0f2c'], ['events', '📅', 'Events', '#ff6b6b,#cf3a4a'],
   ['missions', '🎯', 'Missions', '#ffc93c,#e08e10'], ['vehicles', '🚗', 'Vehicles', '#5b6b80,#333f50'], ['properties', '🏠', 'Property', '#3fc1b0,#1f8577'], ['business', '🏪', 'Business', '#b887ff,#7c4bd0'],
-  ['prayer', '🕌', 'Prayer times', '#27a17c,#12634c'], ['deeds', '💚', 'Good deeds', '#5fd38a,#1f7d4b'], ['gestures', '🤝', 'Gestures', '#f2a65a,#c46a2b'], ['camera', '📷', 'Camera', '#6f7784,#3a404a'],
+  ['prayer', '🕌', 'Prayer times', '#27a17c,#12634c'], ['appts', '🏥', 'Appointments', '#ff7a8a,#c8202a'], ['deeds', '💚', 'Good deeds', '#5fd38a,#1f7d4b'], ['gestures', '🤝', 'Gestures', '#f2a65a,#c46a2b'], ['camera', '📷', 'Camera', '#6f7784,#3a404a'],
   ['inventory', '🎒', 'Bag', '#c98b55,#8a552c'], ['character', '👤', 'My look', '#e583b5,#b24583'], ['status', '📊', 'Status', '#5bbcd6,#2c7d99'], ['online', '🌐', 'Online', '#4f9dff,#2962c9'],
   ['goals', '🏅', 'Challenges', '#ffb347,#d9612b'], ['camp', '🤲', 'Charity', '#4fc38a,#17684a'], ['settings', '⚙', 'Settings', '#8d949e,#565d68'], ['help', '❔', 'Controls', '#7d8bff,#4a55c4'], ['admin', '👑', 'Admin', '#f0c244,#8a5a10'], // only shown to the admin, and as “Game manager” to managers
 ];
 const NAME = Object.fromEntries(APPS.map(a => [a[0], `${a[1]} ${a[2]}`])), OLD = ['missions', 'vehicles', 'properties', 'business', 'deeds', 'inventory', 'character', 'status', 'online', 'settings', 'help'];
 const WALL = ['linear-gradient(165deg,#5a1230,#1a1030 60%,#0d1a33)', 'linear-gradient(165deg,#0f5b63,#123a5c 55%,#0b1830)', 'linear-gradient(165deg,#d98a4a,#8a3a4a 55%,#2a1838)', 'linear-gradient(165deg,#1f6b4a,#10392f 55%,#081a18)', 'linear-gradient(165deg,#2b2f38,#14161b)'];
-const PLACES = [['mosque', '🕌', 'Mosque'], ['restaurant', '🍽', 'Restaurant'], ['cafe', '☕', 'Café'], ['grocery', '🛒', 'Grocery'], ['fuel', '⛽', 'Fuel'], ['workshop', '🔧', 'Workshop'], ['bank', '🏦', 'Bank'], ['hospital', '🏥', 'Hospital'], ['clothing', '👔', 'Clothes'], ['mall', '🛍', 'Mall'], ['dealer', '🚗', 'Car dealer'], ['charity', '💚', 'Charity'], ['hotel', '🏨', 'Hotel'], ['jobs', '💼', 'Jobs']];
+const PLACES = [['mosque', '🕌', 'Mosque'], ['restaurant', '🍽', 'Restaurant'], ['cafe', '☕', 'Café'], ['grocery', '🛒', 'Grocery'], ['fuel', '⛽', 'Fuel'], ['workshop', '🔧', 'Workshop'], ['bank', '🏦', 'Bank'], ['hospital', '🏥', 'Hospital'], ['school', '🏫', 'School'], ['clothing', '👔', 'Clothes'], ['mall', '🛍', 'Mall'], ['dealer', '🚗', 'Car dealer'], ['charity', '💚', 'Charity'], ['hotel', '🏨', 'Hotel'], ['jobs', '💼', 'Jobs']];
 const ASK = { where: '🧭 Where are you now?', how: '🙂 How are you?', food: '🍽 Where can I eat well?', news: '📰 Any news in the city?' };
 const row = (icon, title, sub, right = '', go = '') => `<div class="cr"${go ? ` data-${go} role="button" tabindex="0"` : ''}><i>${icon}</i><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>${right}</div>`;
 const btn = (what, label, cls = '') => `<button class="btn sm ${cls}" data-${what}>${label}</button>`;
@@ -44,7 +45,7 @@ export class Cell {
 
   // ---------- open, close, go back ----------
   open(app = 'home', arg = '') {
-    const G = this.G, ui = G.ui; if (!G.running) return; if (ui.modalOpen) { ui.closeAll(); if (ui.modalOpen) return; } if (app === 'camera') { this.close(); G.input.pressedSet.add('KeyP'); return; } if (app === 'look') app = 'character';
+    const G = this.G, ui = G.ui; if (!G.running) return; if (ui.modalOpen) { ui.closeAll(); if (ui.modalOpen) return; } if (app === 'camera') { this.close(); G.input.pressedSet.add('KeyP'); return; } if (app === 'appts') { this.close(); G.hospital.mine(); return; } if (app === 'look') app = 'character';
     if (this.on && (this.app !== app || this.arg !== arg)) { this.hist.push([this.app, this.arg, this.cb.scrollTop]); if (this.hist.length > 20) this.hist.shift(); } if (app === 'home') this.hist = []; const same = this.on && this.app === app && this.arg === arg; this.on = true; this.app = app; this.arg = arg; if (OLD.includes(app)) ui.tab = app;
     this.el.classList.remove('hidden'); document.body.classList.add('celling'); G.input.unlock(); G.input.free = true; this.hideNote(); this.render(same); this.enter?.(app, arg);
     if ((app === 'chat' && /^[dg]:/.test(arg))) G.social.open(arg).then(ok => { if (ok) this.refresh('chat', true); else this.back(); }); if (['messages', 'friends', 'groups', 'events', 'group', 'friend'].includes(app)) G.social.soon(); if (app === 'online') G.net.send({ t: 'rooms' }); if (app === 'goals' || app === 'camp') G.goals.load(); if (app === 'admin' && G.admin.any) G.admin.enter(arg);
@@ -189,7 +190,7 @@ export class Cell {
   drawSoon() { if (this.df) return; this.df = requestAnimationFrame(() => { this.df = 0; this.drawMap(); }); }
   drawMap() {
     const c = this.cv, G = this.G; if (!this.on || this.app !== 'map' || !c?.isConnected) return; const r = c.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height); if (!w) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'), v = this.mv, s = v.s, X = a => w / 2 + (a - v.x) * s, Z = a => h / 2 + (a - v.z) * s; G.ui.paintCity(x, w, h, v.x, v.z, s); G.nav.paint(x, X, Z, 4); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${s > 0.3 ? 17 : 13}px Segoe UI Emoji`; const inn = p => X(p.x) > -20 && X(p.x) < w + 20 && Z(p.z) > -20 && Z(p.z) < h + 20;
-    if (s > 0.07) for (const p of G.world.pois) if ((s > 0.14 || p.type !== 'mosque') && inn(p) && (p.type !== 'property' || s > 0.25 || G.state.properties.includes(p.id))) x.fillText(ICON[p.type] || '•', X(p.x), Z(p.z)); for (const l of G.world.landmarks) if (inn(l)) x.fillText('📷', X(l.x), Z(l.z)); const dot = (p, col, rr = 7) => { x.fillStyle = col; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(X(p.x), Z(p.z), rr, 0, 7); x.fill(); x.stroke(); };
+    if (s > 0.07) for (const p of G.world.pois) if (p.type !== 'school' && (s > 0.14 || p.type !== 'mosque') && inn(p) && (p.type !== 'property' || s > 0.25 || G.state.properties.includes(p.id))) x.fillText(ICON[p.type] || '•', X(p.x), Z(p.z)); for (const l of G.world.landmarks) if (inn(l)) x.fillText('📷', X(l.x), Z(l.z)); for (const p of G.world.pois) if (p.type === 'school' && inn(p)) schoolPin(x, X(p.x), Z(p.z), s > 0.03 ? tr(p.name) : ''); const dot = (p, col, rr = 7) => { x.fillStyle = col; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(X(p.x), Z(p.z), rr, 0, 7); x.fill(); x.stroke(); };
     for (const m of [...G.missions.markers(), ...G.quests.markers()]) dot(m, '#e0a010'); for (const e of G.social.markers()) dot(e, '#cf3a8a'); for (const q of G.net?.players.values() || []) if (q.buf.length && !q.inside) { dot(q.pos, G.net.isFriend(q.id) ? '#20a860' : '#2a86d0', 6); x.fillStyle = '#111'; x.font = 'bold 11px Segoe UI'; x.fillText(q.name, X(q.pos.x), Z(q.pos.z) - 14); } if (G.ui.waypoint) dot(G.ui.waypoint, '#1e7be0', 8); const o = this.here; x.save(); x.translate(X(o.x), Z(o.z)); x.rotate(Math.PI - G.player.yaw); x.fillStyle = '#8a1538'; x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, -11); x.lineTo(8, 9); x.lineTo(0, 4); x.lineTo(-8, 9); x.closePath(); x.fill(); x.stroke(); x.restore();
   }
 

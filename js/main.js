@@ -42,6 +42,7 @@ import { UI } from './ui.js';
 import { Nav } from './nav.js';
 import { Social } from './social.js';
 import { School } from './school.js';
+import { Hospital } from './hospital.js';
 import { Voice } from './voice.js';
 import { Cell } from './cell.js';
 import { Admin } from './admin.js';
@@ -82,7 +83,7 @@ async function boot() {
 
   G.input = new Input(renderer.domElement); G.input.enabled = false; G.pad = new Pad(G);
   G.audio = new Audio(G);
-  G.ui = new UI(G); G.nav = new Nav(G); G.social = new Social(G); G.school = new School(G); G.voice = new Voice(G); G.cell = new Cell(G); G.admin = new Admin(G);
+  G.ui = new UI(G); G.nav = new Nav(G); G.social = new Social(G); G.school = new School(G); G.hospital = new Hospital(G); G.voice = new Voice(G); G.cell = new Cell(G); G.admin = new Admin(G);
   G.sky = new SkySystem(G);
   G.world = new World(G);
   scene.add(G.world.group);
@@ -319,7 +320,7 @@ function loop() {
     G.net.update(dt);
     (G.blobs ||= new Blobs(G)).update();
     G.prayer.update();
-    G.interact.update(dt); G.social.update(dt); G.school.update(dt); G.voice.update(dt); G.homes.update(dt); G.cars.update(dt); G.shops.update(dt);
+    G.interact.update(dt); G.social.update(dt); G.school.update(dt); G.hospital.update(dt); G.voice.update(dt); G.homes.update(dt); G.cars.update(dt); G.shops.update(dt);
     G.world.update(dt, G.env);
     G.cam.update(dt);
     G.audio.update(dt);

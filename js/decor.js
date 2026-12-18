@@ -62,12 +62,13 @@ export function decorate(I, poi, w, d, h, A) {
   const name = poi.name, ar = poi.ar || '';
   switch (type) {
     case 'cafe': case 'restaurant': {
-      const n = type === 'cafe' ? 4 : 8; for (let k = 0; k < n; k++) { const x = -w / 2 + 3 + (k % 4) * 3.4, z = -d / 2 + 3.5 + Math.floor(k / 4) * 3.8; A('dark').box(x, h - 0.75, z, 0.015, 1.1, 0.015); A('frame').place(new THREE.CylinderGeometry(0.09, 0.3, 0.3, 16), x, h - 1.4, z); A('light').place(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 16), x, h - 1.56, z); }
+      const n = type === 'cafe' ? 4 : 8, at = I.tablesAt?.length ? I.tablesAt : Array.from({ length: n }, (_, k) => [-w / 2 + 3 + (k % 4) * 3.4, -d / 2 + 3.5 + Math.floor(k / 4) * 3.8]), lk = I.variant || 0;
+      for (const [x, z] of at) { A('dark').box(x, h - 0.75, z, 0.015, 1.1, 0.015); if (lk === 1) A('light').place(new THREE.SphereGeometry(0.2, 14, 10), x, h - 1.45, z); else if (lk === 2) { A('gold').box(x, h - 1.45, z, 0.34, 0.46, 0.34); A('light').box(x, h - 1.45, z, 0.26, 0.38, 0.26); } else { A('frame').place(new THREE.CylinderGeometry(0.09, 0.3, 0.3, 16), x, h - 1.4, z); A('light').place(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 16), x, h - 1.56, z); } }
       const items = (type === 'cafe' ? ['karak', 'luqaimat', 'juice', 'balaleet', 'water'] : ['machboos', 'fish', 'shawarma', 'juice', 'luqaimat', 'water']).filter(k => FOOD[k]).map(k => [FOOD[k].name, fmtQAR(FOOD[k].price)]);
       sign('menu' + type, 0, 3.0, d / 2 - 4.95, 3.6, 1.15, board(items, 'Menu', 'القائمة', 1024, 327), 0, 0.85); for (const s of [-1.5, 1.5]) A('dark').box(s, (h + 3.58) / 2, d / 2 - 4.95, 0.02, h - 3.58, 0.02);
       A('metal').box(-2, 1.25, d / 2 - 4.3, 0.55, 0.42, 0.4); A('dark').box(-2, 1.25, d / 2 - 4.08, 0.45, 0.2, 0.02); for (let k = 0; k < 3; k++) A('gold').place(new THREE.CylinderGeometry(0.09, 0.11, 0.26, 12), 1.2 + k * 0.32, 1.18, d / 2 - 4.25);
       A('glass').box(2.2, 1.3, d / 2 - 4.2, 1.2, 0.5, 0.6); for (let k = 0; k < 4; k++) A('prod' + ((k + seed) % 9)).place(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 12), 1.75 + k * 0.3, 1.12, d / 2 - 4.2);
-      pot(-w / 2 + 0.7, -d / 2 + 0.7); break;
+      if (I.variant === 1) pot(0, -d / 2 + 0.7); else pot(-w / 2 + 0.7, -d / 2 + 0.7); break;
     }
     case 'petrol': {
       A('dark').box(0, 1.15, -d / 2 + 0.2, w - 2, 2.3, 0.2); A('fridge').box(0, 1.15, -d / 2 + 0.31, w - 2.2, 2.1, 0.02);

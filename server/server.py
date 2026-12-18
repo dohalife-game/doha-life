@@ -84,7 +84,7 @@ PROTECTED = ['money', 'bank', 'hasanat', 'vehicles', 'properties', 'businesses',
              'goods', 'missions', 'q', 'photos', 'hidden', 'visited', 'stats', 'deeds', 'transactions', 'homes', 'goals']
 LAZY = {'homes', 'vehicles', 'bizData'}  # bigger parts the browser never changes by itself: only sent when they changed
 SOFT = {'phone', 'look', 'presets', 'outfits', 'mapv', 'pos', 'carPos', 'activeCar', 'home', 'inventory', 'settings', 'day', 'prayed', 'fasting', 'tutorial',
-        'greetDay', 'greetN', 'cleanDay', 'visitDay', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
+        'greetDay', 'greetN', 'cleanDay', 'visitDay', 'appts', 'rx', 'leftDay', 'majlisDay', 'taxiTaken', 'created', 'health', 'stamina'}
 
 def new_state():
     return {

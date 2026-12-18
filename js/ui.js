@@ -15,6 +15,12 @@ import { padText } from './pad.js';
 
 const $ = id => document.getElementById(id);
 export const ICON = { school: '🏫', mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕', workshop: '🔧', fuel: '⛽' };
+// The school stands out on every map: a blue pin with 🏫 whose tip is the school door, and its name under it
+export function schoolPin(c, x, y, name, k = 1) {
+  c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = '#1d5fbf'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, 0); c.lineTo(-7, -14); c.arc(0, -21, 12, Math.PI * 0.8, Math.PI * 2.2); c.closePath(); c.fill(); c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '14px Segoe UI Emoji'; c.fillText('🏫', 0, -21);
+  if (name) { c.font = 'bold 12px Segoe UI'; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.strokeText(name, 0, 9); c.fillStyle = '#123d7a'; c.fillText(name, 0, 9); } c.restore();
+}
 
 export class UI {
   constructor(G) {
@@ -106,7 +112,7 @@ export class UI {
     for (const p of G.world.pois) {
       const [mx, mz] = toM(p.x, p.z); if (Math.abs(mx) > 300 || Math.abs(mz) > 300) continue;
       if (p.type === 'property' && !G.state.properties.includes(p.id) && Math.hypot(mx, mz) > 100) continue;
-      c.save(); c.translate(mx, mz); c.rotate(-(rot - Math.PI)); c.scale(1 / zoom, 1 / zoom); c.fillText(ICON[p.type] || '•', 0, 0); c.restore();
+      c.save(); c.translate(mx, mz); c.rotate(-(rot - Math.PI)); c.scale(1 / zoom, 1 / zoom); if (p.type === 'school') schoolPin(c, 0, 0, '', 0.8); else c.fillText(ICON[p.type] || '•', 0, 0); c.restore();
     }
     const dot = (x, z, color, r = 4, glyph) => { const [mx, mz] = toM(x, z); let dx = mx, dz = mz; const L = Math.hypot(dx, dz), lim = (Wd / 2 - 8) / zoom; if (L > lim) { dx *= lim / L; dz *= lim / L; } c.save(); c.translate(dx, dz); c.rotate(-(rot - Math.PI)); c.scale(1 / zoom, 1 / zoom); if (glyph) { c.fillStyle = color; c.font = '14px Segoe UI Emoji'; c.fillText(glyph, 0, 0); } else { c.fillStyle = color; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke(); } c.restore(); };
     for (const m of G.deeds.markers()) dot(m.x, m.z, '#3ddc84', 5, m.heart ? '💚' : null); for (const e of G.social.markers()) dot(e.x, e.z, '#ff8ac0', 6);
@@ -145,8 +151,9 @@ export class UI {
     const z = this.mapZoom; this.paintCity(c, cv.width, cv.height, this.mapCX, this.mapCZ, z);
     const toS = (x, zz) => [cv.width / 2 + (x - this.mapCX) * z, cv.height / 2 + (zz - this.mapCZ) * z];
     G.nav.paint(c, x => toS(x, 0)[0], zz => toS(0, zz)[1], 5); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `${z > 0.3 ? 18 : 14}px Segoe UI Emoji`;
-    for (const p of G.world.pois) { if (z < 0.07 && p.type !== 'hospital' && p.type !== 'dealer' || (p.type === 'mosque' && z < 0.14)) continue; const [sx, sy] = toS(p.x, p.z); c.fillText(ICON[p.type] || '•', sx, sy); }
+    for (const p of G.world.pois) { if (p.type === 'school' || z < 0.07 && p.type !== 'hospital' && p.type !== 'dealer' || (p.type === 'mosque' && z < 0.14)) continue; const [sx, sy] = toS(p.x, p.z); c.fillText(ICON[p.type] || '•', sx, sy); }
     for (const l of G.world.landmarks) { const [sx, sy] = toS(l.x, l.z); c.fillText(G.state.photos.includes(l.id) ? '✅' : '📷', sx, sy - 14); if (z > 0.05) { c.save(); c.font = 'bold 12px Segoe UI'; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.strokeText(tr(l.name), sx, sy + 4); c.fillStyle = '#5a1030'; c.fillText(tr(l.name), sx, sy + 4); c.restore(); } }
+    for (const p of G.world.pois) if (p.type === 'school') { const [sx, sy] = toS(p.x, p.z); schoolPin(c, sx, sy, z > 0.03 ? tr(p.name) : '', z > 0.3 ? 1.2 : 1); }
     const P = G.player.vehicle ? G.player.vehicle.pos : (G.mode === 'inside' ? G.interiors.outside : G.player.pos);
     const [px, py] = toS(P.x, P.z);
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(px, py, 8, 0, Math.PI * 2); c.fill(); c.stroke();

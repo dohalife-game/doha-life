@@ -13,6 +13,23 @@ import { roomSize, buildMosque, buildMall, buildMarket } from './bigplaces.js';
 const std = o => new THREE.MeshStandardMaterial(o);
 function rep(tex, s) { const t = tex.clone(); t.repeat.set(s, s); t.needsUpdate = true; return t; }
 
+// Every place has its own look, chosen from its name: walls, floor, wood, seats, pattern band, metal and light colour,
+// and (for cafés, restaurants, banks, offices and hotels) one of three furniture layouts. Two cafés never look the same.
+const STYLES = [
+  { wall: 0xf1ebe0, tile: ['tiles', 0xffffff], wood: ['wood', 0xffffff], marble: 0xffffff, cush: [0x7a1d2a, 0x1f3d5c], pat: ['#b8913f', '#f1e9d8'], acc: 0xd2a246, lamp: 0xffe6c0, glow: 0xfff1d6, cream: 0xe9dcc3, feat: 0xcdb48a }, // classic
+  { wall: 0xe4eff1, tile: ['slabs', 0xdde8ee], wood: ['planks', 0xeae2d2], marble: 0xe8f0f4, cush: [0x2a7f8a, 0xe2d2b0], pat: ['#2a7f8a', '#f4f8f8'], acc: 0xc9ced3, lamp: 0xf2f6ff, glow: 0xf4f8ff, cream: 0xd8e6ea, feat: 0x7fb3bd }, // sea breeze
+  { wall: 0xf0dcc0, tile: ['tiles', 0xf2d6b0], wood: ['wood', 0xc89a6a], marble: 0xf3e2c8, cush: [0xb5562f, 0x6b7a3a], pat: ['#a4542e', '#f5e6cc'], acc: 0xc07a3a, lamp: 0xffd9a8, glow: 0xffe2b8, cream: 0xe4c9a0, feat: 0xd9a066 }, // desert sand
+  { wall: 0xebefe4, tile: ['slabs', 0xd6e2d2], wood: ['wood', 0x9a7050], marble: 0xe2ece0, cush: [0x1f5a3a, 0xc9a24a], pat: ['#1f5a3a', '#efe9d6'], acc: 0xc9a24a, lamp: 0xffeccc, glow: 0xfff0d0, cream: 0xd6dcc4, feat: 0x6f9a7a }, // emerald
+  { wall: 0xe6e6e8, tile: ['slabs', 0xc4c4c8], wood: ['planks', 0xa8a4a0], marble: 0xf2f2f2, cush: [0x3a3f47, 0xe0a030], pat: ['#5a5f68', '#f0f0f0'], acc: 0xb8bec4, lamp: 0xf6f6ff, glow: 0xf8f8ff, cream: 0xd6d6d6, feat: 0x8a9098 }, // modern grey
+  { wall: 0xf4e2dc, tile: ['tiles', 0xf0d6ce], wood: ['wood', 0xb08068], marble: 0xf6e8e4, cush: [0x8a3a4a, 0xd8b4a0], pat: ['#9a4a5a', '#f8ece8'], acc: 0xd8a080, lamp: 0xffe2d2, glow: 0xffe8dc, cream: 0xead0c6, feat: 0xd49a9a }, // rose
+  { wall: 0xe8e6f0, tile: ['tiles', 0xd6daea], wood: ['wood', 0x6a5040], marble: 0xeeeef6, cush: [0x1d2f5c, 0xb8913f], pat: ['#1d2f5c', '#ede6d6'], acc: 0xd2a246, lamp: 0xfff0dc, glow: 0xfff4e4, cream: 0xd4d4e2, feat: 0x3c4f7c }, // royal navy
+  { wall: 0xefecd6, tile: ['slabs', 0xe2dcc0], wood: ['planks', 0xd8c49a], marble: 0xeeead6, cush: [0x6b7a3a, 0x7a4a2a], pat: ['#6b7a3a', '#f2eedc'], acc: 0xa88a50, lamp: 0xffe8c4, glow: 0xffeccc, cream: 0xdcd4b2, feat: 0x9aa060 }, // olive grove
+  { wall: 0xf6e4d0, tile: ['slabs', 0xe6bc9c], wood: ['wood', 0xa86848], marble: 0xf0dcc8, cush: [0x9a4a24, 0x2d5a64], pat: ['#9a4a24', '#f5e3cf'], acc: 0xc07a3a, lamp: 0xffdcb0, glow: 0xffe0b8, cream: 0xe4c2a2, feat: 0xc4704a }, // terracotta
+  { wall: 0xdcd6cc, tile: ['tiles', 0xa4a4ae], wood: ['wood', 0x5a4030], marble: 0xd8d2c8, cush: [0x2a2a30, 0xa01c2c], pat: ['#2a2a30', '#d8cfbc'], acc: 0xd2a246, lamp: 0xffe2b8, glow: 0xffe6c0, cream: 0xc6baa6, feat: 0x3a3a44 }, // midnight
+];
+const RESTYLE = new Set(['plaster', 'wood', 'tile', 'marble', 'cushion', 'cushion2', 'pattern', 'gold', 'cream', 'light']);
+export function styleOf(poi) { let h = 7; for (const c of String(poi.id ?? poi.name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+
 const SIZES = { school: [60, 48, 4.6], grocery: [16, 12, 4], petrol: [12, 10, 3.6], cafe: [14, 11, 4], restaurant: [20, 15, 4.5], bank: [18, 14, 4.5], clothing: [18, 14, 4.5], jobs: [18, 14, 4.2], realty: [16, 12, 4.2], charity: [18, 14, 4.2], hotel: [26, 20, 7], office: [20, 16, 4], mall: [44, 32, 9], dealer: [36, 24, 8], workshop: [22, 17, 5.4], hospital: [22, 16, 4.5], mosque: [28, 24, 8.5], property: [12, 10, 3], trader: [14, 11, 4] };
 
 export class Interiors {
@@ -31,9 +48,16 @@ export class Interiors {
     this.prod = ['#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#2980b9', '#8e44ad', '#ecf0f1', '#d35400', '#16a085'].map(c => std({ color: c, roughness: 0.6 }));
   }
   floorAt() { return 0; }
+  styleMats(i) { // the materials of one look; '~i' is added to the names
+    const M = this.mats, V = STYLES[i], k = '~' + i; if (M['plaster' + k]) return k;
+    M['plaster' + k] = std({ color: V.wall, roughness: 0.9 }); M['wood' + k] = std({ map: rep(T[V.wood[0]](), 0.5), color: V.wood[1], roughness: 0.6 }); M['tile' + k] = std({ map: rep(T[V.tile[0]](), 0.5), color: V.tile[1], roughness: 0.25 });
+    M['marble' + k] = std({ map: rep(T.plaza(), 0.35), color: V.marble, roughness: 0.15 }); M['cushion' + k] = std({ color: V.cush[0], roughness: 0.95 }); M['cushion2' + k] = std({ color: V.cush[1], roughness: 0.95 });
+    M['pattern' + k] = std({ map: rep(T.islamicPattern(V.pat[0], V.pat[1], 'st' + i), 0.5), roughness: 0.6 }); M['gold' + k] = std({ color: V.acc, metalness: 1, roughness: 0.3 }); M['cream' + k] = std({ color: V.cream, roughness: 0.9 });
+    M['light' + k] = std({ color: 0xffffff, emissive: V.glow, emissiveIntensity: 2 }); M['feat' + k] = std({ color: V.feat, roughness: 0.85 }); return k;
+  }
 
   canEnter(poi) { return !!SIZES[poi.type] || poi.type === 'garage'; }
-  clear() { this.G.crowd?.clear(); if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); o.skeleton?.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; this.G.school?.clear(); }
+  clear() { this.G.crowd?.clear(); if (this.group) { this.G.scene.remove(this.group); this.group.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); o.skeleton?.dispose(); }); } this.group = null; this.spots = []; this.col.clear(); this.G.cars.lift = null; this.G.school?.clear(); this.G.hospital?.clear(); }
   // the place other players share: in a home it also names the owner, so two owners of one address never meet inside
   key() {
     const p = this.poi, u = p?.type === 'garage' ? 'g' : ''; if (!p || this.G.mode !== 'inside') return null; if (p.type !== 'property' && !u) return p.id;
@@ -74,10 +98,11 @@ export class Interiors {
     const g = new THREE.Group(); this.group = g; G.scene.add(g);
     this.spots = []; this.col.clear();
     const bins = new Map();
-    const A = key => { if (!bins.has(key)) bins.set(key, new GeoAccum()); return bins.get(key); };
+    const sid = type === 'school' || type === 'hospital' ? -1 : styleOf(poi), V = sid < 0 ? null : STYLES[sid % STYLES.length], sk = V ? this.styleMats(sid % STYLES.length) : '', lay = sid < 0 ? 0 : (sid >>> 5) % 3; this.variant = lay; this.tablesAt = []; const seatsAt = [];
+    const A = key => { if (sk && RESTYLE.has(key)) key += sk; if (!bins.has(key)) bins.set(key, new GeoAccum()); return bins.get(key); };
     const rng = mulberry32(poi.x * 7 + poi.z * 3 | 0);
     // floor / walls / ceiling
-    const floorMat = type === 'mosque' ? 'carpet' : ['hotel', 'mall', 'bank', 'dealer', 'realty'].includes(type) ? 'marble' : ['restaurant', 'cafe', 'office', 'trader'].includes(type) ? 'wood' : 'tile';
+    const alt = sid >= 0 && (sid >>> 3) % 3 === 0, floorMat = type === 'mosque' ? 'carpet' : ['hotel', 'mall', 'bank', 'dealer', 'realty'].includes(type) ? (alt ? 'tile' : 'marble') : ['restaurant', 'cafe', 'office', 'trader'].includes(type) ? (alt ? 'tile' : 'wood') : alt ? 'marble' : 'tile';
     A(floorMat).flat(-w / 2, -d / 2, w / 2, d / 2, 0, 1);
     const wallH = h;
     const W = A('plaster');
@@ -85,10 +110,11 @@ export class Interiors {
     W.quad([w / 2, 0, d / 2], [-w / 2, 0, d / 2], [-w / 2, wallH, d / 2], [w / 2, wallH, d / 2]); // front (faces -z)
     W.quad([-w / 2, 0, d / 2], [-w / 2, 0, -d / 2], [-w / 2, wallH, -d / 2], [-w / 2, wallH, d / 2]); // left faces +x
     W.quad([w / 2, 0, -d / 2], [w / 2, 0, d / 2], [w / 2, wallH, d / 2], [w / 2, wallH, -d / 2]); // right faces -x
+    if (sk && !big) A('feat' + sk).quad([-w / 2, 0, -d / 2 + 0.012], [w / 2, 0, -d / 2 + 0.012], [w / 2, wallH, -d / 2 + 0.012], [-w / 2, wallH, -d / 2 + 0.012]); // the back wall in this place's own colour
     // ceiling (faces down)
-    const C = A('plaster'); if (!big) C.quad([-w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, d / 2], [-w / 2, h - 0.01, d / 2]);
+    const C = A('ceil'); M.ceil ||= M.plaster; if (!big) C.quad([-w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, -d / 2], [w / 2, h - 0.01, d / 2], [-w / 2, h - 0.01, d / 2]);
     // decorative pattern band & skirting
-    const band = A(type === 'mall' || type === 'school' ? 'plaster' : 'pattern');
+    const band = A(type === 'mall' || type === 'school' || type === 'hospital' ? 'plaster' : 'pattern');
     band.quad([-w / 2, 2.6, -d / 2 + 0.02], [w / 2, 2.6, -d / 2 + 0.02], [w / 2, 3.0, -d / 2 + 0.02], [-w / 2, 3.0, -d / 2 + 0.02], [0, 0], [w / 2, 0], [w / 2, 0.2], [0, 0.2]);
     band.quad([-w / 2 + 0.02, 2.6, d / 2], [-w / 2 + 0.02, 2.6, -d / 2], [-w / 2 + 0.02, 3.0, -d / 2], [-w / 2 + 0.02, 3.0, d / 2], [0, 0], [d / 2, 0], [d / 2, 0.2], [0, 0.2]);
     band.quad([w / 2 - 0.02, 2.6, -d / 2], [w / 2 - 0.02, 2.6, d / 2], [w / 2 - 0.02, 3.0, d / 2], [w / 2 - 0.02, 3.0, -d / 2], [0, 0], [d / 2, 0], [d / 2, 0.2], [0, 0.2]);
@@ -100,8 +126,8 @@ export class Interiors {
     this.col.box(-w / 2 - 1, -d / 2, -w / 2, d / 2, 10); this.col.box(w / 2, -d / 2, w / 2 + 1, d / 2, 10);
     // lights
     const amb = new THREE.HemisphereLight(0xfff4e0, 0x6a5a48, 1.1); g.add(amb);
-    const pl1 = new THREE.PointLight(0xffe6c0, 40, Math.max(w, d) * 1.2, 1.4); pl1.position.set(0, h - 0.5, -d / 4); g.add(pl1);
-    const pl2 = new THREE.PointLight(0xffe6c0, 30, Math.max(w, d), 1.4); pl2.position.set(0, h - 0.5, d / 4); g.add(pl2);
+    const pl1 = new THREE.PointLight(V ? V.lamp : 0xffe6c0, 40, Math.max(w, d) * 1.2, 1.4); pl1.position.set(0, h - 0.5, -d / 4); g.add(pl1);
+    const pl2 = new THREE.PointLight(V ? V.lamp : 0xffe6c0, 30, Math.max(w, d), 1.4); pl2.position.set(0, h - 0.5, d / 4); g.add(pl2);
     // exit spot
     this.spot(0, d / 2 - 0.9, 1.6, 'Exit to the street', () => G.cart.leave(() => this.exit()));
     // ---- per type content ----
@@ -111,7 +137,7 @@ export class Interiors {
     const table = (x, z, r = 0.6, chairs = 4) => {
       A('wood').place(new THREE.CylinderGeometry(r, r, 0.05, 20), x, 0.75, z); A('dark').place(new THREE.CylinderGeometry(0.06, 0.08, 0.75, 8), x, 0.37, z);
       for (let k = 0; k < chairs; k++) { const a = k / chairs * Math.PI * 2, cx = x + Math.cos(a) * (r + 0.45), cz = z + Math.sin(a) * (r + 0.45); A('wood').box(cx, 0.45, cz, 0.45, 0.06, 0.45, -a); A('wood').box(cx + Math.cos(a) * 0.2, 0.75, cz + Math.sin(a) * 0.2, 0.45, 0.6, 0.05, -a + Math.PI / 2); for (const s of [-1, 1]) A('dark').box(cx, 0.22, cz, 0.04, 0.45, 0.04); }
-      this.col.circle(x, z, r + 0.3, 1);
+      this.col.circle(x, z, r + 0.3, 1); this.tablesAt.push([x, z]);
     };
     const shelf = (x, z, len, rot = 0) => {
       A('metal').box(x, 1.0, z, len, 2.0, 0.5, rot);
@@ -148,10 +174,19 @@ export class Interiors {
         break;
       }
       case 'cafe': case 'restaurant': {
-        const n = type === 'cafe' ? 4 : 8;
-        for (let k = 0; k < n; k++) table(-w / 2 + 3 + (k % 4) * 3.4, -d / 2 + 3.5 + Math.floor(k / 4) * 3.8, 0.6, 4);
+        const cafe = type === 'cafe', sit = (x, z, yaw, px, pz, ax, t) => seatsAt.push({ x, z, yaw, p: [px, pz], ax, t });
+        const round = (x, z) => { table(x, z, 0.55, 4); const sd = Math.sign(x) || 1; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), sx = x + c, sz = z + s; sit(sx, sz, Math.atan2(-c, -s), c ? sx : sx + sd * 0.6, c ? sz + 0.55 : sz, c ? x + c * 1.7 : x + sd * 1.7, x * 9 + z); } };
+        const booth = (s, z) => { const x = s * (w / 2 - 0.7); A('wood').box(x, 0.74, z, 1.2, 0.05, 0.8); A('dark').box(x, 0.37, z, 0.1, 0.72, 0.1); for (const t of [-1, 1]) { A('wood').box(x, 0.2, z + t * 0.72, 1.2, 0.4, 0.46); A('cushion').box(x, 0.46, z + t * 0.72, 1.2, 0.12, 0.48); A('cushion').box(x, 0.86, z + t * 1.0, 1.2, 0.82, 0.12); for (const o of [-0.3, 0.3]) sit(x + o, z + t * 0.72, t < 0 ? 0 : Math.PI, s * (w / 2 - 1.55), z + t * 0.72, s * (w / 2 - 1.75), x * 9 + z); }
+          this.col.box(x - 0.6, z - 1.08, x + 0.6, z + 1.08, 1.3); this.tablesAt.push([x, z]); };
+        const long = (x, z0, z1) => { const L = z1 - z0, z = (z0 + z1) / 2, n = Math.floor((L - 0.2) / 0.8); A('wood').box(x, 0.76, z, 1.0, 0.06, L); for (const zz of [z0 + 0.3, z1 - 0.3]) for (const t of [-1, 1]) A('dark').box(x + t * 0.4, 0.37, zz, 0.06, 0.74, 0.06);
+          for (let k = 0; k < n; k++) for (const t of [-1, 1]) { const sz = z0 + 0.5 + k * 0.8; A('cushion2').place(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12), x + t * 0.85, 0.47, sz); A('metal').place(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 6), x + t * 0.85, 0.22, sz); sit(x + t * 0.85, sz, t < 0 ? Math.PI / 2 : -Math.PI / 2, x + t * 1.35, sz, x + t * 1.6, x * 9 + Math.floor(k / 2)); }
+          this.col.box(x - 1.05, z0, x + 1.05, z1, 1); this.tablesAt.push([x, z0 + L * 0.25], [x, z1 - L * 0.25]); };
+        if (lay === 1) { for (const s of [-1, 1]) for (let z = -d / 2 + 1.25; z + 1.08 < d / 2 - 5.4; z += 2.3) booth(s, z); for (let k = 0; k < (cafe ? 2 : 4); k++) round(k % 2 ? 1.9 : -1.9, -d / 2 + 3.2 + Math.floor(k / 2) * 3.6); } // booths along the walls
+        else if (lay === 2) { const n = cafe ? 2 : 3, gap = cafe ? 6 : 5.5; for (let k = 0; k < n; k++) long((k - (n - 1) / 2) * gap, -d / 2 + 1.5, d / 2 - 5.9); // long family tables, and a bar along the window
+          const x0 = 2.8, x1 = w / 2 - 1.2; if (x1 - x0 > 1.5) { A('wood').box((x0 + x1) / 2, 1.05, d / 2 - 0.35, x1 - x0, 0.05, 0.45); A('dark').box((x0 + x1) / 2, 0.52, d / 2 - 0.2, x1 - x0, 1.04, 0.06); this.col.box(x0, d / 2 - 0.6, x1, d / 2, 1.1); for (let x = x0 + 0.4; x < x1 - 0.2; x += 0.75) { A('cushion2').place(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 12), x, 0.72, d / 2 - 0.95); A('metal').place(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), x, 0.36, d / 2 - 0.95); sit(x, d / 2 - 0.95, 0, x, d / 2 - 1.6, x, 99); } } }
+        else for (let k = 0; k < (cafe ? 4 : 8); k++) table(-w / 2 + 3 + (k % 4) * 3.4, -d / 2 + 3.5 + Math.floor(k / 4) * 3.8, 0.6, 4);
         counter(0, d / 2 - 4.2, 6); staff(0, d / 2 - 5, 0, 'casual');
-        if (type === 'restaurant') majlis(-w / 2 + 0.6, -d / 2 + 1, -w / 2 + 0.6, d / 2 - 5);
+        if (type === 'restaurant' && lay !== 1) majlis(-w / 2 + 0.6, -d / 2 + 1, -w / 2 + 0.6, d / 2 - 5);
         for (let k = 0; k < 4; k++) A('gold').place(new THREE.SphereGeometry(0.25, 10, 8), -w / 2 + 3 + k * 4, h - 0.8, -1);
         plant(w / 2 - 1, -d / 2 + 1); plant(-w / 2 + 1, d / 2 - 2);
         const menu = type === 'cafe' ? ['karak', 'luqaimat', 'juice', 'balaleet', 'water'] : ['machboos', 'fish', 'shawarma', 'juice', 'luqaimat', 'water'];
@@ -161,7 +196,9 @@ export class Interiors {
       case 'bank': {
         counter(0, -d / 2 + 3, w - 6); for (let k = -1; k <= 1; k++) staff(k * 4, -d / 2 + 2, 0, k ? 'thobe' : 'abaya');
         A('glass').box(0, 1.6, -d / 2 + 3, w - 6, 1.0, 0.05);
-        for (let k = 0; k < 2; k++) { A('cushion2').box(-3 + k * 6, 0.25, 2, 3, 0.5, 1); this.col.box(-4.5 + k * 6, 1.5, -1.5 + k * 6, 2.5, 1); }
+        for (let k = 0; k < 2; k++) { const x = -3 + k * 6; if (lay === 1) { for (const o of [-0.9, 0, 0.9]) { A('cushion2').box(x + o, 0.46, 2, 0.6, 0.1, 0.55); A('cushion2').box(x + o, 0.85, 2.25, 0.6, 0.7, 0.08); A('metal').box(x + o, 0.22, 2, 0.06, 0.44, 0.5); } A('metal').box(x, 0.12, 2, 2.8, 0.04, 0.08); } // chairs in a row
+          else if (lay === 2) { for (const o of [-0.9, 0, 0.9]) A('cushion').place(new THREE.CylinderGeometry(0.32, 0.3, 0.45, 16), x + o, 0.23, 2); A('wood').place(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 20), x, 0.42, 3.1); A('dark').place(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8), x, 0.2, 3.1); } // round stools and a low table
+          else A('cushion2').box(x, 0.25, 2, 3, 0.5, 1); this.col.box(x - 1.5, 1.5, x + 1.5, 2.5, 1); }
         plant(-w / 2 + 1, -d / 2 + 1); plant(w / 2 - 1, -d / 2 + 1);
         this.spot(0, -d / 2 + 4.2, 2.6, 'Banking services', () => this.bankMenu());
         break;
@@ -173,19 +210,21 @@ export class Interiors {
         this.spot(w / 2 - 4, d / 2 - 4, 2.4, 'Wardrobe & tailoring', () => this.G.ui.openCharacter(true));
         break;
       }
-      case 'jobs': case 'office': case 'realty': case 'charity': case 'hospital': {
-        for (let k = 0; k < 3; k++) { const x = -w / 2 + 4 + k * 5; A('wood').box(x, 0.75, -d / 2 + 3.5, 2.2, 0.06, 1.0); A('screen').box(x, 1.05, -d / 2 + 3.2, 0.7, 0.45, 0.04); A('dark').box(x, 0.37, -d / 2 + 3.5, 0.1, 0.74, 0.1); this.col.box(x - 1.1, -d / 2 + 3, x + 1.1, -d / 2 + 4, 1); staff(x, -d / 2 + 2.4, 0, k % 2 ? 'abaya' : 'thobe'); }
+      case 'jobs': case 'office': case 'realty': case 'charity': {
+        if (lay === 1) for (let k = 0; k < 2; k++) { const x = -w / 2 + 6.5 + k * 5; A('glass').box(x, 1.05, -d / 2 + 3.4, 0.05, 1.3, 1.5); A('metal').box(x, 0.4, -d / 2 + 3.4, 0.07, 0.8, 1.5); this.col.box(x - 0.1, -d / 2 + 2.65, x + 0.1, -d / 2 + 4.15, 1.6); } // glass screens between the desks
+        if (lay === 2) { const L = Math.min(w - 4, 15); A('wood').box(-w / 2 + 2 + L / 2, 1.1, -d / 2 + 0.25, L, 2.2, 0.4); for (let r = 0; r < 4; r++) for (let k = 0; k < L / 0.18 - 2; k++) if ((k * 7 + r * 3) % 11) A('prod' + ((k + r * 5) % 9)).box(-w / 2 + 2.3 + k * 0.18, 0.4 + r * 0.52 + 0.16, -d / 2 + 0.36, 0.12, 0.32, 0.2); this.col.box(-w / 2 + 2, -d / 2, -w / 2 + 2 + L, -d / 2 + 0.5, 2.3); } // a wall of files and books
+        for (let k = 0; k < 3; k++) { const x = -w / 2 + 4 + k * 5; A(lay === 1 ? 'white' : 'wood').box(x, 0.75, -d / 2 + 3.5, 2.2, 0.06, 1.0); A('screen').box(x, 1.05, -d / 2 + 3.2, 0.7, 0.45, 0.04); A('dark').box(x, 0.37, -d / 2 + 3.5, 0.1, 0.74, 0.1); this.col.box(x - 1.1, -d / 2 + 3, x + 1.1, -d / 2 + 4, 1); staff(x, -d / 2 + 2.4, 0, k % 2 ? 'abaya' : 'thobe'); }
         plant(w / 2 - 1, d / 2 - 2); plant(-w / 2 + 1, d / 2 - 2);
         majlis(w / 2 - 0.6, -2, w / 2 - 0.6, 4);
-        const label = { jobs: 'Talk to a career advisor', office: 'Work a shift', realty: 'Browse properties for sale', charity: 'Donate or volunteer', hospital: 'See a doctor' }[type];
-        const act = { jobs: () => this.jobsMenu(), office: () => this.workShift(poi, 2, 320, 'Office shift'), realty: () => this.G.homes.realty(), charity: () => this.charityMenu(), hospital: () => this.hospitalMenu() }[type];
+        const label = { jobs: 'Talk to a career advisor', office: 'Work a shift', realty: 'Browse properties for sale', charity: 'Donate or volunteer' }[type];
+        const act = { jobs: () => this.jobsMenu(), office: () => this.workShift(poi, 2, 320, 'Office shift'), realty: () => this.G.homes.realty(), charity: () => this.charityMenu() }[type];
         this.spot(-w / 2 + 9, -d / 2 + 5, 3.2, label, act);
         break;
       }
       case 'hotel': {
         counter(0, -d / 2 + 4, 8); staff(-2, -d / 2 + 3, 0, 'thobe'); staff(2, -d / 2 + 3, 0, 'abaya');
         A('gold').place(new THREE.SphereGeometry(1.2, 16, 12), 0, h - 2, 0); A('light').place(new THREE.SphereGeometry(0.9, 12, 10), 0, h - 2.2, 0);
-        for (let k = -1; k <= 1; k += 2) { A('marble').place(new THREE.CylinderGeometry(0.5, 0.5, h, 16), k * 6, h / 2, 2); this.col.circle(k * 6, 2, 0.5, h); }
+        for (let k = -1; k <= 1; k += 2) for (const z of lay === 2 ? [-1, 5] : [2]) { if (lay === 1) { A('marble').box(k * 6, h / 2, z, 0.9, h, 0.9); A('gold').box(k * 6, 0.1, z, 1.05, 0.2, 1.05); A('gold').box(k * 6, h - 0.15, z, 1.05, 0.3, 1.05); this.col.box(k * 6 - 0.45, z - 0.45, k * 6 + 0.45, z + 0.45, h); } else { A('marble').place(new THREE.CylinderGeometry(0.5, 0.5, h, 16), k * 6, h / 2, z); this.col.circle(k * 6, z, 0.5, h); } }
         majlis(-w / 2 + 0.6, 0, -w / 2 + 0.6, 7); majlis(w / 2 - 0.6, 0, w / 2 - 0.6, 7);
         this.spot(0, -d / 2 + 5.2, 2.6, 'Reception', () => this.hotelMenu());
         break;
@@ -206,10 +245,12 @@ export class Interiors {
       case 'workshop': G.cars.buildWorkshop(this, A, w, d, h, staff, rng); break;
       case 'mosque': buildMosque(this, poi, ctx()); break;
       case 'school': G.school.build(this, poi, ctx()); break;
+      case 'hospital': G.hospital.build(this, poi, ctx()); break;
     }
     // business management spot
     if (poi.business) { this.spot(-w / 2 + 2, d / 2 - 2, 1.8, S.businesses.includes(poi.id) ? 'Manage your business' : (G.net?.partners || []).some(x => x.biz === poi.id) ? 'Partner business' : `Business for sale (${fmtQAR(poi.business.price)})`, () => this.businessMenu(poi)); G.shops.furnish(this, poi, w, d, h, A, plant); }
-    if (type !== 'school') try { decorate(this, poi, w, d, h, A); } catch (e) { console.error(e); } // wall panels, windows, pictures and what each place has
+    if (seatsAt.length) this.lay.seats = seatsAt;
+    if (type !== 'school' && type !== 'hospital') try { decorate(this, poi, w, d, h, A); } catch (e) { console.error(e); } // wall panels, windows, pictures and what each place has
     // build meshes
     for (const [key, acc] of bins) {
       const mat = key.startsWith('prod') ? this.prod[+key.slice(4)] : M[key];
@@ -270,10 +311,6 @@ export class Interiors {
       if (r.ok) { G.ui.missionBanner('🏠 ' + p.name, 'Mabrouk! The property is yours. Use the control panel by the door to decorate it.', true); G.audio.success(); G.eco.save(true); if (this.poi === p) G.homes.redo(); }
     });
   }
-  hospitalMenu() {
-    const G = this.G, S = G.state;
-    G.ui.menu({ title: '🏥 Doha General Hospital', items: [{ label: 'Full check-up & treatment', sub: fmtQAR(100), action: () => { if (G.eco.spend(100, 'Hospital')) { S.health = 100; G.ui.toast('❤ You feel much better, Alhamdulillah.'); G.ui.closeAll(); } } }, { label: 'Visit patients (community service)', sub: '+20 Hasanat (once a day)', action: () => { if (S.visitDay === S.day) { G.ui.toast('You already visited patients today.'); return; } S.visitDay = S.day; G.eco.deed(20, 'Visited the sick at the hospital', 'kindness'); G.ui.closeAll(); } }] });
-  }
   hotelMenu() {
     const G = this.G;
     G.ui.menu({ title: '🏨 ' + this.poi.name, items: [{ label: 'Rent a room & sleep until morning', sub: fmtQAR(150), action: () => { if (G.eco.spend(150, 'Hotel room')) this.sleep(true); } }, { label: 'Buy a karak in the lobby', sub: fmtQAR(5), action: () => { if (G.eco.spend(5, 'Karak')) { G.eco.addItem('karak'); G.eco.eat('karak'); } } }] });
@@ -327,7 +364,7 @@ export class Interiors {
     }) });
   }
   businessMenu(poi) { this.G.shops.open(poi); }
-  size(poi) { return roomSize(poi, SIZES); }
+  size(poi) { return poi.type === 'hospital' && this.G.hospital ? this.G.hospital.size(poi) : roomSize(poi, SIZES); }
   sizeOf(p) { return typeof p === 'string' ? SIZES[p] : this.size(p); }
   // the ceiling above a point: shops in a mall are lower than the promenade
   ceilAt(x, z) { const m = this.lay?.mall; return m && Math.abs(z) > 14 && !(Math.abs(x) < 8 && z > 14) ? this.lay.mallCeil : this.ceiling; }

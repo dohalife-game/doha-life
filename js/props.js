@@ -63,9 +63,10 @@ function shared() {
 }
 
 const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export class TileProps {
   constructor(W, t, L) {
-    const K = shared(); this.sets = []; const add = (list, g, m, D, sh = true, rot = it => it.rot) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((it, i) => { q.setFromAxisAngle(up, rot(it)); s.setScalar(it.s || 1); p.set(it.x, BASE, it.z); im.setMatrixAt(i, m4.compose(p, q, s)); }); im.castShadow = sh; im.receiveShadow = true; im.computeBoundingSphere(); t.group.add(im); this.sets.push([im, D]); };
+    const K = shared(); this.sets = []; this.L = L; const add = (list, g, m, D, sh = true, rot = it => it.rot) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((it, i) => { q.setFromAxisAngle(up, rot(it)); s.setScalar(it.s || 1); p.set(it.x, BASE, it.z); im.setMatrixAt(i, m4.compose(p, q, s)); }); im.castShadow = sh; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.list = list; t.group.add(im); this.sets.push([im, D]); };
     const any = it => it.x * 1.7 + it.z; add(L.palms, K.trunk, K.trunkM, 420, true, any); add(L.palms, K.frond, K.frondM, 620, true, any); add(L.trees, K.bole, K.boleM, 300, true, any); add(L.trees, K.leaf, K.leafM, 480, true, any);
     add(L.lamps, K.lamp, K.lampM, 300); add(L.lamps, K.head, K.headM, 900, false); add(L.lamps, K.pool, K.poolM, 320, false); if (L.lamps.length) { add(L.lamps, K.glint ||= glintGeo(), lampGlint(), 240, false); this.sets[this.sets.length - 1][0].frustumCulled = false; } add(L.sigs, K.tl, K.tlM, 300);
     if (L.lamps.length) for (const f of ['moon', 'flag']) { add(L.lamps, K[f], K[f + 'M'], 280, false); const s = this.sets[this.sets.length - 1]; s[2] = f; s[0].visible = false; }
@@ -73,7 +74,13 @@ export class TileProps {
     const tone = (im, list, pal) => { if (im) { const c = new THREE.Color(); list.forEach((e, i) => im.setColorAt(i, c.set(e.c || pal[Math.floor(Math.abs(Math.sin(e.x * 3.1 + e.z)) * pal.length)]))); } }, last = () => this.sets[this.sets.length - 1]?.[0];
     if (L.trees.length) tone(last2(this.sets, K.leaf), L.trees, ['#ffffff', '#e8f0d0', '#d4e2c0', '#f4ecc8']); if (L.bushes.length) { add(L.bushes, K.bush, K.bushM, 130, true, any); tone(last(), L.bushes, ['#ffffff', '#dfeac8', '#cfe0b0']); }
     for (const k in K.furn) { const l = L.furn.filter(e => e.k === k); add(l, K.furn[k], K.furnM, 140); for (const e of l) t.col.circle(e.x, e.z, k === 'box' || k === 'bench' ? 0.6 : 0.2, 1.2); }
-    for (const e of L.palms) t.col.circle(e.x, e.z, 0.28, 7); for (const e of L.trees) t.col.circle(e.x, e.z, 0.25, 4); for (const e of [...L.lamps, ...L.sigs]) t.col.circle(e.x, e.z, 0.16, 8);
+    for (const e of L.palms) t.col.circle(e.x, e.z, 0.28, 7); for (const e of L.trees) t.col.circle(e.x, e.z, 0.25, 4); for (const e of [...L.lamps, ...L.sigs]) e.col = t.col.circle(e.x, e.z, 0.16, 8);
+  }
+  drop(ok) { // a road of the next map piece loaded under a lamp or traffic light: it goes, picture and collision
+    const gone = [...this.L.lamps, ...this.L.sigs].filter(e => !e.gone && !ok(e.x, e.z)); if (!gone.length) return 0;
+    for (const e of gone) { e.gone = true; if (e.col) e.col.r = 0; }
+    for (const [im] of this.sets) { const l = im.userData.list; if (!l) continue; let n = 0; for (const e of gone) { const i = l.indexOf(e); if (i >= 0) { im.setMatrixAt(i, ZERO); n++; } } if (n) im.instanceMatrix.needsUpdate = true; }
+    return gone.length;
   }
   lod(d) { const k = TileProps.dist || 1; for (const [m, D, f] of this.sets) m.visible = d < D * k && (!f || f === TileProps.fest); }
   static clock() { return Date.now() / 1000 % 5000; } // same lights for all players

@@ -591,6 +591,7 @@ export class Character {
     else if (mode === 'wave') { t.shRx = -2.7; t.shRz = -0.3 + Math.sin(time * 9) * 0.25; t.elR = -0.4; }
     else if (mode === 'carry') { t.shLx = t.shRx = -0.75; t.elL = t.elR = -0.7; t.shLz = -0.1; t.shRz = 0.1; }
     else if (mode === 'down') { t.ik = 0; t.hipsY = 0.15; t.hipsX = -1.5; t.hipsF = -0.1; t.spineX = -0.04; t.hipLx = -0.12; t.hipRx = -0.5; t.knL = 0.12; t.knR = 0.85; t.hipLz = 0.14; t.hipRz = -0.12; t.ftL = 0.5; t.ftR = 0.4; t.shLz = 0.75; t.shRz = -0.45; t.shLx = 0.02; t.shRx = -0.1; t.elL = -0.3; t.elR = -0.5; t.headY = 0.5; t.headX = 0.1; }
+    else if (mode === 'bed') { t.ik = 0; t.hipsY = 0.15; t.hipsX = -1.5; t.hipsF = -0.1; t.spineX = -0.06; t.hipLx = -0.06; t.hipRx = -0.06; t.knL = 0.1; t.knR = 0.1; t.hipLz = 0.04; t.hipRz = -0.04; t.ftL = 0.35; t.ftR = 0.35; t.shLz = 0.14; t.shRz = -0.14; t.shLx = 0.06; t.shRx = 0.06; t.elL = -0.35; t.elR = -0.35; t.headY = 0; t.headX = 0.25; } // lying in a bed on the back, arms by the sides
     else if (mode === 'door') { t.shRx = -1.25; t.elR = -0.35; t.shRz = 0.05; t.spineX = 0.1; }
     if (mode === 'move' && st.carry) { t.shLx = t.shRx = -0.75; t.elL = t.elR = -0.7; }
     // ease towards the pose; while walking the feet follow the ground exactly so they do not slide
