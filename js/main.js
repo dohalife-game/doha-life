@@ -80,6 +80,7 @@ async function boot() {
   const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 }); ao.blendIntensity = 0.85; ao.enabled = false;
   composer.addPass(ao); composer.addPass(bloom); composer.addPass(new OutputPass()); const grade = G.grade = new GradePass(); composer.addPass(grade); const smaa = new SMAAPass(innerWidth, innerHeight); smaa.enabled = false; composer.addPass(smaa); Object.assign(G, { ao, smaa });
   G.composer = composer; G.bloom = bloom; G.wet = wetComposer(G, composer, scenePass); // wet roads and the sea mirror the city
+  grade.watch(G, scenePass); // sun rays and lens flare read the depth of the frame right after the city is drawn
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); G.ui?.onResize(); });
 
   G.input = new Input(renderer.domElement); G.input.enabled = false; G.pad = new Pad(G);
@@ -341,7 +342,7 @@ function loop() {
     if (G.sky) { G.env = G.sky.update(dt, G.creating ? 9 * 60 : SUN.set); if (G.world.meshes) G.world.update(dt, G.env); }
   }
   { const m = !!(G.useComposer && G.wet.steps && G.mode !== 'inside'); G.wet.enabled = m; cityU.uMirror.value = m ? 1 : 0; }
-  if (G.useComposer) { G.grade.update(G.env, G.mode === 'inside'); G.composer.render(); } else G.renderer.render(G.scene, G.camera);
+  if (G.useComposer) { G.grade.update(G); G.composer.render(); } else G.renderer.render(G.scene, G.camera);
   G.input.endFrame();
   fpsN++; fpsT += dt; if (fpsT > 1) {
     $('fps').textContent = fpsN + ' fps';

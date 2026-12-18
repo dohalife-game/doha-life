@@ -19,9 +19,9 @@ export function cityNoise() {
   });
   noiseTex = new THREE.DataTexture(d, S, S); noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping; noiseTex.magFilter = THREE.LinearFilter; noiseTex.minFilter = THREE.LinearMipmapLinearFilter; noiseTex.generateMipmaps = true; noiseTex.anisotropy = 4; noiseTex.needsUpdate = true; return noiseTex;
 }
-export const cityU = { uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uNight: { value: 0 }, uWet: { value: 0 }, uFine: { value: 1 }, uMirror: { value: 0 }, get uNoise() { return noiseU; } };
+export const cityU = { uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uNight: { value: 0 }, uWet: { value: 0 }, uFine: { value: 1 }, uMirror: { value: 0 }, uCloudSh: { value: new THREE.Vector3() }, get uNoise() { return noiseU; } };
 const noiseU = { value: null };
-const share = s => { noiseU.value = cityNoise(); for (const k of ['uSun', 'uNight', 'uWet', 'uFine', 'uMirror']) s.uniforms[k] = cityU[k]; s.uniforms.uNoise = noiseU; };
+const share = s => { noiseU.value = cityNoise(); for (const k of ['uSun', 'uNight', 'uWet', 'uFine', 'uMirror', 'uCloudSh']) s.uniforms[k] = cityU[k]; s.uniforms.uNoise = noiseU; };
 
 // haze that builds up with distance instead of a white wall
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
@@ -40,7 +40,10 @@ const worldPos = s => {
     cwp = instanceMatrix * cwp;
   #endif
   vWP = ( modelMatrix * cwp ).xyz;`);
-  s.fragmentShader = 'varying vec3 vWP; uniform sampler2D uNoise; uniform vec3 uSun; uniform float uNight, uWet, uFine, uMirror;\n' + s.fragmentShader;
+  s.fragmentShader = 'varying vec3 vWP; uniform sampler2D uNoise; uniform vec3 uSun, uCloudSh; uniform float uNight, uWet, uFine, uMirror;\n' + s.fragmentShader
+    // shadows of drifting clouds: soft patches a few hundred metres wide that dim only the sunlight (x: how strong, yz: drift)
+    .replace('#include <aomap_fragment>', `if ( uCloudSh.x > 0.01 ) { vec2 cq = ( vWP.xz - uSun.xz / max( uSun.y, 0.25 ) * vWP.y ) * 0.0014 + uCloudSh.yz; float cn = texture2D( uNoise, cq ).r * 0.65 + texture2D( uNoise, cq * 2.7 + 0.37 ).g * 0.35, cs = 1.0 - uCloudSh.x * smoothstep( 0.46, 0.6, cn ); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }
+    #include <aomap_fragment>`);
 };
 
 // ground, roads, paving: large soft patches so nothing looks tiled, and wet, reflecting surfaces in the rain

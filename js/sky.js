@@ -227,6 +227,7 @@ export class SkySystem {
     Object.assign(this.env, { night, day, golden, sunElev: this.sunDir.y, wind: W.wind, rain: W.rain, sand: W.sand, cloud: W.cloud, storm: W.storm, flash: this.flash, dark: Math.max(night, W.storm * 0.8, W.sand * 0.7, W.rain * 0.5, W.far < 400 ? 0.6 : 0), weather: this.weather, target: this.target });
     this.env.wet = clamp(this.env.wet + (W.rain > 0.3 ? dt * 0.02 : -dt * 0.005), 0, 1);
     cityU.uWet.value = this.env.wet;
+    { const t = G.clock.total; cityU.uCloudSh.value.set(day * 0.6 * smoothstep(0.12, 0.4, W.cloud) * (1 - smoothstep(0.8, 0.97, W.cloud)) * (1 - W.sand), t * 0.0042, t * 0.0016); } // shadows of passing clouds
     return this.env;
   }
 }
