@@ -133,5 +133,13 @@ function msh(v) {
   }
   return F.done({ wall: o.wall, bay: [1.5, 3.4], cell: [1.5, 3.4], depth: 0.45, spec: [0.08, 0.09, 0.1], lit: 0.38, cool: 0.3, blind: 0.25 });
 }
-const KIND = { glass, stone, villa, mud, shop, shed, mosque, riviera, msh }, cache = new Map();
+// airport terminal (Hamad International): glass from floor to roof between white steel columns, a slab edge every 7.5 m
+function term(v) {
+  const W = 12, H = 7.5, F = new Front(W, H, 512, 320, 300 + v), mull = '#c3cbd0'; F.rect(0, 0, W, H, mull, 1, 0.4);
+  for (let b = 0; b < 8; b++) for (const [y0, y1] of [[0.7, 3.3], [3.36, 7.5]]) { F.c.fillStyle = '#26323a'; F.c.fillRect(b * 1.5 + 0.05, y0, 1.4, y1 - y0 - 0.04); F.m.fillStyle = 'rgb(255,9,0)'; F.m.fillRect(b * 1.5 + 0.05, y0, 1.4, y1 - y0 - 0.04); }
+  F.rect(0, 0, W, 0.7, '#e6e9eb', 1, 0.6); F.tint(0, 0.66, W, 0.04, '#000000', 0.25); F.rect(0, 0, 0.55, H, '#f2f4f5', 1, 0.5); F.tint(0.55, 0, 0.06, H, '#000000', 0.22);
+  return F.done({ wall: mull, bay: [12, 7.5], cell: [12, 7.5], depth: 0.1, spec: [0.36, 0.44, 0.5], lit: 0.6, cool: 0.5, blind: 0 });
+}
+
+const KIND = { glass, stone, villa, mud, shop, shed, mosque, riviera, msh, term }, cache = new Map();
 export function facade(kind, v = 0) { const k = kind + v; if (!cache.has(k)) cache.set(k, KIND[kind](v)); return cache.get(k); }

@@ -88,6 +88,7 @@ Copy `doha.db` from the data folder while the server is stopped.
 | `js/i18n.js`, `data/lang-*.json` | Languages and translations |
 | `js/world.js` | Streams and builds the city tiles |
 | `js/landmarks.js` | Custom landmark models |
+| `js/airport.js` | Hamad International: control tower, jet bridges at the real gates, parked planes (fictional airline) |
 | `js/character.js`, `js/studio.js` | Character model and character studio |
 | `js/carbody.js`, `js/cabin.js` | Car bodies and interiors |
 | `js/facades.js`, `js/citymat.js`, `js/streets.js` | Building fronts, surfaces, street furniture |

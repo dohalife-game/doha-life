@@ -7,6 +7,7 @@ import { clamp, fbm, lerp, mapFetch, mulberry32, nextFrame, smoothstep } from '.
 import { BASE, WORLD } from './config.js';
 import { TileProps } from './props.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildAirport, TOWER as HIA_TOWER } from './airport.js';
 import { cityU, facadeMat, groundMat, wallMat } from './citymat.js';
 import { facade, setFacadeScale } from './facades.js';
 import { dressStreet, medianGap, roadSign, yard, apron, groundShade } from './streets.js';
@@ -20,7 +21,31 @@ export const SPEED = [27, 22, 18, 15, 12.5, 9, 5]; // cruise speed (m/s) per roa
 const DISTRICTS = [
   ['qanat', 25.375, 51.542, 25.3805, 51.548], ['pearl', 25.357, 51.535, 25.386, 51.562], ['msheireb', 25.283, 51.5215, 25.2905, 51.5305],
   ['katara', 25.353, 51.518, 25.367, 51.53], ['westbay', 25.311, 51.515, 25.338, 51.54], ['lusail', 25.37, 51.47, 25.47, 51.535], ['educity', 25.3, 51.41, 25.326, 51.452],
+  ['airport', 25.2497, 51.6021, 25.2768, 51.6259], // Hamad International: the terminal and its five concourses
 ];
+// Hamad International's main terminal (OpenStreetMap outline): the smallest rectangle around it, for its wave roof;
+// piers: the middles of concourses A, B, C, D, E and of the Emiri terminal
+const HIA = { x: 8052.1, z: 2916.4, h: -1.1907, L: 301.9, W: 348.6, piers: [[7717, 3023], [8385, 2764], [7818, 2300], [7312, 2098], [8041, 1805], [8784, 3596]] };
+// Lusail's towers at their real heights (Wikipedia's list of the tallest buildings in Qatar), where the map has no height or a wrong one.
+// [x, z: middle of the mapped outline, height, kind, width far away]: kind 0 = the outline is the tower; 1 = the outline is the whole plot:
+// a podium of 12 m with a tower over the middle 55 % of it (the tower's own outline is not mapped); 2 = the plot is a podium of 12 m
+const LUSAIL = [[-1041.4, -11070.8, 150, 0, 37], [-1017.5, -10998.4, 150, 0, 37], [-1029.8, -11033.6, 12, 2, 0], // Marina Twin Towers
+  [-1081, -10719.7, 163, 1, 55], [-1370.4, -16818.5, 150, 1, 49]]; // The E18hteen, Burj Damac Sea View
+// the two Rosewood Doha towers: mapped in OpenStreetMap as building parts (168 m and 157 m), which the map tool leaves out
+const ROSEWOOD = [[168, [-131.3, -10647.6, -148.2, -10609.9, -119.0, -10597.0, -102.1, -10634.7]], [157, [-136.1, -10734.7, -174.4, -10750.9, -186.9, -10721.7, -148.6, -10705.5]]].map(([h, a]) => [h, ccw(a.reduce((o, v, k) => (k % 2 ? o[o.length - 1].push(v) : o.push([v]), o), []))]);
+function ccw(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + p.length - 1) % p.length], r = p[i]; a += q[0] * r[1] - r[0] * q[1]; } return a < 0 ? p.slice().reverse() : p; } // outlines go the same way round as the map tool's
+function core(p, k) { // the middle k of a plot, as a rectangle along its longest side
+  let best = 0, ux = 1, uz = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > best) { best = l; ux = (c[0] - a[0]) / l; uz = (c[1] - a[1]) / l; } }
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [x, z] of p) { const u = x * ux + z * uz, v = -x * uz + z * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, hu = (u1 - u0) * k / 2, hv = (v1 - v0) * k / 2, P = (u, v) => [u * ux - v * uz, u * uz + v * ux];
+  return ccw([P(cu - hu, cv - hv), P(cu + hu, cv - hv), P(cu + hu, cv + hv), P(cu - hu, cv + hv)]);
+}
+// the jet bridges are drawn in the map as thin spikes of the concourse outlines: cut them off (airport.js builds real bridges)
+function despike(r) {
+  const n = r.length, drop = new Set(), D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (let i = 0; i < n; i++) { let best = 0; for (let j = i + 2; j < Math.min(i + 9, i + n - 2); j++) { let per = 0; for (let k = i; k < j; k++) per += D(r[k % n], r[(k + 1) % n]); const g = D(r[i], r[j % n]); if (g < 13 && per > 20 && per > 2.6 * g) best = j; } if (best) { for (let k = i + 1; k < best; k++) drop.add(k % n); i = best - 1; } }
+  return drop.size ? r.filter((_, k) => !drop.has(k)) : r;
+}
 
 class Acc { // geometry of one material inside one tile, positions relative to the tile centre
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; }
@@ -85,7 +110,8 @@ export class World {
     // fronts used all over the city are painted now; those of one district only (lazy) when a tile there is first built
     const fac = (kind, n, from = 0, lazy = false) => { for (let v = from; v < n; v++) { const make = () => { const q = facade(kind, v), m = facadeMat(q); m.userData.bay = q.bay; m.userData.wall = new THREE.Color(q.wall).toArray(); m.userData.night = kind === 'shop' ? 1.3 : 1.15; this.nightMats.push(m); return m; };
       if (!lazy) M[kind + v] = make(); else Object.defineProperty(M, kind + v, { configurable: true, enumerable: true, get: () => { const m = make(); Object.defineProperty(M, kind + v, { value: m, writable: true, enumerable: true, configurable: true }); return m; } }); } };
-    fac('glass', 6); fac('stone', 7); fac('villa', 5); fac('mud', 3); fac('shop', 4); fac('mosque', 3); fac('shed', 2); fac('shop', 6, 4, true); fac('riviera', 6, 0, true); fac('msh', 4, 0, true);
+    fac('glass', 6); fac('stone', 7); fac('villa', 5); fac('mud', 3); fac('shop', 4); fac('mosque', 3); fac('shed', 2); fac('shop', 6, 4, true); fac('riviera', 6, 0, true); fac('msh', 4, 0, true); fac('term', 1, 0, true);
+    M.roofSteel = std({ metalness: 0.55, roughness: 0.4, vertexColors: true, side: THREE.DoubleSide }); // the terminal's stainless steel wave roof
     for (const [k, v, w] of [['ground', 0.42, 0.7], ['asphalt', 0.36, 1], ['parking', 0.4, 1], ['walk', 0.3, 1], ['kerb', 0.25, 0.8], ['grass', 0.5, 0.2], ['plaza', 0.22, 1], ['sand', 0.22, 0.3], ['sandflat', 0.3, 0.3], ['pitch', 0.3, 0.3], ['roofs', 0.4, 0.8], ['line', 0.5, 0.6], ['trackA', 0.3, 1]]) groundMat(M[k], v, w, k === 'grass' || k === 'pitch');
     for (const k of ['conc', 'trim', 'limestone', 'concrete', 'cream', 'white', 'mudPlain']) wallMat(M[k], k === 'white' ? 0.5 : 1);
     M.shade = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); M.shade.userData.layer = 8;
@@ -131,7 +157,7 @@ export class World {
     this.landmarks = D.landmarks; this.hidden = D.hidden.map(([name, x, z]) => ({ name, x, z })); this.litter = D.litter.map(([x, z]) => ({ x, z }));
     for (const p of [...D.pois, ...(this.G.catalog?.more || [])]) { this.pois.push(p); if (p.type === 'mosque') this.mosques.push(p); if (p.type === 'property') this.properties.push(p); this.poiSign(p); }
     for (const k of ['souqc', 'katara', 'msheireb', 'pearlwalk', 'miapark', 'park', 'aspirepark']) for (let a = 0; a < 5; a++) { const s = this.freeSpot(D.at[k].x + Math.cos(a * 1.26) * 26 * (a ? 1 : 0), D.at[k].z + Math.sin(a * 1.26) * 26 * (a ? 1 : 0)); this.plazaSpots.push(s); }
-    progress(0.14, 'Raising the landmarks'); await nextFrame(); buildLandmarks(this); this.bins.build(this.mats, this.group);
+    progress(0.14, 'Raising the landmarks'); await nextFrame(); buildLandmarks(this); buildAirport(this); this.bins.build(this.mats, this.group);
     this.buildFar(); this.buildWater(); this.buildSkyline(); this.meshes = [1];
     progress(0.24, 'Building the streets around you'); const c = this.G.state?.pos || D.at.spawn; this.focus = { x: D.at.spawn.x, z: D.at.spawn.z }; void c;
     await this.prepare(this.focus.x, this.focus.z, 1, p => progress(0.24 + p * 0.6, 'Building the streets around you'));
@@ -215,7 +241,12 @@ export class World {
     // mapped walls and fences
     for (const u of d.u || []) { const p = pts(u, 1), h = u[0] ? 1.6 : 2.4; for (const s of [-1, 1]) wall(A(u[0] ? 'steel' : 'conc'), p, s * (u[0] ? 0.02 : 0.1), 0, h, u[0] ? [0.5, 0.5, 0.52] : [1.1, 1.05, 0.96], s); for (let k = 1; k < p.length; k++) t.col.seg(p[k - 1][0] + ox, p[k - 1][1] + oz, p[k][0] + ox, p[k][1] + oz, 0.14, h); }
     cnt = 0; const pv = { stone: Math.floor(rnd() * 7), villa: Math.floor(rnd() * 5), glass: Math.floor(rnd() * 6), shop: Math.floor(rnd() * 4) };
-    for (const b of d.b || []) { const bp = pts(b, 3); this.building(t, b, bp, A, X, pv, ox, oz); groundShade(X('shade'), bp, b[1] / 10); let yd; if (b[0] !== 10 && !this.inSouq(bp[0][0] + ox, bp[0][1] + oz)) { if (b[0] === 1) yd = yard(this, t, b, bp, { A, X, occ, ox, oz, trees, palms, bushes }); else if (b[0] !== 6 || b[1] > 80) apron(A(b[1] > 420 ? 'plaza' : 'walk'), bp, b[1] > 420 ? 9 : b[0] === 5 ? 4 : 2.8); } this.doorFor(t, b, bp, X, occ, ox, oz, yd); if (++cnt % 14 === 0) yield; }
+    for (let b of d.b || []) { let bp = pts(b, 3); const ctr = bp.reduce((s, q) => [s[0] + q[0] / bp.length, s[1] + q[1] / bp.length], [0, 0]);
+      if (Math.hypot(ctr[0] + ox - HIA_TOWER[0], ctr[1] + oz - HIA_TOWER[1]) < 12) continue; // the control tower is a landmark (airport.js)
+      if (this.district(ctr[0] + ox, ctr[1] + oz) === 'airport') { if (bp.length > 11 && b[1] <= 200) bp = despike(bp); if (b[0] === 5 && b[1] > 120) b = [7, ...b.slice(1)]; } // a terminal with a prayer room inside is still a terminal, not a mosque
+      const lu = LUSAIL.find(([x, z]) => Math.hypot(ctr[0] + ox - x, ctr[1] + oz - z) < 6); if (lu) { b = [2, (lu[3] ? 12 : lu[2]) * 10, ...b.slice(2)]; if (lu[3] === 1) this.building(t, [2, lu[2] * 10, b[2]], core(bp, 0.55), A, X, pv, ox, oz); }
+      this.building(t, b, bp, A, X, pv, ox, oz); groundShade(X('shade'), bp, b[1] / 10); let yd; if (b[0] !== 10 && !this.inSouq(bp[0][0] + ox, bp[0][1] + oz)) { if (b[0] === 1) yd = yard(this, t, b, bp, { A, X, occ, ox, oz, trees, palms, bushes }); else if (b[0] !== 6 || b[1] > 80) apron(A(b[1] > 420 ? 'plaza' : 'walk'), bp, b[1] > 420 ? 9 : b[0] === 5 ? 4 : 2.8); } this.doorFor(t, b, bp, X, occ, ox, oz, yd); if (++cnt % 14 === 0) yield; }
+    for (const [H, q] of ROSEWOOD) { const c = q.reduce((s, v) => [s[0] + v[0] / q.length, s[1] + v[1] / q.length], [0, 0]); if (this.key(c[0], c[1]) === t.k) this.building(t, [2, H * 10, 77], q.map(v => [v[0] - ox, v[1] - oz]), A, X, pv, ox, oz); }
     yield; // dry desert tufts on empty plots
     for (let k = 0; k < 70; k++) { const x = (rnd() - 0.5) * 396, z = (rnd() - 0.5) * 396; if (!this.desertH(x + ox, z + oz) && !occ(x, z) && !occ(x + 2, z) && !occ(x - 2, z) && !occ(x, z + 2) && !occ(x, z - 2) && this.landAt(x + ox, z + oz) > 0.95 && !this.inSouq(x + ox, z + oz) && !(d.a || []).some(a => inPoly(pts(a, 1), x, z))) bushes.push({ x: x + ox, z: z + oz, s: 0.22 + rnd() * rnd() * 0.75, c: ['#e8cf96', '#cdb882', '#d8d09a', '#b5b07a'][k % 4] }); }
     for (const [k, x, z] of d.t || []) (k ? trees : palms).push({ x: x / 10, z: z / 10, s: 0.8 + h1(x, z) * 0.4 });
@@ -276,8 +307,10 @@ export class World {
     else if (ds === 'katara') { mat = h < 10 ? 'mud' + sd % 3 : 'stone5'; col = even; }
     else if (ds === 'educity' && ty !== 1) { if (r(2) < 0.35) glassy(); else { mat = 'msh3'; col = even; } }
     else if ((ds === 'westbay' || ds === 'lusail') && h > 14 && ty !== 1) { if (r(2) < 0.88) glassy(); else { mat = 'msh' + (sd % 2 ? 3 : 1); col = even; } }
+    else if (ds === 'airport' && size > 250 && Math.hypot(cx + ox - HIA.x, cz + oz - HIA.z) < 90) return this.waveTerminal(t, p, A, ox, oz);
+    else if (ds === 'airport' && size > 100 && HIA.piers.some(([x, z]) => Math.hypot(cx + ox - x, cz + oz - z) < 60)) { mat = 'term0'; col = even; } // the concourses: glass walls
     else if (ty === 1 && h < 17) mat = 'villa' + (pv.villa + sd % 2) % 5; else if (tall ? r(2) < 0.72 : (ty === 3 || ty === 8) && r(2) < 0.4) glassy(); else mat = 'stone' + (pv.stone + sd % 3) % 7;
-    const top = h - (h > 5 ? 0.9 : 0.3), gf = (ty === 4 || ty === 3 || ty === 8 || (ty === 2 && h > 11)) && h > 8 && !souq ? 4.4 : 0;
+    const top = h - (h > 5 ? 0.9 : 0.3), gf = (ty === 4 || ty === 3 || ty === 8 || (ty === 2 && h > 11)) && h > 8 && !souq && ds !== 'airport' ? 4.4 : 0;
     // each wall gets whole windows: floors and bays are stretched a little to fit the real size
     const bay = M2(this, mat), wc = bay ? this.mats[mat].userData.wall.map((v, i) => v * col[i]) : tint, tc = bay ? wc : tint, lay = [], body = top - gf, nf = bay ? Math.max(1, Math.round(body / bay[1])) : 1; let u = 0, nw = 0; for (let k = 0; k < n; k++) { const a = p[k], c = p[(k + 1) % n]; if (Math.hypot(c[0] - a[0], c[1] - a[1]) > 1) nw++; }
     for (let k = 0; k < n; k++) { const a = p[k], c = p[(k + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.05) continue; const nn = [dz / l, 0, -dx / l], W = (m, y0, y1, cl, u0, u1, v0, v1) => A(m).quad([c[0], y0, c[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [c[0], y1, c[1]], nn, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], cl);
@@ -305,6 +338,23 @@ export class World {
   }
   inSouq(x, z) { const s = this.D.at.souqc; return Math.abs(x - s.x) < 210 && Math.abs(z - s.z) < 135; }
   district(x, z) { const D = this.D, lat = D.lat0 - z / D.kz, lon = D.lon0 + x / D.kx; for (const [k, s, w, n, e] of DISTRICTS) if (lat > s && lat < n && lon > w && lon < e) return k; return ''; }
+  // Hamad International's main terminal: glass walls up to a stainless steel roof of five waves, which overhangs the kerb on the landside
+  waveTerminal(t, p, A, ox, oz) {
+    const ux = Math.sin(HIA.h), uz = Math.cos(HIA.h), L = HIA.L, Wd = HIA.W, C = [HIA.x - ox, HIA.z - oz], n = p.length;
+    const Y = (su, sv) => 15.6 + 6.5 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (su + L / 2) / (L / 5))) + 3 * Math.max(0, 1 - (2 * sv / Wd) ** 2);
+    const Yxz = (x, z) => { const dx = x - C[0], dz = z - C[1]; return Y(dx * ux + dz * uz, -dx * uz + dz * ux); }, at = (su, sv) => [C[0] + su * ux - sv * uz, C[1] + su * uz + sv * ux];
+    let u = 0; for (let k = 0; k < n; k++) { const a = p[k], c = p[(k + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.05) continue; const nn = [dz / l, 0, -dx / l], m = Math.ceil(l / 6);
+      for (let i = 0; i < m; i++) { const s0 = l * i / m, s1 = l * (i + 1) / m, q0 = [a[0] + dx * s0 / l, a[1] + dz * s0 / l], q1 = [a[0] + dx * s1 / l, a[1] + dz * s1 / l], y0 = Yxz(...q0) - 0.3, y1 = Yxz(...q1) - 0.3;
+        A('term0').quad([q1[0], 0, q1[1]], [q0[0], 0, q0[1]], [q0[0], y0, q0[1]], [q1[0], y1, q1[1]], nn, [[u + l - s1, 0], [u + l - s0, 0], [u + l - s0, y0], [u + l - s1, y1]], W3); }
+      u += l; }
+    const R = A('roofSteel'), UV = [[0, 0], [1, 0], [1, 1], [0, 1]], face = (a, b, c, d, col, w) => { const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; let nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2], nz = e[0] * f[1] - e[1] * f[0]; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; if (nx * w[0] + ny * w[1] + nz * w[2] < 0) R.quad(a, d, c, b, [-nx, -ny, -nz], UV, col); else R.quad(a, b, c, d, [nx, ny, nz], UV, col); };
+    const NU = 40, NV = 14, u0 = -L / 2 - 10, u1 = L / 2 + 10, v0 = -Wd / 2 - 22, v1 = Wd / 2 + 8, V = (i, j, dy = 0) => { const su = u0 + (u1 - u0) * i / NU, sv = v0 + (v1 - v0) * j / NV, q = at(su, sv); return [q[0], Y(su, sv) + dy, q[1]]; };
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) face(V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1), [0.86, 0.88, 0.9].map(v => v * (i % 2 ? 1 : 0.965)), [0, 1, 0]);
+    for (let i = 0; i < NU; i++) for (const [j, w] of [[0, [uz, 0, -ux]], [NV, [-uz, 0, ux]]]) face(V(i, j, -1.6), V(i + 1, j, -1.6), V(i + 1, j), V(i, j), [0.7, 0.72, 0.75], w); // the roof's edge
+    for (let j = 0; j < NV; j++) for (const [i, w] of [[0, [-ux, 0, -uz]], [NU, [ux, 0, uz]]]) face(V(i, j, -1.6), V(i, j + 1, -1.6), V(i, j + 1), V(i, j), [0.7, 0.72, 0.75], w);
+    for (let su = -L / 2 + 22; su < L / 2 - 10; su += 37) { const q = at(su, -Wd / 2 - 15); A('trim').box(q[0], 0, q[1], 0.9, Y(su, -Wd / 2 - 15) - 0.2, 0.9, HIA.h, [0.93, 0.94, 0.95]); t.col.circle(q[0] + ox, q[1] + oz, 0.55, 20); } // columns under the kerbside canopy
+    t.col.poly(p.map(q => [q[0] + ox, q[1] + oz]), 18);
+  }
 
   poiSign(p) {
     if (p.type === 'fuel') { this.fuelStation(p); return; } if (p.type === 'mosque') return; const COL = { school: '#16324f', restaurant: '#7a2a12', cafe: '#5a3a1a', bank: '#0d3b66', grocery: '#1d6b35', clothing: '#3d2a5a', jobs: '#14506b', realty: '#6b4a14', charity: '#1b6b4f', hotel: '#3a2a12', office: '#2a3a4a', trader: '#6b5214', property: '#4a4a4a', petrol: '#7a1420', mall: '#6a1b3d', dealer: '#101820', taxi: '#0f7c7a', hospital: '#b3121f', workshop: '#3a3f46', fuel: '#0e6b4a' };
@@ -336,8 +386,11 @@ export class World {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => k % 3 === 1 ? 1 : 0), 3));
     const mat = groundMat(std({ map: rep(T.dust(), 1 / 60), color: 0xf2ece0, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 60 }), 0.45, 0.4); const m = new THREE.Mesh(g, mat); m.position.y = -0.35; m.receiveShadow = true; m.renderOrder = -1; this.group.add(m);
   }
-  buildSkyline() { // far silhouettes of every mapped building above 30 m
-    const s = this.D.sky, g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); const mat = facadeMat(facade('glass', 2)); mat.userData.night = 1.15; this.nightMats.push(mat);
+  buildSkyline() { // far silhouettes of every mapped building above 30 m (not the airport's control tower: it is a landmark)
+    const sk = this.D.sky.filter(([, x, z]) => Math.hypot(x - HIA_TOWER[0], z - HIA_TOWER[1]) > 15); // Lusail's towers at their real heights far away too
+    for (const [x, z, H, kind, w] of LUSAIL) { let k = -1, bd = 25; sk.forEach((e, i) => { const d = Math.hypot(e[1] - x, e[2] - z); if (d < bd) { bd = d; k = i; } }); if (kind === 2) { if (k >= 0) sk.splice(k, 1); } else if (k >= 0) { sk[k][0] = H; sk[k][3] = w; } else sk.push([H, x, z, w, 0.5]); }
+    for (const [H, q] of ROSEWOOD) sk.push([H, q.reduce((s, v) => s + v[0], 0) / q.length, q.reduce((s, v) => s + v[1], 0) / q.length, 41, 0.5]);
+    const s = this.D.sky = sk, g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); const mat = facadeMat(facade('glass', 2)); mat.userData.night = 1.15; this.nightMats.push(mat);
     const m = this.sky = new THREE.InstancedMesh(g, mat, s.length), q = new THREE.Matrix4(), c = new THREE.Color(); this.skyT = new Map(); s.forEach(([h, x, z, w, v], k) => { q.makeScale(w * 0.86, h, w * 0.86).setPosition(x, 0, z); m.setMatrixAt(k, q); m.setColorAt(k, c.setHSL(0.09 + v * 0.06, 0.1, 0.72 + (k % 7) * 0.04)); const key = this.key(x, z); if (!this.skyT.has(key)) this.skyT.set(key, []); this.skyT.get(key).push(k); }); m.frustumCulled = false; this.group.add(m);
   }
   skyFor(t, show) { const a = this.skyT?.get(t.k); if (!a) return; const q = new THREE.Matrix4(); for (const k of a) { const [h, x, z, w] = this.D.sky[k]; q.makeScale(show ? w * 0.86 : 0, show ? h : 0, show ? w * 0.86 : 0).setPosition(x, show ? 0 : -50, z); this.sky.setMatrixAt(k, q); } this.sky.instanceMatrix.needsUpdate = true; }

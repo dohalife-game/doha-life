@@ -40,8 +40,8 @@ I checked this in the running game: 12 districts at street level, 5 from the air
 | **Realistic cars** | **Weak to fair** | Smooth code-made bodies, cabins and dents, but no real modelled detail |
 | **Realistic materials** | **Weak** | Textures are painted by code. No photo textures for asphalt, sand, stone or plaster |
 | **Buildings** | **Fair** | Real outlines and heights, but until now every district used the same 7 styles (fixed in part by milestone 1) |
-| Lusail | Weak | Looks emptier than the real city: many Lusail towers or their heights are missing from OpenStreetMap |
-| Hamad International Airport | Weak | The runways and taxiways are real, but the terminal is a flat box and there are no planes |
+| Lusail | Weak → fair | Looked emptier than the real city: some towers had no height or a guessed one (fixed for the checked towers by milestone 1b) |
+| Hamad International Airport | Weak → fair | The terminal was a flat box with no planes (milestone 1b: wave roof, glass concourses, real gates, jet bridges, 54 planes, control tower) |
 | Lighting | Fair | Sun, shadows, reflections, ambient occlusion, sun rays. No real global illumination (WebGL cannot do it at full city scale) |
 
 ## 3. Should the game move to Unreal Engine 5?
@@ -63,7 +63,7 @@ I checked this in the running game: 12 districts at street level, 5 from the air
 | Milestone | What | Needs from you |
 |---|---|---|
 | **1. Real districts, part 1** | Each district gets its real architecture (details below) | Nothing. **Done 19 Dec 2026** |
-| 1b. Real districts, part 2 | Hamad International Airport: terminal, control tower and parked planes of a fictional airline. Lusail's missing towers, from a hand-checked list of real buildings and heights | Nothing |
+| **1b. Real districts, part 2** | Hamad International Airport: terminal, control tower and parked planes of a fictional airline. Lusail's missing towers, from a hand-checked list of real buildings and heights | Nothing. **Done 19 Dec 2026** |
 | 2. Real assets | Load real 3D model files (glTF) and compressed photo textures. First: free CC0 photo textures for asphalt, pavement, sand, stone and plaster, then plants and street furniture | **Your OK for each download.** I will list each file, where it comes from and its size first |
 | 3. Real people | Realistic rigged human models and motion-captured walking, running and sitting. Free realistic humans are rare, so each licence has to be checked | Your OK for downloads |
 | 4. Real cars | Modelled car bodies and interiors, without real brand logos, plus driving physics with suspension, weight transfer and tyre grip | Your OK for downloads |
@@ -85,4 +85,26 @@ Before this, every district had the same beige blocks. Now buildings take the st
 
 Tested: street level and from the air in each district, before and after; High and Low graphics; no errors; frame rate unchanged; the 20 server tests pass.
 
-Not done yet: Lusail's missing buildings, the airport, Al Sadd and Aspire (they keep the general Doha style).
+Not done yet: Al Sadd and Aspire (they keep the general Doha style). Lusail and the airport: see milestone 1b.
+
+## 6. Milestone 1b: the airport and Lusail (done)
+
+**Hamad International Airport**
+
+- **Main terminal:** glass walls from the ground up to a stainless steel roof of five waves, which reaches out over the kerb on the landside on white columns. The real roof is described as wave-like stainless steel over glass walls (sources: HOK, Airport Technology). The outline is the real one from OpenStreetMap; the exact roof heights are not published, so the waves go from about 16 to 25 m.
+- **Concourses A to E** and the Emiri terminal have full-height glass walls between white steel columns. They had been drawn as mosques, because the map tool turns any building with a prayer room inside into a mosque; that is fixed for the airport.
+- **Jet bridges:** 61, at the real gates. In OpenStreetMap they are drawn as thin spikes of the concourse outlines, which the game had shown as 15 m tall walls. Those spikes are now cut off and each bridge is built: a round tower at the wall, a tunnel with a strip of windows, a leg on wheels and a cab. You can walk under them.
+- **Planes:** 54 long-haul twin jets (62 m long, 60 m across the wings) parked nose-in at the bridges, with the front left door at the bridge's cab. A stand is only used where the whole plane fits on the apron without touching a building or another plane. They are in the colours of a fictional home airline, **Sadu Airways / طيران السدو**: white body, teal tail and engines with two gold bands. You can walk under the belly and wings; the engines and wheels block you.
+- **Control tower:** at its real place, about 85 m tall, as the sources give it: a shaft with a crescent-shaped plan, a round glazed control room and a mast. The exact shape of the real shaft could not be checked against photos, so it is a careful approximation.
+
+**Lusail** (heights from Wikipedia's list of the tallest buildings in Qatar, checked against OpenStreetMap)
+
+- **Marina Twin Towers:** 150 m each (the map had 117 m). The 51 m block the map had over the whole plot is now a 12 m podium.
+- **Rosewood Doha:** its two towers, 168 m and 157 m, are mapped in OpenStreetMap as building parts, which the map tool leaves out. They are now built from those outlines, on the real 15 m podium.
+- **The E18hteen** (163 m) and **Burj Damac Sea View** (150 m): only the whole plot is mapped (the map had them at 51 m and 10 m). They are now a 12 m podium with a tower over the middle of the plot. The height and place are real; the tower's outline is a simplification.
+- The far skyline uses the same heights.
+- Lusail Plaza Towers 1 to 4 (301 m and 215 m), Manarat and the Katara Towers were already right and are unchanged.
+
+Tested: from the air and at ground level at the terminal, the concourses, a gate and the tower, by day and by night; walking under and into a plane; the heights of every changed Lusail tower read back from the running game; High graphics 48 fps and Low 57 fps at a gate; no errors; the 20 server tests pass.
+
+Not done yet: curved roofs on the concourses (they are flat), apron floodlights at night, the inside of the terminal, moving planes, and the Lusail towers that only appear in less reliable lists (they keep the map's height).
