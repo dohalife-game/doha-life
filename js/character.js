@@ -455,7 +455,7 @@ export class Character {
     // robe skirt and cloak: rings that are wrapped around the legs every frame (see drape)
     if (robe) {
       const ab = L.outfit === 'abaya', rows = hi ? 20 : 11, seg = hi ? 48 : 22, t = new Mesher(), prof = ab ? [[0.1, 0.152], [-0.06, 0.186], [-0.45, 0.232], [-0.93, 0.285]] : L.collar === 'arragi' ? [[0.1, 0.154], [-0.06, 0.19], [-0.32, 0.216], [-0.56, 0.236]] : L.collar === 'sudani' ? [[0.1, 0.156], [-0.06, 0.192], [-0.45, 0.228], [-0.915, 0.262]] : [[0.1, 0.152], [-0.06, 0.18], [-0.45, 0.208], [-0.915, 0.236]], rr = [];
-      const legR = d => (d < 0 ? 0.086 : d < 0.4 ? lerp(0.09, 0.068, d / 0.4) : d < 0.6 ? 0.066 : lerp(0.066, 0.058, Math.min(1, (d - 0.6) / 0.25))) * lerp(1, lg, 0.9) + 0.014;
+      const legR = d => (d < 0 ? 0.086 : d < 0.4 ? lerp(0.09, 0.068, d / 0.4) : d < 0.6 ? 0.066 : lerp(0.066, 0.058, Math.min(1, (d - 0.6) / 0.25))) * lerp(1, lg, 0.9) * (pk > 1 ? pk * 1.06 : 1) + 0.02;
       const keep = (mesh, rowsY, n, outer, ang, shape) => { const R = { mesh, n, outer, rows: rowsY.map(r => ({ y: r.y, rz: r.rz, leg: legR(-r.y - 0.04), px: [], pz: [], uz: [] })) }; rowsY.forEach((r, j) => { for (let k = 0; k < n; k++) { const [x, z, u] = shape(r, ang(k)); R.rows[j].px.push(x); R.rows[j].pz.push(z); R.rows[j].uz.push(u); } }); return R; };
       for (let j = 0; j <= rows; j++) { const q = j / rows, y0r = lerp(prof[0][0], prof[3][0], q); let k = 0; while (k < 2 && y0r < prof[k + 1][0]) k++; const e = clamp((prof[k][0] - y0r) / (prof[k][0] - prof[k + 1][0]), 0, 1), r = lerp(prof[k][1], prof[k + 1][1], e) * lerp(Math.max(hp, wa * 0.96), 1, q); rr.push({ y: y0r < 0 ? y0r * legK : y0r, rx: r, rz: r * lerp(0.78, 0.86, q), zf: lerp(belly, 1, q), col: ab && L.abayaSt === 'trim' && j >= rows - 1 ? C(L.trimCol) : cloth, b0: 0, fold: (ab ? 0.055 : 0.045) * q, fn: ab ? 9 : 7 }); }
       t.loft(rr, seg, false, false); const g = t.build(); g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count * 2 }, (_, k) => k & 1 ? g.attributes.position.getY(k >> 1) * 14 : (k >> 1) % seg / seg * 18), 2));
@@ -650,12 +650,13 @@ export class Character {
         // loose cloth hangs; tight or folded cloth follows the legs
         const hang = (1 - smoothstep(0.35, 0.8, 1 + _n.y)) * smoothstep(0.1, 0.5, d) * 0.45; _n.y -= hang; _n.normalize();
         _ex.set(1, 0, 0).addScaledVector(_n, -_n.x).normalize(); _ez.crossVectors(_n, _ex);
+        const slant = Math.min(1.6, 1 / Math.max(0.3, Math.min(tan(legs[0], d, _v2).normalize().dot(_n), tan(legs[1], d, _v2).normalize().dot(_n)))) - 1;
         _v2.copy(_p0).sub(_c); const mx = _v2.dot(_ex), mz = _v2.dot(_ez), mh = _v2.dot(_n), m2 = mx * mx + mz * mz, M = Math.sqrt(m2) || 1e-4, tilt = smoothstep(0.25, 0.85, 1 + _n.y);
         const leg = r.leg + outer, span = Math.max(0, Math.abs(mz) + leg - r.rz), pinch = clamp(1 - span * 0.75, 0.74, 1), up = lerp(0.145, leg + 0.012, smoothstep(0, 0.2, d)), q = d > 0 ? wind * d * d * 0.1 : 0;
         for (let k = 0; k < R.n; k++, i += 3) {
           let x = r.px[k] * lerp(1, pinch, tilt > 0.5 ? 0 : 1), z = r.pz[k]; if (tilt > 0) z = lerp(z, Math.sign(z) * Math.min(Math.abs(z), up * Math.abs(r.uz[k]) + 0.004), tilt);
           const e = Math.hypot(x, z) || 1e-4, ux = x / e, uz = z / e; let al = (ux * mx + uz * mz) / M; const pe = Math.abs(ux * mz - uz * mx) / M, sg = al < 0 ? -1 : 1; al = Math.abs(al);
-          let hit = leg / Math.max(pe, 1e-4); if (hit * al > M) hit = al * M + Math.sqrt(Math.max(0, leg * leg - M * M * pe * pe)); void sg;
+          const lg2 = leg * (1 + slant * uz * uz); let hit = lg2 / Math.max(pe, 1e-4); if (hit * al > M) hit = al * M + Math.sqrt(Math.max(0, lg2 * lg2 - M * M * pe * pe)); void sg;
           const h = clamp(0.5 + 0.5 * (hit - e) / 0.03, 0, 1), rr = lerp(e, hit, h) + 0.03 * h * (1 - h); // smooth maximum
           x = ux * rr; z = uz * rr; const sh = clamp((x * mx + z * mz) / m2, -1.25, 1.25) * mh * smoothstep(0.1, 0.4, d);
           let X = _c.x + _ex.x * x + _ez.x * z + _n.x * sh, Y = _c.y + _ex.y * x + _ez.y * z + _n.y * sh, Z = _c.z + _ex.z * x + _ez.z * z + _n.z * sh - q;
