@@ -172,7 +172,7 @@ export class Cell {
 
   // ---------- GPS ----------
   found() {
-    const G = this.G, o = this.here, q = this.q.trim().toLowerCase(); let L; if (q) { const D = [...G.world.pois.map(p => [ICON[p.type] || '📍', p.name, p.x, p.z]), ...G.world.landmarks.map(l => ['📷', l.name, l.x, l.z]), ...G.world.D.labels.map(([n, x, z]) => ['🏙', n, x, z])]; L = D.filter(d => d[1].toLowerCase().includes(q)); } else L = G.world.pois.filter(p => p.type === this.cat || this.cat === 'fuel' && p.type === 'petrol').map(p => [ICON[p.type], p.name, p.x, p.z]);
+    const G = this.G, o = this.here, q = this.q.trim().toLowerCase(); let L; if (q) { const D = [...G.world.pois.map(p => [ICON[p.type] || '📍', p.name, p.x, p.z]), ...G.world.landmarks.map(l => ['📷', l.name, l.x, l.z]), ...G.world.D.labels.map(([n, x, z]) => [n.endsWith('International Airport') ? '✈️' : '🏙', n, x, z])]; const ws = q.split(/\s+/); L = D.filter(d => { const n = d[1].toLowerCase(); return ws.every(w => n.includes(w)); }); } else L = G.world.pois.filter(p => p.type === this.cat || this.cat === 'fuel' && p.type === 'petrol').map(p => [ICON[p.type], p.name, p.x, p.z]);
     L = L.map(d => [...d, Math.hypot(d[2] - o.x, d[3] - o.z)]).sort((a, b) => a[4] - b[4]).slice(0, q ? 20 : 12); return L.map(d => row(d[0], esc(d[1]), dText(d[4]) + ' away', '', `do="wp|${d[2]}|${d[3]}|${esc(d[1])}"`)).join('') || '<p class="sub">Nothing found.</p>';
   }
   page_gps() {

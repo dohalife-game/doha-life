@@ -12,6 +12,7 @@ import { esc } from './net.js';
 import { WEATHERS } from './sky.js';
 import { touchText, keyIcon, TOUCH_HELP } from './touch.js';
 import { padText } from './pad.js';
+import { paintAirports } from './airmap.js';
 
 const $ = id => document.getElementById(id);
 export const ICON = { school: '🏫', mosque: '🕌', restaurant: '🍽', cafe: '☕', bank: '🏦', grocery: '🛒', clothing: '👔', jobs: '💼', realty: '🏘', property: '🏠', charity: '💚', hotel: '🏨', office: '🏢', mall: '🛍', dealer: '🚗', hospital: '🏥', petrol: '⛽', trader: '🧺', taxi: '🚕', workshop: '🔧', fuel: '⛽' };
@@ -41,7 +42,7 @@ export class UI {
     this.roads = []; mapFetch('over.json').then(r => r.json()).then(a => { this.roads = a.map(q => { const p = q.slice(2); let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; for (let k = 0; k < p.length; k += 2) { a0 = Math.min(a0, p[k]); a1 = Math.max(a1, p[k]); b0 = Math.min(b0, p[k + 1]); b1 = Math.max(b1, p[k + 1]); } return { c: q[0], w: q[1], p, a0, b0, a1, b1 }; }).sort((a, b) => b.c - a.c); if (this.modalOpen === 'map') this.drawFullMap(); });
   }
   paintCity(c, w, h, cx, cz, z) {
-    const D = this.G.world.D, X = v => w / 2 + (v - cx) * z, Z = v => h / 2 + (v - cz) * z; c.fillStyle = '#7cb2c6'; c.fillRect(0, 0, w, h); c.imageSmoothingEnabled = z > 0.12; c.drawImage(this.mapImg, X(D.x0), Z(D.z0), D.nx * 10 * z, D.nz * 10 * z);
+    const D = this.G.world.D, X = v => w / 2 + (v - cx) * z, Z = v => h / 2 + (v - cz) * z; c.fillStyle = '#7cb2c6'; c.fillRect(0, 0, w, h); c.imageSmoothingEnabled = z > 0.12; c.drawImage(this.mapImg, X(D.x0), Z(D.z0), D.nx * 10 * z, D.nz * 10 * z); paintAirports(c, X, Z, z, w, h);
     if (z > 0.35) { c.save(); c.translate(w / 2, h / 2); c.scale(z, z); this.paintTiles(c, { x: cx, z: cz }, Math.hypot(w, h) / 2 / z, true); c.restore(); }
     const a0 = cx - w / 2 / z, a1 = cx + w / 2 / z, b0 = cz - h / 2 / z, b1 = cz + h / 2 / z, max = z < 0.03 ? 2 : z < 0.06 ? 3 : z < 0.12 ? 4 : 5, col = ['#e0894a', '#eda75c', '#f2c66d', '#f7e3a1', '#ffffff', '#ffffff']; c.lineCap = c.lineJoin = 'round';
     for (const pass of [0, 1]) for (let k = max; k >= 0; k--) { c.beginPath(); for (const r of this.roads) if (r.c === k && r.a1 > a0 && r.a0 < a1 && r.b1 > b0 && r.b0 < b1) { c.moveTo(X(r.p[0]), Z(r.p[1])); for (let i = 2; i < r.p.length; i += 2) c.lineTo(X(r.p[i]), Z(r.p[i + 1])); } const lw = Math.max([2.6, 2.2, 1.8, 1.3, 1, 0.7][k], [18, 14, 12, 9, 8, 7][k] * z); c.lineWidth = pass ? lw : lw + 1.4; c.strokeStyle = pass ? col[k] : 'rgba(120,100,80,0.5)'; if (pass || z > 0.05) c.stroke(); }

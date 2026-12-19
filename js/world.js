@@ -152,7 +152,8 @@ export class World {
   async build(progress) {
     progress(0.06, 'Opening the map of Doha'); this.makeMaterials(); await nextFrame();
     const [ix, lb] = await Promise.all([mapFetch('index.json').then(r => r.json()), mapFetch('land.bin').then(r => r.arrayBuffer())]);
-    const D = this.D = ix; this.bits = new Uint8Array(lb); Object.assign(WORLD, { minX: D.x0 + 60, maxX: D.x1 - 60, minZ: D.z0 + 60, maxZ: D.z1 - 60 });
+    const D = this.D = ix; this.bits = new Uint8Array(lb);
+    if (!D.labels.some(l => l[0] === 'Hamad International Airport')) D.labels.push(['Hamad International Airport', HIA.x, HIA.z + 320, 1]); // OpenStreetMap has no place name for it: on the map, in GPS search and as the area name there. Just south of the terminal, over the drop-off road, so the name does not hide it and GPS leads to the kerb Object.assign(WORLD, { minX: D.x0 + 60, maxX: D.x1 - 60, minZ: D.z0 + 60, maxZ: D.z1 - 60 });
     for (const [i, j] of D.tiles) this.have.add(i + '_' + j); this.blank = new Set(); { const [x, z, R] = D.dunes, n = Math.ceil(R / 400) + 1, ci = Math.floor(x / 400), cj = Math.floor(z / 400); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const k = (ci + i) + '_' + (cj + j); if (!this.have.has(k)) { this.have.add(k); this.blank.add(k); } } }
     this.landmarks = D.landmarks; this.hidden = D.hidden.map(([name, x, z]) => ({ name, x, z })); this.litter = D.litter.map(([x, z]) => ({ x, z }));
     for (const p of [...D.pois, ...(this.G.catalog?.more || [])]) { this.pois.push(p); if (p.type === 'mosque') this.mosques.push(p); if (p.type === 'property') this.properties.push(p); this.poiSign(p); }
