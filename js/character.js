@@ -495,7 +495,7 @@ export class Character {
     if (mode !== this._mode) { this._mode = mode; this._modeT = 0; } else this._modeT = (this._modeT || 0) + dt;
     this.sp = this.sp === undefined ? st.speed || 0 : damp(this.sp, st.speed || 0, 14, dt);
     const sp = this.sp / L.height, run = smoothstep(2.6, 5, sp), sprint = smoothstep(5.4, 7, sp), walk = smoothstep(0.05, 0.9, sp), fem = L.female ? 1 : 0, robe = !!this.skirt, idle = 1 - walk;
-    const step = clamp(0.47 + sp * 0.175, 0.5, 1.72) * (lu + ll) / 0.88 * (robe ? lerp(0.95, 0.88, run) : 1), duty = clamp(0.63 - Math.max(0, sp - 1.2) * 0.062, 0.3, 0.64);
+    const step = clamp(0.47 + sp * 0.175, 0.5, 1.72) * (lu + ll) / 0.88 * (robe ? lerp(0.95, 0.78, run) : 1), duty = clamp(0.63 - Math.max(0, sp - 1.2) * 0.062, 0.3, 0.64);
     this.phase += sp * dt * Math.PI / step;
     const ph = this.phase, s = Math.sin(ph), c = Math.cos(ph), t = {}, br = Math.sin(time * 1.5), sway = Math.sin(time * 0.45);
     t.hipsY = hy - 0.006; t.hipsF = 0; t.hipsX = 0; t.hipsZ = 0; t.hipsR = 0; t.side = sway * 0.014 * idle;
@@ -521,7 +521,8 @@ export class Character {
     if (mode === 'move') {
       direct = walk > 0;
       const A = st.deform === false && robe ? 0.4 : 1, S = 2 * step * duty * A, front = S * lerp(0.44, 0.36, run), back = S - front;
-      const strike = -lerp(0.3, 0.06, run) * walk, off = lerp(0.75, 1.05, run) * walk, liftH = lerp(0.045, 0.2, run) + sprint * 0.16;
+      // in a long thobe or abaya people run with shorter, lower steps: a heel kicked high behind would drag the cloth up into a sack
+      const strike = -lerp(0.3, 0.06, run) * walk, off = lerp(0.75, robe ? 0.8 : 1.05, run) * walk, liftH = robe ? lerp(0.045, 0.1, run) + sprint * 0.035 : lerp(0.045, 0.2, run) + sprint * 0.16;
       const leg = q => { // q 0..1: ground contact from 0 to duty, then the swing
         q -= Math.floor(q);
         if (q < duty) {
