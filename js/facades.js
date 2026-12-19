@@ -77,9 +77,11 @@ function mud(v) {
   return F.done({ wall, bay: [3.4, 3.2], cell: [3.4, 3.2], depth: 0.3, spec: [0.06, 0.06, 0.06], lit: 0.5, cool: 0, blind: 0.5 });
 }
 const SHOPS = [['Karak Corner', 'كرك كورنر', '#7a3b12'], ['Al Noor Pharmacy', 'صيدلية النور', '#0f7a43'], ['City Laundry', 'مغسلة المدينة', '#1d5c8c'], ['Doha Grocery', 'بقالة الدوحة', '#b3261e'], ['Golden Scissors', 'صالون المقص الذهبي', '#3a2a5a'], ['Fresh Bakery', 'مخبز الفرن الطازج', '#a8551a'], ['Mobile World', 'عالم الجوال', '#16324a'], ['Al Bahar Tailor', 'خياط البحار', '#5a2b3a'], ['Shawarma House', 'بيت الشاورما', '#8c1d2b'], ['Stationery House', 'بيت القرطاسية', '#2b6f7a'], ['Optics Plus', 'بصريات بلس', '#20242a'], ['Sweets Palace', 'قصر الحلويات', '#8a5a12'], ['Juice Bar', 'عصائر طازجة', '#3f7a1c'], ['Flower Garden', 'حديقة الزهور', '#7a2b5a'], ['Auto Spare Parts', 'قطع غيار سيارات', '#444a50'], ['Travel & Tours', 'سفريات وسياحة', '#14506b']];
+// the smarter shops of the Pearl, Msheireb, West Bay and Lusail (shop fronts 4 and 5): dark fascias with gold letters
+const BOUT = [['Riviera Café', 'مقهى الريفييرا', '#1f2a2e'], ['Maison Lulu', 'دار لولو', '#3a2b22'], ['Al Mahar Jewellery', 'مجوهرات المحار', '#141414'], ['Oud & Musk', 'عود ومسك', '#3b1f2a'], ['Gelato Mare', 'جيلاتو ماري', '#1d4a5a'], ['Silk House', 'بيت الحرير', '#2f2a40'], ['Dana Pearls', 'لآلئ دانة', '#24333a'], ['Book Lounge', 'صالة الكتب', '#2d3a2a']];
 function shop(v) {
-  const W = 20, H = 4.5, F = new Front(W, H, 2048, 512, 500 + v), r = F.r; F.rect(0, 0, W, H, '#cfc7b8');
-  for (let b = 0; b < 4; b++) { const x = b * 5, [en, ar, col] = SHOPS[(v * 4 + b) % 16]; F.rect(x + 0.06, 3.35, 4.88, 1.0, col, 1, 0.55, 0.8); F.tint(x + 0.06, 3.35, 4.88, 0.06, '#000000', 0.35); F.text(ar, x + 2.5, 4.04, 0.4, '#ffffff'); F.text(en, x + 2.5, 3.6, 0.27, 'rgba(255,255,255,0.94)', '600');
+  const W = 20, H = 4.5, F = new Front(W, H, 2048, 512, 500 + v), r = F.r, posh = v >= 4; F.rect(0, 0, W, H, posh ? '#d8d2c6' : '#cfc7b8');
+  for (let b = 0; b < 4; b++) { const x = b * 5, [en, ar, col] = posh ? BOUT[((v - 4) * 4 + b) % 8] : SHOPS[(v * 4 + b) % 16], ink = posh ? '#e8c879' : '#ffffff'; F.rect(x + 0.06, 3.35, 4.88, 1.0, col, 1, 0.55, 0.8); F.tint(x + 0.06, 3.35, 4.88, 0.06, '#000000', 0.35); F.text(ar, x + 2.5, 4.04, 0.4, ink); F.text(en, x + 2.5, 3.6, 0.27, posh ? 'rgba(232,200,121,0.94)' : 'rgba(255,255,255,0.94)', '600');
     // display window with shelves and a glass door
     const gx = x + 0.28, gw = 4.44; F.m.fillStyle = 'rgb(255,118,0)'; F.m.fillRect(gx, 0.12, gw, 3.08); F.c.fillStyle = '#4c5257'; F.c.fillRect(gx, 0.12, gw, 3.08);
     const pane = (a, w) => { F.m.fillStyle = 'rgb(255,9,0)'; F.m.fillRect(a, 0.2, w, 2.94); const g = F.c.createLinearGradient(0, 0.2, 0, 3.14); g.addColorStop(0, '#5f5446'); g.addColorStop(0.25, '#80735f'); g.addColorStop(1, '#c9bda4'); F.c.fillStyle = g; F.c.fillRect(a, 0.2, w, 2.94); const kind = (v * 4 + b) % 4; if (kind === 1) { F.tint(a, 0.2, w, 1.0, '#4a3826', 0.75); F.tint(a, 1.16, w, 0.07, '#d8cdb8', 0.9); for (let k = 0; k < 2; k++) { const px = a + 0.12 + k * w * 0.5; F.tint(px, 1.5, w * 0.36, 1.15, ['#e9e2d2', '#c9b48e', '#9fb0b4'][r() * 3 | 0], 0.9); F.tint(px + 0.06, 1.95, w * 0.36 - 0.12, 0.6, ['#5c3b22', '#31505c', '#6d2430', '#3c5a34'][r() * 4 | 0], 0.85); } } else if (kind === 2) { for (let q = a + 0.3; q < a + w - 0.2; q += 0.55) { const cc = ['#2c3038', '#e9e4da', '#6b2f3a', '#39516b', '#b99a66', '#4a4a44'][r() * 6 | 0]; F.tint(q - 0.15, 1.15, 0.3, 0.72, cc, 0.95); F.tint(q - 0.12, 0.4, 0.24, 0.78, cc, 0.85); F.c.fillStyle = '#d9c8b0'; F.c.beginPath(); F.c.arc(q, 2.02, 0.1, 0, 7); F.c.fill(); } F.tint(a, 0.2, w, 0.2, '#e4dccb', 0.9); } else for (let s = 0; s < 4; s++) { const y = 0.45 + s * 0.62; F.tint(a, y - 0.05, w, 0.05, '#3a2c1e', 0.8); for (let q = a + 0.04; q < a + w - 0.14;) { const bw = 0.08 + r() * 0.16, bh = 0.16 + r() * 0.3; F.c.fillStyle = `hsl(${(r() < 0.6 ? 10 + r() * 50 : r() * 360) | 0},${14 + r() * 34 | 0}%,${24 + r() * 42 | 0}%)`; F.c.fillRect(q, y, bw, bh); q += bw + 0.02 + (r() < 0.12 ? 0.25 : 0); } } F.tint(a, 2.9, w, 0.1, '#fff6e0', 0.8); F.tint(a, 0.2, w, 2.7, '#16181a', 0.3); };
@@ -96,5 +98,40 @@ function mosque(v) {
   const q = F.shape(1.35, 0.95, 3.3, 5.1, true); F.c.fillStyle = css('#cdb27c'); F.c.fill(q); F.win(1.75, 1.2, 2.5, 4.4, { fr: '#6d5426', nx: 4, t: 0.06, arch: 1, sill: false, tr: 0.34 }); F.c.strokeStyle = css('#b08d4a'); F.m.strokeStyle = 'rgb(255,130,0)'; for (const g of [F.c, F.m]) { g.lineWidth = 0.05; for (let k = 0; k < 4; k++) for (let j = 0; j < 2; j++) { g.save(); g.translate(3, 4.1 - 0); g.rotate(j * Math.PI / 4); g.strokeRect(-0.2 - k * 0.2, -0.2 - k * 0.2, 0.4 + k * 0.4, 0.4 + k * 0.4); g.restore(); } }
   return F.done({ wall, bay: [6, 7], cell: [6, 7], depth: 0.34, spec: [0.08, 0.09, 0.1], lit: 1, cool: 0, blind: 0 });
 }
-const KIND = { glass, stone, villa, mud, shop, shed, mosque }, cache = new Map();
+// The Pearl: Mediterranean fronts. Smooth pastel render, tall arched French windows with open louvred shutters,
+// wrought-iron balconies and a white cornice on every floor. 0-2: the calm creams of Porto Arabia, 3-5: the bright colours of Qanat Quartier.
+const RIVIERA = [
+  { wall: '#efe3cc', trim: '#fbf6ea', sh: '#5d7f6a' }, { wall: '#e6cfae', trim: '#f7eedc', sh: '#6b5a44' }, { wall: '#f1e8da', trim: '#ffffff', sh: '#486a7c' },
+  { wall: '#eab28a', trim: '#f8e9d6', sh: '#2f6a6b' }, { wall: '#d98f78', trim: '#f6e4d0', sh: '#3c5b77' }, { wall: '#eed07c', trim: '#fbf2dc', sh: '#3f6b4c' },
+];
+function riviera(v) {
+  const o = RIVIERA[v % 6], W = 12, H = 13.6, F = new Front(W, H, 768, 896, 800 + v), r = F.r; F.wall(o.wall);
+  for (let k = 0; k < 110; k++) { F.c.fillStyle = css(r() < 0.5 ? '#ffffff' : '#7a5a3a', 1, 0.025 + r() * 0.04); F.c.beginPath(); F.c.ellipse(r() * W, r() * H, 0.3 + r() * 1.4, 0.2 + r() * 0.8, r() * 3, 0, 7); F.c.fill(); } // render is never perfectly even
+  for (let f = 0; f < 4; f++) {
+    const y = f * 3.4; F.rect(0, y + 3.16, W, 0.24, o.trim); F.tint(0, y + 3.1, W, 0.06, '#2a2016', 0.28);
+    for (let b = 0; b < 4; b++) {
+      const wx = b * 3 + 0.9, ww = 1.2, wy = y + 0.28, wh = 2.5;
+      F.win(wx, wy, ww, wh, { fr: '#f4efe6', nx: 2, tr: 0.76, arch: 1, sur: o.trim, sill: false, t: 0.06 });
+      for (const s of [-1, 1]) { const sx = s < 0 ? wx - 0.6 : wx + ww + 0.06, sh = wh * 0.8; F.rect(sx, wy, 0.54, sh, o.sh, 1, 0.7); for (let q = 0; q < 16; q++) F.tint(sx + 0.04, wy + 0.05 + q * sh / 16, 0.46, 0.03, '#000000', 0.32); F.tint(s < 0 ? sx + 0.5 : sx, wy, 0.04, sh, '#000000', 0.25); }
+      if ((b + f + v) % 3 !== 0) { F.rect(wx - 0.3, wy - 0.08, ww + 0.6, 0.12, o.trim); F.tint(wx - 0.3, wy - 0.16, ww + 0.6, 0.08, '#2a2016', 0.3); for (let q = 0; q <= 12; q++) F.rect(wx - 0.26 + q * (ww + 0.52) / 12, wy + 0.04, 0.028, 0.86, '#26282a', 1, 0.5); F.rect(wx - 0.28, wy + 0.88, ww + 0.56, 0.05, '#26282a', 1, 0.5); F.rect(wx - 0.28, wy + 0.4, ww + 0.56, 0.025, '#26282a', 1, 0.5); }
+    }
+  }
+  return F.done({ wall: o.wall, bay: [3, 3.4], cell: [3, 3.4], depth: 0.28, spec: [0.08, 0.09, 0.1], lit: 0.45, cool: 0.1, blind: 0.3 });
+}
+// Msheireb: the new Qatari style. Big panels of pale sandstone, tall narrow windows set deep between stone fins,
+// some bays closed by a carved geometric screen, and a strong stone line at every floor.
+const MSH = [{ wall: '#dccbaa', line: '#ebe0cb', fr: '#4a4036', scr: '#bfa77f' }, { wall: '#e6dcc9', line: '#f3ede2', fr: '#3a3a3a', scr: '#cdbd9f' }, { wall: '#c9b08a', line: '#dccaa8', fr: '#3f3326', scr: '#a88e66' }, { wall: '#efece6', line: '#fbfaf7', fr: '#5b6066', scr: '#d6d1c7' }];
+function msh(v) {
+  const o = MSH[v % 4], W = 12, H = 13.6, F = new Front(W, H, 768, 896, 900 + v); F.wall(o.wall, [1.5, 0.85]);
+  for (let f = 0; f < 4; f++) {
+    const y = f * 3.4; F.rect(0, y + 3.02, W, 0.38, o.line); F.tint(0, y + 2.96, W, 0.06, '#2a2016', 0.3);
+    for (let b = 0; b < 8; b++) {
+      const x = b * 1.5, s = (b * 5 + f * 3 + v * 7) % 9;
+      if (s === 0 || s === 5) F.lattice(x + 0.22, y + 0.2, 1.06, 2.7, o.scr, 0.16); else F.win(x + 0.36, y + 0.22, 0.78, 2.7, { fr: o.fr, nx: 1, tr: 0.8, sill: false, t: 0.05 });
+      F.tint(x + 1.14, y, 0.07, 2.98, '#2a2016', 0.2); F.tint(x + 0.3, y, 0.06, 2.98, '#ffffff', 0.12); // the fins catch light on one side, shade on the other
+    }
+  }
+  return F.done({ wall: o.wall, bay: [1.5, 3.4], cell: [1.5, 3.4], depth: 0.45, spec: [0.08, 0.09, 0.1], lit: 0.38, cool: 0.3, blind: 0.25 });
+}
+const KIND = { glass, stone, villa, mud, shop, shed, mosque, riviera, msh }, cache = new Map();
 export function facade(kind, v = 0) { const k = kind + v; if (!cache.has(k)) cache.set(k, KIND[kind](v)); return cache.get(k); }

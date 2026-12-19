@@ -15,6 +15,12 @@ const std = o => new THREE.MeshStandardMaterial(o);
 const rep = (tex, sx, sy = sx) => { const t = tex.clone(); t.repeat.set(sx, sy); t.needsUpdate = true; return t; };
 const h1 = (a, b = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 export const SPEED = [27, 22, 18, 15, 12.5, 9, 5]; // cruise speed (m/s) per road class
+// The real districts of Doha whose buildings have a style of their own: [name, south, west, north, east] in degrees.
+// The first box that holds a building wins, so Qanat Quartier comes before the rest of the Pearl.
+const DISTRICTS = [
+  ['qanat', 25.375, 51.542, 25.3805, 51.548], ['pearl', 25.357, 51.535, 25.386, 51.562], ['msheireb', 25.283, 51.5215, 25.2905, 51.5305],
+  ['katara', 25.353, 51.518, 25.367, 51.53], ['westbay', 25.311, 51.515, 25.338, 51.54], ['lusail', 25.37, 51.47, 25.47, 51.535], ['educity', 25.3, 51.41, 25.326, 51.452],
+];
 
 class Acc { // geometry of one material inside one tile, positions relative to the tile centre
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; }
@@ -75,8 +81,11 @@ export class World {
     });
     for (const [k, c, n] of [['lattice', 0xd8a24a, 0.55], ['glassBlue', 0x2c5f96, 0.5], ['stadium', 0xc08a3a, 0.35]]) setTimeout(() => { const m = M[k]; m.emissive.set(c); if (m.map) m.emissiveMap = m.map; m.emissiveIntensity = 0; m.userData.night = n; m.needsUpdate = true; this.nightMats.push(m); });
     const st = T.stadiumSkin(); st.repeat.set(1 / 60, 1 / 45); M.stadium = std({ map: st, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide });
-    setFacadeScale(this.G.phone ? 0.5 : 1); const fac = (kind, n) => { for (let v = 0; v < n; v++) { const q = facade(kind, v), m = facadeMat(q); m.userData.bay = q.bay; m.userData.wall = new THREE.Color(q.wall).toArray(); m.userData.night = kind === 'shop' ? 1.3 : 1.15; M[kind + v] = m; this.nightMats.push(m); } };
-    fac('glass', 6, true); fac('stone', 7); fac('villa', 5); fac('mud', 3); fac('shop', 4); fac('mosque', 3); fac('shed', 2);
+    setFacadeScale(this.G.phone ? 0.5 : 1);
+    // fronts used all over the city are painted now; those of one district only (lazy) when a tile there is first built
+    const fac = (kind, n, from = 0, lazy = false) => { for (let v = from; v < n; v++) { const make = () => { const q = facade(kind, v), m = facadeMat(q); m.userData.bay = q.bay; m.userData.wall = new THREE.Color(q.wall).toArray(); m.userData.night = kind === 'shop' ? 1.3 : 1.15; this.nightMats.push(m); return m; };
+      if (!lazy) M[kind + v] = make(); else Object.defineProperty(M, kind + v, { configurable: true, enumerable: true, get: () => { const m = make(); Object.defineProperty(M, kind + v, { value: m, writable: true, enumerable: true, configurable: true }); return m; } }); } };
+    fac('glass', 6); fac('stone', 7); fac('villa', 5); fac('mud', 3); fac('shop', 4); fac('mosque', 3); fac('shed', 2); fac('shop', 6, 4, true); fac('riviera', 6, 0, true); fac('msh', 4, 0, true);
     for (const [k, v, w] of [['ground', 0.42, 0.7], ['asphalt', 0.36, 1], ['parking', 0.4, 1], ['walk', 0.3, 1], ['kerb', 0.25, 0.8], ['grass', 0.5, 0.2], ['plaza', 0.22, 1], ['sand', 0.22, 0.3], ['sandflat', 0.3, 0.3], ['pitch', 0.3, 0.3], ['roofs', 0.4, 0.8], ['line', 0.5, 0.6], ['trackA', 0.3, 1]]) groundMat(M[k], v, w, k === 'grass' || k === 'pitch');
     for (const k of ['conc', 'trim', 'limestone', 'concrete', 'cream', 'white', 'mudPlain']) wallMat(M[k], k === 'white' ? 0.5 : 1);
     M.shade = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); M.shade.userData.layer = 8;
@@ -258,13 +267,21 @@ export class World {
     const [ty, h10, sd] = b, h = h10 / 10, n = p.length, r = k => h1(sd, k), B = bounds(p), cx = (B[0] + B[2]) / 2, cz = (B[1] + B[3]) / 2, size = Math.sqrt((B[2] - B[0]) * (B[3] - B[1]));
     if (ty === 10) { tri(p, (a, c, e) => A('trim').flatTri(a, c, e, h, [0.93, 0.92, 0.9])); ring(A('trim'), p, h - 0.5, h, [0.95, 0.94, 0.92]); for (let k = 0; k < n; k += Math.ceil(n / 6)) { const q = lerp2(p[k], [cx, cz], 0.06); A('trim').box(q[0], 0, q[1], 0.35, h - 0.4, 0.35, 0, [0.85, 0.85, 0.85]); t.col.circle(q[0] + ox, q[1] + oz, 0.3, h); } return; }
     const PAL = [[1, 0.98, 0.94], [0.96, 0.9, 0.8], [1.02, 1, 0.98], [0.9, 0.83, 0.72], [0.98, 0.94, 0.88], [0.86, 0.82, 0.77], [1, 0.95, 0.86]], tint = PAL[sd % 7].map(v => v * (0.92 + r(1) * 0.12));
-    const tall = h > 42, souq = this.inSouq(cx + ox, cz + oz); let mat, col = tint;
-    if (ty === 5) mat = 'mosque' + sd % 3; else if (souq) { mat = 'mud' + sd % 3; col = [1, 1, 1]; } else if (ty === 6 && size < 10) mat = 'conc'; else if (ty === 6) { mat = 'shed' + sd % 2; col = [[1, 1, 1], [0.9, 0.95, 1.02], [1, 0.96, 0.88]][sd % 3]; } else if (ty === 1 && h < 17) mat = 'villa' + (pv.villa + sd % 2) % 5; else if (tall ? r(2) < 0.72 : (ty === 3 || ty === 8) && r(2) < 0.4) { mat = 'glass' + (pv.glass + sd % 3) % 6; col = [0.9 + r(3) * 0.2, 0.92 + r(4) * 0.16, 0.95 + r(5) * 0.12]; } else mat = 'stone' + (pv.stone + sd % 3) % 7;
+    const tall = h > 42, souq = this.inSouq(cx + ox, cz + oz), ds = souq ? '' : this.district(cx + ox, cz + oz), posh = ds && ds !== 'educity' && ds !== 'katara', even = [1, 1, 1].map(() => 0.95 + r(1) * 0.07); let mat, col = tint;
+    const glassy = () => { mat = 'glass' + (pv.glass + sd % 3) % 6; col = [0.9 + r(3) * 0.2, 0.92 + r(4) * 0.16, 0.95 + r(5) * 0.12]; };
+    if (ty === 5) mat = 'mosque' + sd % 3; else if (souq) { mat = 'mud' + sd % 3; col = [1, 1, 1]; } else if (ty === 6 && size < 10) mat = 'conc'; else if (ty === 6) { mat = 'shed' + sd % 2; col = [[1, 1, 1], [0.9, 0.95, 1.02], [1, 0.96, 0.88]][sd % 3]; }
+    // each real district keeps its own architecture
+    else if (ds === 'pearl' || ds === 'qanat') { if (tall && r(2) < 0.3) glassy(); else { mat = 'riviera' + (ds === 'qanat' && h < 26 ? 3 + sd % 3 : sd % 3); col = even; } } // Qanat Quartier's colours are on its low houses, the towers around it are cream
+    else if (ds === 'msheireb') { mat = 'msh' + sd % 3; col = even; }
+    else if (ds === 'katara') { mat = h < 10 ? 'mud' + sd % 3 : 'stone5'; col = even; }
+    else if (ds === 'educity' && ty !== 1) { if (r(2) < 0.35) glassy(); else { mat = 'msh3'; col = even; } }
+    else if ((ds === 'westbay' || ds === 'lusail') && h > 14 && ty !== 1) { if (r(2) < 0.88) glassy(); else { mat = 'msh' + (sd % 2 ? 3 : 1); col = even; } }
+    else if (ty === 1 && h < 17) mat = 'villa' + (pv.villa + sd % 2) % 5; else if (tall ? r(2) < 0.72 : (ty === 3 || ty === 8) && r(2) < 0.4) glassy(); else mat = 'stone' + (pv.stone + sd % 3) % 7;
     const top = h - (h > 5 ? 0.9 : 0.3), gf = (ty === 4 || ty === 3 || ty === 8 || (ty === 2 && h > 11)) && h > 8 && !souq ? 4.4 : 0;
     // each wall gets whole windows: floors and bays are stretched a little to fit the real size
     const bay = M2(this, mat), wc = bay ? this.mats[mat].userData.wall.map((v, i) => v * col[i]) : tint, tc = bay ? wc : tint, lay = [], body = top - gf, nf = bay ? Math.max(1, Math.round(body / bay[1])) : 1; let u = 0, nw = 0; for (let k = 0; k < n; k++) { const a = p[k], c = p[(k + 1) % n]; if (Math.hypot(c[0] - a[0], c[1] - a[1]) > 1) nw++; }
     for (let k = 0; k < n; k++) { const a = p[k], c = p[(k + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.05) continue; const nn = [dz / l, 0, -dx / l], W = (m, y0, y1, cl, u0, u1, v0, v1) => A(m).quad([c[0], y0, c[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [c[0], y1, c[1]], nn, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], cl);
-      if (gf) { const s = Math.round(l / 5); if (s || nw > 14) { const q = s ? 5 * ((pv.shop + k) % 4) : u, e = s ? q + s * 5 : u + l; W('shop' + (pv.shop + k) % 4, 0, gf, W3, q, e, 0, 4.5); } else W('trim', 0, gf, wc, 0, l, 0, gf); }
+      if (gf) { const s = Math.round(l / 5); if (s || nw > 14) { const q = s ? 5 * ((pv.shop + k) % 4) : u, e = s ? q + s * 5 : u + l; W('shop' + (posh ? 4 + (pv.shop + k) % 2 : (pv.shop + k) % 4), 0, gf, W3, q, e, 0, 4.5); } else W('trim', 0, gf, wc, 0, l, 0, gf); }
       if (!bay) W(mat, 0, h, col, u, u + l, 0, h); else { const nb = Math.round(l / bay[0]); if (l > bay[0] * 0.62 || nw > 14) { const q = nb ? bay[0] * Math.floor(r(k + 90) * 4) : u, e = nb ? q + nb * bay[0] : u + l; W(mat, gf, top, col, q, e, 0, nf * bay[1]); lay[k] = { nb: Math.max(1, nb), bw: l / Math.max(1, nb), fh: body / nf }; } else W('trim', gf, top, wc, 0, l, 0, body); W('trim', top, h, wc, 0, l, 0, h - top); }
       if (h > 5) A('trim').quad([a[0] - nn[0] * 0.25, top, a[1] - nn[2] * 0.25], [c[0] - nn[0] * 0.25, top, c[1] - nn[2] * 0.25], [c[0] - nn[0] * 0.25, h, c[1] - nn[2] * 0.25], [a[0] - nn[0] * 0.25, h, a[1] - nn[2] * 0.25], [-nn[0], 0, -nn[2]], [[0, 0], [l, 0], [l, 1], [0, 1]], tc.map(v => v * 0.85));
       u += l; }
@@ -281,12 +298,13 @@ export class World {
     // façade relief near the player: balconies, door canopies, wall-mounted AC, vertical fins
     let bal = 0; for (let k = 0; k < n; k++) { const a = p[k], c = p[(k + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz); if (l < 6) continue; const nx = dz / l, nz = -dx / l, rot = Math.atan2(-dz, dx), P = (s, o) => [a[0] + dx * s / l + nx * o, a[1] + dz * s / l + nz * o];
       const g = lay[k]; if (g && ty === 2 && h < 60 && r(k + 60) < 0.62) for (let b = 0; b < g.nb; b++) if (r(k * 7 + b + 200) < 0.5) for (let f = 1; f < nf && bal < 54; f++) { const y = gf + f * g.fh, s = (b + 0.5) * g.bw, bw = Math.min(3, g.bw - 0.5), q = P(s, 0.62); X('trim').box(q[0], y, q[1], bw, 0.16, 1.24, rot, wc); const e = P(s, 1.2); X('steel').box(e[0], y + 0.98, e[1], bw, 0.06, 0.06, rot, [0.35, 0.36, 0.38]); X('glassBlueV').box(e[0], y + 0.18, e[1], bw - 0.1, 0.78, 0.03, rot, [0.75, 0.88, 0.95]); for (const i of [-1, 1]) { const w = P(s + i * bw / 2, 0.6); X('steel').box(w[0], y + 0.16, w[1], 0.04, 0.84, 1.2, rot, [0.3, 0.31, 0.33]); } bal++; }
-      if (tall && l > 10 && r(k + 80) < 0.5) for (let s = 0; s <= l + 0.01; s += l / Math.max(1, Math.round(l / 4.5))) { const q = P(s, 0.18); X('steel').box(q[0], gf, q[1], 0.16, h - gf - 1, 0.36, rot, [0.72, 0.75, 0.78]); }
+      if (tall && l > 10 && r(k + 80) < 0.5 && !/riviera|msh/.test(mat)) for (let s = 0; s <= l + 0.01; s += l / Math.max(1, Math.round(l / 4.5))) { const q = P(s, 0.18); X('steel').box(q[0], gf, q[1], 0.16, h - gf - 1, 0.36, rot, [0.72, 0.75, 0.78]); }
       if (ty === 1 && k === sd % n) { const q = P(l / 2, 1.1); X('trim').box(q[0], 2.9, q[1], 3.6, 0.3, 2.2, rot, [0.95, 0.92, 0.86]); for (const s of [-1.5, 1.5]) { const e = P(l / 2 + s, 1.9); cyl(X('trim'), e[0], 0, e[1], 0.17, 0.15, 2.9, [0.97, 0.95, 0.9], 8); } const e = P(l / 2, 0.05); X('wood2').box(e[0], 0, e[1], 1.5, 2.5, 0.12, rot, W3); }
-      if (g && (ty === 1 || ty === 2) && h < 30) for (let b = 1; b < g.nb; b++) for (let f = 0; f < nf; f++) if (r(b + k * 9 + f * 31) < 0.16) { const q = P(b * g.bw, 0.2); X('steel').box(q[0], gf + f * g.fh + 0.75, q[1], 0.8, 0.56, 0.34, rot, [0.86, 0.86, 0.84]); const e = P(b * g.bw + 0.1, 0.38); X('steel').box(e[0], gf + f * g.fh + 0.82, e[1], 0.44, 0.42, 0.02, rot, [0.25, 0.26, 0.28]); } }
+      if (g && (ty === 1 || ty === 2) && h < 30 && !posh) for (let b = 1; b < g.nb; b++) for (let f = 0; f < nf; f++) if (r(b + k * 9 + f * 31) < 0.16) { const q = P(b * g.bw, 0.2); X('steel').box(q[0], gf + f * g.fh + 0.75, q[1], 0.8, 0.56, 0.34, rot, [0.86, 0.86, 0.84]); const e = P(b * g.bw + 0.1, 0.38); X('steel').box(e[0], gf + f * g.fh + 0.82, e[1], 0.44, 0.42, 0.02, rot, [0.25, 0.26, 0.28]); } }
     if (souq) for (let k = 0; k < n; k++) { const a = p[k], c = p[(k + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]), nx = (c[1] - a[1]) / l, nz = -(c[0] - a[0]) / l; for (let s = 0.8; s < l; s += 1.5) X('wood2').box(a[0] + (c[0] - a[0]) * s / l + nx * 0.3, h - 0.75, a[1] + (c[1] - a[1]) * s / l + nz * 0.3, 0.15, 0.15, 0.75, Math.atan2(nx, nz), W3); }
   }
   inSouq(x, z) { const s = this.D.at.souqc; return Math.abs(x - s.x) < 210 && Math.abs(z - s.z) < 135; }
+  district(x, z) { const D = this.D, lat = D.lat0 - z / D.kz, lon = D.lon0 + x / D.kx; for (const [k, s, w, n, e] of DISTRICTS) if (lat > s && lat < n && lon > w && lon < e) return k; return ''; }
 
   poiSign(p) {
     if (p.type === 'fuel') { this.fuelStation(p); return; } if (p.type === 'mosque') return; const COL = { school: '#16324f', restaurant: '#7a2a12', cafe: '#5a3a1a', bank: '#0d3b66', grocery: '#1d6b35', clothing: '#3d2a5a', jobs: '#14506b', realty: '#6b4a14', charity: '#1b6b4f', hotel: '#3a2a12', office: '#2a3a4a', trader: '#6b5214', property: '#4a4a4a', petrol: '#7a1420', mall: '#6a1b3d', dealer: '#101820', taxi: '#0f7c7a', hospital: '#b3121f', workshop: '#3a3f46', fuel: '#0e6b4a' };
